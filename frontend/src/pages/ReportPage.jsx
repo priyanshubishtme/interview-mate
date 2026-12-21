@@ -58,7 +58,13 @@ export default function ReportPage({ activeReport, onSelectReport, onOpenHistory
   const overallFilled = report.overall_score !== null ? Math.round((report.overall_score / 100) * totalTicks) : 0;
 
   return (
-    <main className="min-h-screen bg-black px-5 pb-20 pt-24 text-white print:bg-white print:text-black">
+    <main
+      className="min-h-screen px-5 pb-20 pt-24 text-white print:bg-white print:text-black"
+      style={{
+        background:
+          'radial-gradient(ellipse 65% 45% at 50% 0%, rgba(203,166,232,0.10) 0%, transparent 65%), #000000',
+      }}
+    >
       <div className="mx-auto max-w-6xl">
         {/* Header */}
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">

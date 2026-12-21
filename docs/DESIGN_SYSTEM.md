@@ -41,8 +41,8 @@ Compact dark glass pill centered at the top (`~45–58%` width on desktop, respo
 
 ## 4. Signature Element: 3D Particle Bust
 
-- Built with **Three.js** `Points` sampling the real scanned **`LeePerrySmith.glb`** head mesh (`frontend/public/models/LeePerrySmith.glb`, official Three.js examples) via **`MeshSurfaceSampler`**, plus anatomically contoured shoulder points fading into lime `#E1F534`.
-- **Calm, non-chaotic motion:** uses a subtle normal-weighted hover shimmer & quiet cursor gaze-follow (`±0.14 rad`) instead of aggressive particle scatter displacement, paired with soft drifting depth dust motes and a layered lavender/lime atmospheric studio glow.
+- Built with **Three.js** `Points` sampling a custom high-contrast monochrome studio bust portrait (`/models/interviewer-bust.jpg`) onto a **208 × 208 square-pixel lattice** extruded into 3D anatomical depth (head/shoulder wrap + luminance relief) — so up close, points literally form a crisp grid of tiny glowing squares.
+- **Calm, non-chaotic motion:** subtle normal Z shimmer (`0.028` max) & quiet cursor gaze-follow (`±0.12 rad`), natural eye blinks, breathing, and lip-sync jaw articulation, framed on a dark `#12101A` studio surround during Showcase (no jarring pale background).
 - **Colour ramp:** Lavender `#CBA6E8` → warm white on face/head, fading smoothly into lime `#E1F534` along the collar and shoulders, backed by a subtle radial halo.
 - **Landing & Showcase:** Slow idle yaw, gentle breathing, cursor-proximity scatter + spring settle.
 - **Scroll Choreography:**

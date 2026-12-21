@@ -191,7 +191,13 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   };
 
   return (
-    <main className="min-h-screen bg-black px-5 pb-20 pt-24 text-white">
+    <main
+      className="min-h-screen px-5 pb-20 pt-24 text-white"
+      style={{
+        background:
+          'radial-gradient(ellipse 65% 45% at 50% 0%, rgba(203,166,232,0.10) 0%, transparent 65%), #000000',
+      }}
+    >
       <div className="mx-auto max-w-5xl">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
