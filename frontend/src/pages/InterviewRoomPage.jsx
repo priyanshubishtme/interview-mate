@@ -47,8 +47,10 @@ export default function InterviewRoomPage({
   const noFaceSinceRef = useRef(null);
   const turnStartSecRef = useRef(0);
   const finishingRef = useRef(false);
+  const phaseRef = useRef('initializing');
 
   const [phase, setPhase] = useState('initializing'); // initializing | speaking | listening | thinking | finishing | error
+  phaseRef.current = phase;
   const [session, setSession] = useState(null); // { session_id, questions, provider, demo_mode, notice }
   const [qIndex, setQIndex] = useState(0);
   const [followupsUsed, setFollowupsUsed] = useState(0);
@@ -282,7 +284,7 @@ export default function InterviewRoomPage({
           }
           const rms = Math.sqrt(sumSq / buf.length);
           const idleSec = speechTrackerRef.current.pushLevel(rms);
-          if (document.fullscreenElement) {
+          if (phaseRef.current === 'listening') {
             setSilenceSec(Math.floor(idleSec));
           }
           micRaf = requestAnimationFrame(tickMic);

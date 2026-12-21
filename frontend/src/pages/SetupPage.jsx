@@ -161,7 +161,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
 
             <div>
               <label htmlFor="jd-input" className="block text-[12px] uppercase tracking-[0.08em] text-[#A19DAA]">
-                Job Description <span className="normal-case text-[#7c7886]">(optional)</span>
+                Job Description <span className="normal-case text-[#A19DAA]">(optional)</span>
               </label>
               <textarea
                 id="jd-input"

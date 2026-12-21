@@ -356,7 +356,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                       ) : (
                         <XCircle
                           size={17}
-                          className={`shrink-0 ${item.required ? 'text-rose-400' : 'text-[#6c6876]'}`}
+                          className={`shrink-0 ${item.required ? 'text-rose-400' : 'text-[#A19DAA]'}`}
                         />
                       )}
                     </div>
