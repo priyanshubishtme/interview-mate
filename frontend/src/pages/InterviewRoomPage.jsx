@@ -12,6 +12,7 @@ import {
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  Volume2,
 } from 'lucide-react';
 import EdgeCaseBanner from '../components/EdgeCaseBanner';
 import Logo from '../components/Logo';
@@ -117,6 +118,7 @@ export default function InterviewRoomPage({
   const [autoSendCountdown, setAutoSendCountdown] = useState(null); // null | { leftSec: number, pct: number, extended: boolean }
   const [thinkingSec, setThinkingSec] = useState(0);
   const [voiceLoading, setVoiceLoading] = useState(false);
+  const [audioBlockedFn, setAudioBlockedFn] = useState(null);
   const [bannerError, setBannerError] = useState(null);
   const [cameraError, setCameraError] = useState('');
   const [isRecordingLocal, setIsRecordingLocal] = useState(false);
@@ -483,18 +485,24 @@ export default function InterviewRoomPage({
 
       const res = await speakerRef.current.speak(text, {
         voice: setupRef.current?.config?.voice || 'en-US-AriaNeural',
-        mixDest: compositorRef.current?.mixDest || null,
         onLoading: () => {
           if (!finishingRef.current && phaseRef.current === 'speaking') setVoiceLoading(true);
         },
         onAudioPlay: () => {
           setVoiceLoading(false);
+          setAudioBlockedFn(null);
+        },
+        onPlayBlocked: (resumeFn) => {
+          setVoiceLoading(false);
+          setAudioBlockedFn(() => resumeFn);
+          logEvent('audio_autoplay_blocked', 'Browser blocked autoplay — waiting for user click to enable voice');
         },
         onMouthUpdate: (val) => {
           mouthOpenRef.current = val;
         },
         onEnd: () => {
           setVoiceLoading(false);
+          setAudioBlockedFn(null);
           if (!finishingRef.current && !proctorLockedRef.current && phaseRef.current === 'speaking') {
             logEvent('candidate_listening', 'Listening for candidate response');
             startListening();
@@ -502,6 +510,7 @@ export default function InterviewRoomPage({
         },
       });
       setVoiceLoading(false);
+      setAudioBlockedFn(null);
       if (!res?.interrupted && !finishingRef.current && !proctorLockedRef.current && phaseRef.current === 'speaking') {
         startListening();
       }
@@ -785,11 +794,16 @@ export default function InterviewRoomPage({
         }
       }
 
-      loadVisionModels()
-        .then((models) => {
-          modelsRef.current = models;
-        })
-        .catch(() => {});
+      // Defer MediaPipe WASM compilation slightly so Q1 neural voice starts speaking instantaneously
+      const visionBootTimer = setTimeout(() => {
+        if (cancelled) return;
+        loadVisionModels()
+          .then((models) => {
+            if (!cancelled) modelsRef.current = models;
+          })
+          .catch(() => {});
+      }, 1600);
+      compositorRef.current.visionBootTimer = visionBootTimer;
 
       visionTimer = setInterval(() => {
         if (cancelled || !videoRef.current || !modelsRef.current || proctorLockedRef.current) return;
@@ -831,9 +845,8 @@ export default function InterviewRoomPage({
         setFollowupsUsed(0);
         setIsFollowup(false);
         const firstText = `${res.opening_message} ${res.questions[0]?.text || ''}`.trim();
-        // Pre-warm Q1 & Q2 neural voices so playback feels snappy
+        // Pre-warm Q2 in background while Q1 plays (avoid duplicate request for Q1!)
         const v = setupRef.current?.config?.voice || 'en-US-AriaNeural';
-        prefetchTTS(firstText, v);
         if (res.questions[1]?.text) prefetchTTS(res.questions[1].text, v);
         await speakQuestionRef.current(firstText);
       } catch (err) {
@@ -855,6 +868,7 @@ export default function InterviewRoomPage({
       stopListeningRef.current();
       if (speakerRef.current) speakerRef.current.stop(() => { mouthOpenRef.current = 0; });
       if (visionTimer) clearInterval(visionTimer);
+      if (compositorRef.current.visionBootTimer) clearTimeout(compositorRef.current.visionBootTimer);
       if (micRaf) cancelAnimationFrame(micRaf);
       if (audioCtx) audioCtx.close().catch(() => {});
       if (compositorRef.current.startTimer) clearTimeout(compositorRef.current.startTimer);
@@ -1095,14 +1109,6 @@ export default function InterviewRoomPage({
     return () => clearInterval(id);
   }, [phase]);
 
-  const handleInterruptAndSpeak = () => {
-    if (proctorLockedRef.current || finishingRef.current) return;
-    if (speakerRef.current) speakerRef.current.stop(() => { mouthOpenRef.current = 0; });
-    setVoiceLoading(false);
-    logEvent('candidate_interrupt', 'Candidate interrupted interviewer to start speaking');
-    startListening();
-  };
-
   return (
     <div className="grid h-[100dvh] w-screen grid-rows-[auto_1fr_auto] overflow-hidden bg-black text-white select-none">
       {/* Row 1: Minimal Floating Studio Status Bar + Live Proctoring Indicator */}
@@ -1234,21 +1240,33 @@ export default function InterviewRoomPage({
             {phase === 'speaking' && (
               <div className="glass-hud max-w-2xl rounded-[18px] px-5 py-3 text-center">
                 <div className="mb-1 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.14em] text-[#CBA6E8]">
-                  <span>{voiceLoading ? 'Synthesizing Neural Voice...' : 'AI Interviewer'}</span>
+                  <span>
+                    {audioBlockedFn
+                      ? 'Audio Paused by Browser'
+                      : voiceLoading
+                        ? 'Preparing Voice...'
+                        : 'AI Interviewer'}
+                  </span>
                   {isFollowup && <span className="rounded bg-[#CBA6E8]/20 px-1.5 py-0.5">Follow-up</span>}
                 </div>
                 <p className="caption-slide text-[14.5px] leading-relaxed text-white sm:text-[15.5px]">
                   {captionText}
                 </p>
-                <div className="mt-2.5 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={handleInterruptAndSpeak}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1 text-[11px] text-[#E4E1EE] transition hover:border-[#E1F534]/50 hover:text-[#E1F534]"
-                  >
-                    <Mic size={11} /> Interrupt &amp; Speak Now
-                  </button>
-                </div>
+                {audioBlockedFn && (
+                  <div className="mt-2.5 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const fn = audioBlockedFn;
+                        setAudioBlockedFn(null);
+                        fn?.();
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#E1F534] px-3.5 py-1.5 text-[11.5px] font-medium text-[#111114]"
+                    >
+                      <Volume2 size={13} /> Click to Enable Interviewer Voice
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

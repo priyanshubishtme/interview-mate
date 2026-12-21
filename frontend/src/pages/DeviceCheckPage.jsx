@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import EdgeCaseBanner from '../components/EdgeCaseBanner';
 import { checkHealth } from '../lib/api';
-import { playTestChime } from '../lib/speech';
+import { playTestChime, unlockAudio } from '../lib/speech';
 import { analyzeFrame, loadVisionModels, measureBrightness } from '../lib/vision';
 
 export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStatusChange }) {
@@ -248,6 +248,8 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
 
   const handleEnterRoom = () => {
     if (!canStart) return;
+    // Unlock audio element synchronously on click gesture so AI voice ALWAYS plays after async TTS fetch!
+    unlockAudio();
     // Synchronous user-gesture fullscreen request
     document.documentElement.requestFullscreen?.().catch(() => {});
     // Hand off the active MediaStream directly so Windows/Edge never hits webcam re-open locks!

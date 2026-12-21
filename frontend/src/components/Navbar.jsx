@@ -108,6 +108,13 @@ export default function Navbar({
           </button>
           <button
             type="button"
+            onClick={() => onNavigate('questions')}
+            className={`transition hover:text-white ${route === 'questions' ? 'text-white' : 'text-[#D4D0DC]'}`}
+          >
+            Questions
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate('report')}
             className={`transition hover:text-white ${route === 'report' ? 'text-white' : 'text-[#D4D0DC]'}`}
           >
@@ -164,7 +171,8 @@ export default function Navbar({
         <div className="glass-pill pointer-events-auto absolute top-14 flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] md:hidden">
           {[
             ['landing', 'Showcase'],
-            ['setup', 'Setup & Resume'],
+            ['questions', 'Question Prep Sheet'],
+            ['setup', 'Live Interview Setup'],
             ['report', 'Report'],
             ['history', 'History Vault'],
             ['research', 'Research & API Guide'],

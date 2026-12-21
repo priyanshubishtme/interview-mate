@@ -7,11 +7,19 @@ import InterviewRoomPage from './pages/InterviewRoomPage';
 import ReportPage from './pages/ReportPage';
 import HistoryPage from './pages/HistoryPage';
 import ResearchPage from './pages/ResearchPage';
+import QuestionsPage from './pages/QuestionsPage';
 import { recordSessionMemory } from './lib/profile';
 import { loadSetupDraft } from './lib/storage';
 
+function getInitialRoute() {
+  if (typeof window === 'undefined') return 'landing';
+  const view = new URLSearchParams(window.location.search).get('view');
+  if (['questions', 'research', 'history', 'report', 'setup'].includes(view)) return view;
+  return 'landing';
+}
+
 export default function App() {
-  const [route, setRoute] = useState('landing');
+  const [route, setRoute] = useState(getInitialRoute);
   const [status, setStatus] = useState('ready');
   const [interviewMeta, setInterviewMeta] = useState(null);
   const [recordingMode, setRecordingMode] = useState('screen');
@@ -139,6 +147,13 @@ export default function App() {
 
       {route === 'research' && (
         <ResearchPage onNavigate={navigate} onStatusChange={setStatus} />
+      )}
+
+      {route === 'questions' && (
+        <QuestionsPage
+          onStartMock={() => navigate('setup')}
+          onStatusChange={setStatus}
+        />
       )}
     </div>
   );

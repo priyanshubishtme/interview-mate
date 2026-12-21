@@ -1,7 +1,58 @@
 import { synthesizeTTS } from './api';
 
 const ttsCache = new Map();
-const MAX_CACHE = 16;
+const inFlight = new Map();
+const MAX_CACHE = 20;
+
+// Tiny silent WAV (44 bytes + 1 sample) used strictly to unlock autoplay on a real user click.
+const SILENT_WAV =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+let sharedAudioEl = null;
+
+function getSharedAudioEl() {
+  if (typeof window === 'undefined') return null;
+  if (!sharedAudioEl) {
+    sharedAudioEl = new Audio();
+    sharedAudioEl.preload = 'auto';
+    sharedAudioEl.playsInline = true;
+    sharedAudioEl.volume = 1;
+    sharedAudioEl.muted = false;
+  }
+  return sharedAudioEl;
+}
+
+/**
+ * Call synchronously inside a click handler (e.g. "Enter Full-Screen Interview")
+ * so Chrome/Edge grant persistent playback permission to our reusable audio element
+ * before any async API calls complete.
+ */
+export function unlockAudio() {
+  try {
+    const el = getSharedAudioEl();
+    if (el) {
+      el.src = SILENT_WAV;
+      el.volume = 0;
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          el.pause();
+          el.volume = 1;
+          el.currentTime = 0;
+        }).catch(() => {
+          el.volume = 1;
+        });
+      } else {
+        el.volume = 1;
+      }
+    }
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.getVoices();
+    }
+  } catch {
+    // non-blocking
+  }
+}
 
 function cacheKey(text, voice) {
   return `${voice || 'default'}::${String(text || '').trim()}`;
@@ -10,23 +61,33 @@ function cacheKey(text, voice) {
 async function fetchTTSCached(text, voice) {
   const key = cacheKey(text, voice);
   if (ttsCache.has(key)) return ttsCache.get(key);
-  const res = await Promise.race([
+  if (inFlight.has(key)) return inFlight.get(key);
+
+  const promise = Promise.race([
     synthesizeTTS(text, voice),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('TTS timeout')), 7000)),
-  ]);
-  if (ttsCache.size >= MAX_CACHE) {
-    const oldest = ttsCache.keys().next().value;
-    ttsCache.delete(oldest);
-  }
-  ttsCache.set(key, res);
-  return res;
+    new Promise((_, reject) => setTimeout(() => reject(new Error('TTS timeout')), 14000)),
+  ])
+    .then((res) => {
+      if (ttsCache.size >= MAX_CACHE) {
+        const oldest = ttsCache.keys().next().value;
+        ttsCache.delete(oldest);
+      }
+      ttsCache.set(key, res);
+      return res;
+    })
+    .finally(() => {
+      inFlight.delete(key);
+    });
+
+  inFlight.set(key, promise);
+  return promise;
 }
 
-/** Pre-warms TTS audio + word boundaries so transitions & Repeat play instantaneously (0ms). */
+/** Pre-warms TTS audio + word boundaries without firing duplicate requests. */
 export function prefetchTTS(text, voice) {
   if (!text || !text.trim()) return;
   const key = cacheKey(text, voice);
-  if (ttsCache.has(key)) return;
+  if (ttsCache.has(key) || inFlight.has(key)) return;
   fetchTTSCached(text, voice).catch(() => {});
 }
 
@@ -38,18 +99,30 @@ export function isSpeechRecognitionSupported() {
 }
 
 /**
- * StrictMode-safe audio speaker with TTS cache & clear loading/playing callbacks:
- * - Uses monotonic run tokens so double-mount cleanup or barge-in interrupt NEVER stalls.
- * - Fires `onLoading` while synthesizing MP3 and `onAudioPlay` the moment speech begins.
- * - Optionally routes edge-tts audio into a MediaStreamAudioDestinationNode for local recording mix.
+ * Reliable direct-output speaker:
+ * - Plays edge-tts MP3 directly on the pre-unlocked HTMLAudioElement (never hijacks output
+ *   through createMediaElementSource, which can silently mute audio when AudioContext suspends).
+ * - Drives accurate lip-sync directly from edge-tts WordBoundary timestamps synced to currentTime.
+ * - Falls back to window.speechSynthesis if /api/tts fails, and fires `onPlayBlocked(resumeFn)`
+ *   if a browser blocks autoplay instead of silently skipping the question.
  */
 export function createSpeaker() {
   let runToken = 0;
-  let audioEl = null;
-  let audioCtx = null;
+  let activeUrl = null;
   let rafId = null;
   let safetyTimer = null;
   let activeResolve = null;
+
+  function clearUrl() {
+    if (activeUrl) {
+      try {
+        URL.revokeObjectURL(activeUrl);
+      } catch {
+        // ignore
+      }
+      activeUrl = null;
+    }
+  }
 
   function stop(onMouthUpdate) {
     runToken += 1;
@@ -61,17 +134,17 @@ export function createSpeaker() {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    if (audioEl) {
+    const el = getSharedAudioEl();
+    if (el) {
       try {
-        audioEl.onended = null;
-        audioEl.onerror = null;
-        audioEl.pause();
-        audioEl.src = '';
+        el.onended = null;
+        el.onerror = null;
+        el.pause();
       } catch {
         // ignore
       }
-      audioEl = null;
     }
+    clearUrl();
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
@@ -83,9 +156,72 @@ export function createSpeaker() {
     }
   }
 
+  async function speakWithBrowserTTS(text, voice, myToken, { onAudioPlay, onMouthUpdate, finishNormally }) {
+    if (typeof window === 'undefined' || !window.speechSynthesis) {
+      finishNormally();
+      return { interrupted: false };
+    }
+
+    return await new Promise((resolve) => {
+      activeResolve = resolve;
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 1.0;
+      utter.pitch = 1.0;
+
+      if (voice && window.speechSynthesis.getVoices) {
+        const voices = window.speechSynthesis.getVoices();
+        const wantFemale = /Aria|Sonia|Neerja/i.test(voice);
+        const match = voices.find((v) =>
+          wantFemale
+            ? /female|aria|zira|samantha|sonia|neerja|google us english/i.test(v.name)
+            : /male|andrew|guy|david|ryan|daniel/i.test(v.name),
+        );
+        if (match) utter.voice = match;
+      }
+
+      let pulsePhase = 0;
+      const animateMouth = () => {
+        if (myToken !== runToken) return;
+        pulsePhase += 0.22;
+        if (onMouthUpdate) onMouthUpdate(0.18 + Math.abs(Math.sin(pulsePhase)) * 0.56);
+        rafId = requestAnimationFrame(animateMouth);
+      };
+
+      const estMs = Math.max(3200, Math.min(20000, text.split(/\s+/).length * 440 + 2200));
+      safetyTimer = setTimeout(finishNormally, estMs);
+
+      utter.onstart = () => {
+        if (myToken === runToken) {
+          if (onAudioPlay) onAudioPlay();
+          if (!rafId) rafId = requestAnimationFrame(animateMouth);
+        }
+      };
+      utter.onend = finishNormally;
+      utter.onerror = finishNormally;
+
+      try {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utter);
+        if (onAudioPlay) onAudioPlay();
+        rafId = requestAnimationFrame(animateMouth);
+      } catch {
+        finishNormally();
+      }
+    });
+  }
+
   async function speak(
     text,
-    { voice, mixDest = null, onLoading, onAudioPlay, onMouthUpdate, onEnd, onProvider } = {},
+    {
+      voice,
+      onLoading,
+      onAudioPlay,
+      onPlayBlocked,
+      onMouthUpdate,
+      onEnd,
+      onProvider,
+      useDedicatedElement = false,
+    } = {},
   ) {
     stop(onMouthUpdate);
     const myToken = runToken;
@@ -102,6 +238,7 @@ export function createSpeaker() {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
+      clearUrl();
       if (onMouthUpdate) onMouthUpdate(0);
       const r = activeResolve;
       activeResolve = null;
@@ -109,10 +246,10 @@ export function createSpeaker() {
       if (r) r({ interrupted: false });
     };
 
-    // 1. Cached or live neural edge-tts with 7s timeout fallback
     try {
       const tts = await fetchTTSCached(text, voice);
       if (myToken !== runToken) return { interrupted: true };
+      if (!tts?.audio_base64) throw new Error('Empty audio_base64');
       if (onProvider) onProvider(`edge-tts (${tts.voice})`);
 
       const bin = atob(tts.audio_base64);
@@ -120,144 +257,97 @@ export function createSpeaker() {
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       const blob = new Blob([bytes], { type: tts.mime_type || 'audio/mpeg' });
       const url = URL.createObjectURL(blob);
+      activeUrl = url;
 
-      const el = new Audio(url);
-      audioEl = el;
-      let analyser = null;
-      let freqData = null;
-
-      try {
-        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') {
-          await Promise.race([audioCtx.resume(), new Promise((r) => setTimeout(r, 250))]);
-        }
-        if (myToken !== runToken) {
-          URL.revokeObjectURL(url);
-          return { interrupted: true };
-        }
-        if (audioCtx.state === 'running') {
-          const source = audioCtx.createMediaElementSource(el);
-          analyser = audioCtx.createAnalyser();
-          analyser.fftSize = 256;
-          freqData = new Uint8Array(analyser.frequencyBinCount);
-          source.connect(analyser);
-          analyser.connect(audioCtx.destination);
-          if (mixDest && mixDest.context === audioCtx) {
-            source.connect(mixDest);
-          }
-        }
-      } catch {
-        // Native audio playback fallback
-      }
+      const el = useDedicatedElement ? new Audio() : getSharedAudioEl();
+      el.src = url;
+      el.muted = false;
+      el.volume = 1;
+      el.playbackRate = 1;
+      el.currentTime = 0;
 
       const words = Array.isArray(tts.words) ? tts.words : [];
       const estMs = Math.max(
-        3500,
+        4000,
         Math.min(
-          26000,
-          words.length > 0 ? (words[words.length - 1].end + 2.2) * 1000 : text.split(/\s+/).length * 460 + 2500,
+          32000,
+          words.length > 0 ? (words[words.length - 1].end + 3.0) * 1000 : text.split(/\s+/).length * 480 + 3000,
         ),
       );
 
+      const startMouthLoop = () => {
+        const tick = () => {
+          if (myToken !== runToken || el.paused || el.ended) return;
+          const t = el.currentTime;
+          let level = 0;
+          if (words.length > 0) {
+            const activeWord = words.find((w) => t >= w.start && t <= w.end);
+            if (activeWord) {
+              const p = (t - activeWord.start) / Math.max(0.05, activeWord.duration);
+              const envelope = Math.sin(Math.min(1, p) * Math.PI);
+              const syllable = 0.65 + 0.35 * Math.abs(Math.sin(t * 21));
+              level = Math.min(1, envelope * syllable);
+            }
+          } else {
+            level = 0.25 + 0.45 * Math.abs(Math.sin(t * 14));
+          }
+          if (onMouthUpdate) onMouthUpdate(level);
+          rafId = requestAnimationFrame(tick);
+        };
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(tick);
+      };
+
       return await new Promise((resolve) => {
         activeResolve = resolve;
-        const done = () => {
-          URL.revokeObjectURL(url);
-          finishNormally();
-        };
 
-        safetyTimer = setTimeout(done, estMs);
-        el.onended = done;
-        el.onerror = done;
-
-        const tick = () => {
-          if (myToken !== runToken || !audioEl) return;
-          const t = el.currentTime;
-          let energy = 0;
-
-          if (analyser && freqData) {
-            analyser.getByteFrequencyData(freqData);
-            let sum = 0;
-            const limit = Math.min(freqData.length, 32);
-            for (let i = 2; i < limit; i++) sum += freqData[i];
-            energy = Math.min(1, sum / (limit * 105));
-          }
-
-          let wordBoost = 0;
-          const activeWord = words.find((w) => t >= w.start && t <= w.end);
-          if (activeWord) {
-            const p = (t - activeWord.start) / Math.max(0.05, activeWord.duration);
-            wordBoost = Math.sin(Math.min(1, p) * Math.PI) * 0.9;
-          }
-
-          if (onMouthUpdate) onMouthUpdate(Math.min(1, Math.max(energy, wordBoost * 0.9)));
-          rafId = requestAnimationFrame(tick);
+        const armEndAndPlay = () => {
+          if (safetyTimer) clearTimeout(safetyTimer);
+          safetyTimer = setTimeout(finishNormally, estMs);
+          el.onended = finishNormally;
+          el.onerror = () => {
+            if (myToken !== runToken) return;
+            // Codec or decode error -> try browser speechSynthesis before giving up
+            speakWithBrowserTTS(text, voice, myToken, { onAudioPlay, onMouthUpdate, finishNormally });
+          };
+          if (onAudioPlay) onAudioPlay();
+          startMouthLoop();
         };
 
         el.play()
           .then(() => {
-            if (myToken === runToken) {
-              if (onAudioPlay) onAudioPlay();
-              rafId = requestAnimationFrame(tick);
-            }
+            if (myToken !== runToken) return;
+            armEndAndPlay();
           })
-          .catch(() => {
-            done();
+          .catch((err) => {
+            if (myToken !== runToken) return;
+            if (err && err.name === 'NotAllowedError' && onPlayBlocked) {
+              // Autoplay blocked by browser policy — surface a one-click Enable Voice trigger
+              // rather than silently skipping the spoken question!
+              if (safetyTimer) clearTimeout(safetyTimer);
+              onPlayBlocked(() => {
+                if (myToken !== runToken) return;
+                el.play()
+                  .then(() => {
+                    if (myToken === runToken) armEndAndPlay();
+                  })
+                  .catch(() => {
+                    speakWithBrowserTTS(text, voice, myToken, { onAudioPlay, onMouthUpdate, finishNormally });
+                  });
+              });
+            } else {
+              if (onProvider) onProvider('browser-tts');
+              speakWithBrowserTTS(text, voice, myToken, { onAudioPlay, onMouthUpdate, finishNormally });
+            }
           });
       });
     } catch {
       if (myToken !== runToken) return { interrupted: true };
       if (onProvider) onProvider('browser-tts');
-
-      if (typeof window === 'undefined' || !window.speechSynthesis) {
-        finishNormally();
-        return { interrupted: false };
-      }
-
-      return await new Promise((resolve) => {
-        activeResolve = resolve;
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.rate = 1.02;
-        utter.pitch = 1.0;
-
-        if (voice && window.speechSynthesis.getVoices) {
-          const voices = window.speechSynthesis.getVoices();
-          const wantFemale = /Aria|Sonia|Neerja/i.test(voice);
-          const match = voices.find((v) =>
-            wantFemale
-              ? /female|aria|zira|samantha|sonia|neerja|google us english/i.test(v.name)
-              : /male|andrew|guy|david|ryan|daniel/i.test(v.name),
-          );
-          if (match) utter.voice = match;
-        }
-
-        let pulsePhase = 0;
-        const animateMouth = () => {
-          if (myToken !== runToken) return;
-          pulsePhase += 0.24;
-          if (onMouthUpdate) onMouthUpdate(0.2 + Math.abs(Math.sin(pulsePhase)) * 0.55);
-          rafId = requestAnimationFrame(animateMouth);
-        };
-
-        const estMs = Math.max(3000, Math.min(18000, text.split(/\s+/).length * 430 + 2000));
-        safetyTimer = setTimeout(finishNormally, estMs);
-
-        utter.onstart = () => {
-          if (myToken === runToken) {
-            if (onAudioPlay) onAudioPlay();
-            if (!rafId) rafId = requestAnimationFrame(animateMouth);
-          }
-        };
-        utter.onend = finishNormally;
-        utter.onerror = finishNormally;
-
-        try {
-          if (onAudioPlay) onAudioPlay();
-          rafId = requestAnimationFrame(animateMouth);
-          window.speechSynthesis.speak(utter);
-        } catch {
-          finishNormally();
-        }
+      return await speakWithBrowserTTS(text, voice, myToken, {
+        onAudioPlay,
+        onMouthUpdate,
+        finishNormally,
       });
     }
   }
@@ -266,6 +356,7 @@ export function createSpeaker() {
 }
 
 export function playVoicePreview(voice, text = 'Hi, I will be your interviewer today. Ready when you are.') {
+  unlockAudio();
   const speaker = createSpeaker();
   return speaker.speak(text, { voice });
 }
