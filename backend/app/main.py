@@ -11,7 +11,7 @@ from app.routes import health, interview, resume, settings as settings_route, sp
 app = FastAPI(
     title="InterviewMate API",
     description="Stateless FastAPI proxy for resume parsing, grounded questions, neural TTS, and zero-base scoring.",
-    version="1.2.0",
+    version="1.3.0",
 )
 
 # Lightweight in-memory sliding-window rate limiter (protects free-tier backend from abuse)
@@ -93,4 +93,4 @@ app.include_router(settings_route.router)
 
 @app.get("/")
 async def root() -> dict:
-    return {"app": "InterviewMate API", "version": "1.2.0", "docs": "/docs", "health": "/api/health"}
+    return {"app": "InterviewMate API", "version": "1.3.0", "docs": "/docs", "health": "/api/health"}

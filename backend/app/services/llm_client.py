@@ -10,8 +10,8 @@ from app.config import settings
 
 # Per-(provider, key_fingerprint) cooldown so a failing/429 provider never stalls every turn.
 _COOLDOWN_UNTIL: dict[str, float] = {}
-_PER_PROVIDER_TIMEOUT_SEC = 6.5
-_TOTAL_DEADLINE_SEC = 12.0
+_PER_PROVIDER_TIMEOUT_SEC = 5.0
+_TOTAL_DEADLINE_SEC = 16.0
 
 
 def _provider_fingerprint(provider: str, api_key: str) -> str:
