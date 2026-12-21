@@ -1,51 +1,64 @@
 # InterviewMate
 
-An AI mock interview web app built to feel like a real video interview — not a text chatbot.
+An AI mock interview website that feels like a real, calm video interview — featuring a glowing **Three.js 3D particle-bust AI interviewer**, lip-synced neural speech, live captions, in-browser body-language tracking, resume-grounded follow-up questions, and evidence-backed scoring.
 
-> **Status:** Planning & documentation complete (Step 3). Awaiting approval before building Phase (a): Setup & Device Check.
+> **Status:** Complete v1.0 built, verified locally, and ready to run. Add a free `GEMINI_API_KEY` in `backend/.env` to enable live LLM questions, follow-ups, and grading (runs in clearly labeled offline demo mode even without keys!).
 
-## What It Does
+## Visual Experience
 
-1. **Landing page** — Clear value proposition, privacy promise (video stays in the browser), and one-click start.
-2. **Setup** — Choose or enter a job role (+ optional job description), upload a resume (`PDF` or `DOCX`), and pick interview length and difficulty.
-3. **Device check** — Camera preview, live mic level meter, speaker test, lighting & face-position check, and internet speed/latency check. Starting is blocked until camera and mic pass.
-4. **Full-screen interview room** — Dark, distraction-free video studio with an animated, lip-synced AI interviewer, your camera PiP, live captions, natural follow-up questions, and robust edge-case handling (fullscreen exit, permission denial, no face detected, silence, API failure).
-5. **Evidence-backed report** — Scores out of 100 across **Confidence**, **Technical Depth**, **Body Language**, and **Relevance**, with exact transcript moments, timestamps, and one concrete fix per dimension. Unmeasurable signals are marked **"Not measured"** instead of guessed.
+- **Dark, cinematic & quiet:** `#000000` canvas, `#161618` data cards, translucent `#3A383F` glass pill navigation & overlays, **lavender `#CBA6E8`** particles/bars, **lime `#E1F534`** primary actions/current bars/shoulder glow, **mint `#5FD6A8`** listening indicator, and an **`#E8E4EE` off-white** Showcase section.
+- **Scroll-linked Landing Story:**
+  1. Full-screen black Hero with stair-stepped pixel greeting behind the rotating 3D particle bust (with mouse-scatter physics).
+  2. Smooth shrink into a rounded black panel over `#E8E4EE` off-white with **5 floating panels** (resume/role cards, shortcut actions `S`/`C`/`R`, animated bar chart, self-typing command input, confirmation toast).
+  3. Expand to full black + zoomed face close-up on the left for **Feature A** (resume-based questions + `Day/Week/Month` chart).
+  4. **Particle dissolve** transitioning to **Feature B** mirrored (time-based bar chart + percentage tick-mark gauge).
+- **Calm Interview Room:** Full-screen black, centered bust (no scroll effects, no mouse scatter) with live mouth articulation synced to `edge-tts` `WordBoundary` timestamps & audio energy, bottom-right `"You"` camera card, live captions, and top-pill timer/question progress.
+- **Dark Report Page:** Composite tick-mark gauge, clickable `Key Moments` timestamps, 4 score cards (`Confidence`, `Technical Depth`, `Body Language`, `Relevance`), `"Not measured"` honesty rule, quoted evidence + one concrete fix per card, JSON download, Print/PDF, and saved local history.
 
-## Tech Stack (Beginner-Friendly & Free-Tier First)
+## Environment Variables (`backend/.env`)
 
-| Layer | Chosen Tool | Why | Cost / Free Tier |
+Copy [backend/.env.example](backend/.env.example) to `backend/.env`. **Never commit `backend/.env` to GitHub.**
+
+| Variable | Required? | Where to Get Free Key | Purpose |
 |---|---|---|---|
-| **Backend** | Python **FastAPI** + `uvicorn` | Simple, readable, great for AI/audio APIs, automatic `/docs` API tester | Free (local) |
-| **Frontend** | **React + Vite** (JavaScript, Tailwind CSS) | Fast dev server, easy components, clean UI matching references | Free (local) |
-| **Speech-to-Text (STT)** | **Web Speech API** (primary live captions) + **Groq Whisper Large v3 Turbo** (fallback/accurate transcription) | Instant zero-cost live captions; accurate fallback for non-Chromium browsers | Free (browser) + Groq free tier rate-limited |
-| **Text-to-Speech (TTS)** | **`edge-tts`** (neural voices + `WordBoundary` timestamps) with **Web Speech Synthesis** fallback | Free natural neural voice AND exact word timing for lip-sync | Free (unofficial Edge endpoint; fallback built in) |
-| **AI Avatar** | **2D Interactive SVG/Canvas Rig** (MVP) driven by `edge-tts` word boundaries + Web Audio energy | Zero GPU/cloud cost, instant load, crisp lip-sync, eye blinks, idle breathing & gaze parallax | Free (in-browser) |
-| **Face & Pose Tracking** | **`@mediapipe/tasks-vision`** (`FaceLandmarker` + `PoseLandmarker` Lite) | Runs 100% locally in browser via WASM/WebGL; 478 face + iris landmarks & 52 blendshapes | Free (Apache-2.0) |
-| **LLM** | **Google Gemini API** (Flash model via AI Studio) with **Groq** / **OpenRouter** free fallback | Generous free tier, strong JSON structured output, easy Python SDK | Free tier (data may be used by Google on free tier) |
-| **Resume Parsing** | `pypdf` + `python-docx` | Lightweight, pure-Python, runs locally | Free |
-| **Storage** | Browser `localStorage` / `IndexedDB` + in-memory FastAPI session (optional SQLite later) | Zero database setup for beginners; raw video never uploaded | Free |
+| `GEMINI_API_KEY` | Recommended (free) | [Google AI Studio](https://aistudio.google.com/apikey) | Primary LLM for grounded questions, natural follow-ups & rubric scoring |
+| `GEMINI_MODEL` | Optional | Default: `gemini-2.5-flash` | Flash tier for generous free-tier limits |
+| `GROQ_API_KEY` | Optional backup (free) | [Groq Console](https://console.groq.com/keys) | Backup LLM + Whisper Turbo fallback STT |
+| `GROQ_LLM_MODEL` | Optional | Default: `llama-3.3-70b-versatile` | Fast open-weight backup model |
+| `GROQ_WHISPER_MODEL` | Optional | Default: `whisper-large-v3-turbo` | Fallback audio transcription endpoint |
+| `OPENROUTER_API_KEY` | Optional tertiary (free) | [OpenRouter Keys](https://openrouter.ai/keys) | Tertiary backup using `:free` router |
+| `OPENROUTER_MODEL` | Optional | Default: `openrouter/free` | Auto-selects available free model |
+| `EDGE_TTS_VOICE` | Optional (no key!) | Built-in free neural voice | Default: `en-US-AriaNeural` |
+| `CORS_ORIGINS` | Optional | Default: localhost `5173` / `4173` | Allowed frontend origins |
 
-## Documentation Index
+## Quick Start (Windows PowerShell)
 
-- [docs/RESEARCH.md](docs/RESEARCH.md) — Competitor analysis (Final Round AI, Yoodli, Pramp, Interviewing.io) & current pricing/limits comparison across STT, TTS, avatars, tracking, and LLMs.
-- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Visual style synthesis from the attached screenshot and motion references (colours, typography, layout, motion tokens, accessibility).
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System architecture, data flow, folder structure, data models, API endpoints, edge-case matrix, and phased build plan.
-- [docs/SCORING_RUBRIC.md](docs/SCORING_RUBRIC.md) — Observable-signal scoring rubrics (0–100) for all 4 dimensions, evidence rules, and "Not measured" policy.
-- [docs/PRIVACY_AND_LIMITS.md](docs/PRIVACY_AND_LIMITS.md) — Exactly what stays in the browser, what leaves to external APIs, free-tier limits, and security rules.
-- [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md) — Beginner step-by-step setup guide for Windows PowerShell (including the `npm.cmd` execution-policy tip).
+> Remember to use **`npm.cmd`** instead of `npm` on Windows PowerShell if execution policy blocks `npm.ps1`.
 
-## Build Phases
+**Terminal 1 — Backend (FastAPI):**
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env   # then paste your GEMINI_API_KEY
+uvicorn app.main:app --reload --port 8000
+```
 
-- **Phase (a)** — Setup & Device Check (landing page, role/JD/resume upload UI, camera/mic/speaker/lighting/face/internet gate)
-- **Phase (b)** — Resume Parsing & Question Generation (strictly grounded in resume + role)
-- **Phase (c)** — Voice Interview Loop (full-screen room, STT, TTS, live captions, follow-up engine, edge-case handling)
-- **Phase (d)** — Animated Lip-Sync Avatar (2D character rig synced to word boundaries + audio amplitude + idle life)
-- **Phase (e)** — In-Browser Body Language Tracking (MediaPipe FaceLandmarker + PoseLandmarker, lighting & framing checks)
-- **Phase (f)** — Scoring Engine & Report View (rubric scoring, key moments timeline, evidence cards, concrete fixes)
-- **Phase (g)** — Polish to Match References (motion tuning, responsive checks, reduced-motion verification, final QA)
+**Terminal 2 — Frontend (React + Vite):**
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
 
-## Repository Safety
+Open `http://localhost:5173` in **Chrome** or **Edge**.
 
-- Keep all API keys inside `backend/.env` (never commit `.env` or hardcode keys in `frontend/`).
-- Video is **never** uploaded to the backend or any external service.
+## Documentation
+
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Dark particle-bust palette, typography, scroll choreography, and accessibility specs.
+- [docs/RESEARCH.md](docs/RESEARCH.md) — Market gaps & free-tier comparison table (STT, TTS, avatar, tracking, LLM).
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System diagram, folder structure, data schemas, API routes & edge-case matrix.
+- [docs/SCORING_RUBRIC.md](docs/SCORING_RUBRIC.md) — Observable-signal 0–100 rubrics & `"Not measured"` policy.
+- [docs/PRIVACY_AND_LIMITS.md](docs/PRIVACY_AND_LIMITS.md) — Local-only video guarantee, external API data flow & free-tier caps.
+- [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md) — Beginner troubleshooting guide.

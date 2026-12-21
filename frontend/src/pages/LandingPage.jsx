@@ -10,7 +10,7 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
-import ParticleBust from './ParticleBust';
+import ParticleBust from '../components/ParticleBust';
 
 const TYPING_PROMPTS = [
   'Ask about my FastAPI caching project...',
