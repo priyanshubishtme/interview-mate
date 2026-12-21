@@ -118,7 +118,11 @@ export default function InterviewRoomPage({
   const [autoSendCountdown, setAutoSendCountdown] = useState(null); // null | { leftSec: number, pct: number, extended: boolean }
   const [thinkingSec, setThinkingSec] = useState(0);
   const [voiceLoading, setVoiceLoading] = useState(false);
+  const [voiceProvider, setVoiceProvider] = useState('');
   const [audioBlockedFn, setAudioBlockedFn] = useState(null);
+  const [manualTypeMode, setManualTypeMode] = useState(false);
+  const manualTypeModeRef = useRef(false);
+  manualTypeModeRef.current = manualTypeMode;
   const [bannerError, setBannerError] = useState(null);
   const [cameraError, setCameraError] = useState('');
   const [isRecordingLocal, setIsRecordingLocal] = useState(false);
@@ -360,6 +364,7 @@ export default function InterviewRoomPage({
     setFinalAnswer('');
     setInterimText('');
     setFallbackTypedText('');
+    setManualTypeMode(false);
     setSilenceSec(0);
     setAutoSendCountdown(null);
     autoSendPausedRef.current = false;
@@ -436,7 +441,14 @@ export default function InterviewRoomPage({
           };
 
           recognitionRef.current = rec;
-          rec.start();
+          try {
+            rec.start();
+          } catch {
+            // InvalidStateError / busy mic — gracefully offer manual input instead of crashing silently
+            sttDisabledRef.current = true;
+            setSttBlocked(true);
+            setSttNotice('Browser voice recognition could not start — type your response below or click Retry Mic.');
+          }
         };
 
         launchRecognizer();
@@ -485,6 +497,7 @@ export default function InterviewRoomPage({
 
       const res = await speakerRef.current.speak(text, {
         voice: setupRef.current?.config?.voice || 'en-US-AriaNeural',
+        onProvider: (p) => setVoiceProvider(p || ''),
         onLoading: () => {
           if (!finishingRef.current && phaseRef.current === 'speaking') setVoiceLoading(true);
         },
@@ -755,6 +768,7 @@ export default function InterviewRoomPage({
                 autoSendEnabledRef.current &&
                 !autoSendPausedRef.current &&
                 !sttBlockedRef.current &&
+                !manualTypeModeRef.current &&
                 !proctorLockedRef.current
               ) {
                 const spokenNow = liveSpokenRef.current;
@@ -1238,22 +1252,23 @@ export default function InterviewRoomPage({
         {showCaptions && !proctorLock && (
           <div className="pointer-events-auto absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 sm:px-[226px]">
             {phase === 'speaking' && (
-              <div className="glass-hud max-w-2xl rounded-[18px] px-5 py-3 text-center">
-                <div className="mb-1 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.14em] text-[#CBA6E8]">
+              <div className="glass-hud max-w-2xl rounded-[18px] px-5 py-3.5 text-center">
+                <div className="mb-1 flex flex-wrap items-center justify-center gap-2 text-[12px] text-[#CBA6E8]">
+                  <Volume2 size={13} />
                   <span>
                     {audioBlockedFn
-                      ? 'Audio Paused by Browser'
+                      ? 'Audio paused by browser'
                       : voiceLoading
-                        ? 'Preparing Voice...'
-                        : 'AI Interviewer'}
+                        ? 'Preparing voice...'
+                        : `AI Interviewer speaking${voiceProvider ? ` · ${voiceProvider}` : ''}`}
                   </span>
-                  {isFollowup && <span className="rounded bg-[#CBA6E8]/20 px-1.5 py-0.5">Follow-up</span>}
+                  {isFollowup && <span className="rounded bg-[#CBA6E8]/20 px-1.5 py-0.5 text-[11px]">Follow-up</span>}
                 </div>
-                <p className="caption-slide text-[14.5px] leading-relaxed text-white sm:text-[15.5px]">
+                <p className="caption-slide text-[16px] leading-relaxed text-white">
                   {captionText}
                 </p>
                 {audioBlockedFn && (
-                  <div className="mt-2.5 flex justify-center">
+                  <div className="mt-3 flex justify-center">
                     <button
                       type="button"
                       onClick={() => {
@@ -1261,9 +1276,9 @@ export default function InterviewRoomPage({
                         setAudioBlockedFn(null);
                         fn?.();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#E1F534] px-3.5 py-1.5 text-[11.5px] font-medium text-[#111114]"
+                      className="qt-btn-primary text-[14px]"
                     >
-                      <Volume2 size={13} /> Click to Enable Interviewer Voice
+                      <Volume2 size={16} /> Click to Enable Interviewer Voice
                     </button>
                   </div>
                 )}
@@ -1271,26 +1286,44 @@ export default function InterviewRoomPage({
             )}
 
             {phase === 'listening' && (
-              <div className="glass-hud w-full max-w-2xl space-y-2 rounded-[20px] px-4 py-3">
+              <div className="glass-hud w-full max-w-2xl space-y-2.5 rounded-[18px] px-4 py-3.5">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="line-clamp-2 text-[12px] leading-snug text-[#C4C0CF]">{currentQuestion}</p>
-                  {!sttBlocked && (
+                  <p className="line-clamp-2 text-[13px] leading-snug text-[#C8C6D2]">{currentQuestion}</p>
+                  <div className="flex shrink-0 items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
-                        setAutoSendEnabled((v) => !v);
-                        setAutoSendCountdown(null);
+                        if (manualTypeMode) {
+                          setManualTypeMode(false);
+                          sttDisabledRef.current = false;
+                          setSttBlocked(!isSpeechRecognitionSupported());
+                          startListening();
+                        } else {
+                          setManualTypeMode(true);
+                        }
                       }}
-                      title="Automatically advance after you finish speaking and pause"
-                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${
-                        autoSendEnabled
-                          ? 'border-[#5FD6A8]/40 bg-[#5FD6A8]/12 text-[#5FD6A8]'
-                          : 'border-white/15 bg-white/5 text-[#9CA3AF]'
-                      }`}
+                      className="rounded-md border border-white/20 px-2.5 py-1 text-[12px] text-[#E4E2EC] transition hover:bg-white/10"
                     >
-                      {autoSendEnabled ? 'Auto-send ON' : 'Manual'}
+                      {manualTypeMode ? 'Use Mic' : 'Type Answer'}
                     </button>
-                  )}
+                    {!sttBlocked && !manualTypeMode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAutoSendEnabled((v) => !v);
+                          setAutoSendCountdown(null);
+                        }}
+                        title="Automatically advance after you finish speaking and pause"
+                        className={`shrink-0 rounded-md border px-2.5 py-1 text-[12px] transition ${
+                          autoSendEnabled
+                            ? 'border-[#5FD6A8]/45 bg-[#5FD6A8]/12 text-[#5FD6A8]'
+                            : 'border-white/20 bg-white/5 text-[#C8C6D2]'
+                        }`}
+                      >
+                        {autoSendEnabled ? 'Auto-send ON' : 'Manual'}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {autoSendCountdown && (
@@ -1335,22 +1368,28 @@ export default function InterviewRoomPage({
                     </span>
                   </div>
 
-                  {sttBlocked ? (
+                  {sttBlocked || manualTypeMode ? (
                     <input
                       type="text"
                       value={fallbackTypedText}
                       disabled={Boolean(proctorLock)}
                       onChange={(e) => setFallbackTypedText(e.target.value)}
-                      placeholder={sttNotice || 'Type response (browser STT unavailable)...'}
-                      className="min-w-[180px] flex-1 rounded-full border border-white/15 bg-black/50 px-3.5 py-1.5 text-[13px] text-white outline-none focus:border-[#E1F534]"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && fallbackTypedText.trim()) {
+                          e.preventDefault();
+                          handleSubmitAnswer();
+                        }
+                      }}
+                      placeholder={sttNotice || 'Type your answer and press Enter or Finish Answer...'}
+                      className="min-w-[200px] flex-1 rounded-lg border border-white/20 bg-black/60 px-3.5 py-2 text-[15px] text-white placeholder:text-[#9A97A6] focus:border-[#E1F534] focus:outline-none"
                     />
                   ) : (
-                    <div className="min-w-[160px] flex-1 truncate text-[13px] text-white">
+                    <div className="min-w-[180px] flex-1 break-words line-clamp-3 text-[15px] leading-snug text-white">
                       {liveSpoken || (
-                        <span className="text-[#9CA3AF]">
+                        <span className="text-[#9A97A6]">
                           {silenceSec >= 8
-                            ? 'Take your time — start with a short outline, or skip when ready...'
-                            : 'Listening to your voice — pause when done...'}
+                            ? 'No words transcribed yet — click Type Answer if your browser blocks speech recognition.'
+                            : 'Listening to your voice — speak naturally, pause when done...'}
                         </span>
                       )}
                     </div>

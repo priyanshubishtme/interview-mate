@@ -2,7 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   Semantic Design Tokens (following qt-ui-design §1.2, §1.3, §1.4, §2)
+   Modular Type Scale: base 16px (1rem), Perfect Fourth 1.333 — max 4 steps
+   WCAG 2.2 AA contrast: all text tokens >= 6.5:1 on --surface (#0b0b0f)
+   ========================================================================== */
 :root {
+  /* Semantic Colour Roles */
+  --surface: #0b0b0f;
+  --surface-elevated: #131319;
+  --surface-hover: #1b1b23;
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.24);
+
+  --text-primary: #f4f4f6;
+  --text-secondary: #c8c6d2;
+  --text-muted: #9a97a6; /* ~6.6:1 contrast on #0b0b0f (AA >= 4.5:1) */
+
+  /* Interactive colour reserved strictly for tappable CTAs & focus rings */
+  --interactive: #e1f534;
+  --interactive-fg: #111114;
+
+  /* Status tokens — ALWAYS paired with icon + text label */
+  --status-success: #5fd6a8;
+  --status-warning: #f5b942;
+  --status-danger: #ff8a9b;
+  --data-secondary: #cba6e8;
+
+  /* Legacy aliases kept for Landing / Room compatibility */
   --bg-black: #000000;
   --bg-studio: #0c0b11;
   --bg-card: #151419;
@@ -14,14 +41,25 @@
   --ink-white: #ffffff;
   --ink-grey: #a8a4b3;
   --ink-dark: #111114;
+
+  /* Modular Type Scale (base 1rem = 16px, Perfect Fourth 1.333) */
+  --type-display: 2.369rem; /* ~38px — Page H1 */
+  --type-h2: 1.333rem;      /* ~21px — Section heading */
+  --type-body: 1rem;        /*  16px — Body, questions, inputs, buttons */
+  --type-caption: 0.75rem;  /*  12px — Labels, metadata, timestamps */
+
+  /* Motion Budget (§1.1 — <= 300ms for UI, GPU properties only) */
   --ease-crisp: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-reveal: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 140ms;
+  --dur-med: 240ms;
 }
 
 html {
   background-color: #000000;
-  color: #ffffff;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, 'Segoe UI Variable', 'Segoe UI', 'Inter', sans-serif;
+  font-size: 16px;
   scroll-behavior: smooth;
 }
 
@@ -32,6 +70,140 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Visible accessible keyboard focus ring across all interactive elements (§1.3) */
+:focus-visible {
+  outline: 2px solid var(--interactive);
+  outline-offset: 2px;
+}
+
+/* Qt-inspired semantic utility classes for redesigned app screens */
+.qt-page {
+  min-height: 100vh;
+  background-color: var(--surface);
+  color: var(--text-primary);
+}
+
+.qt-display {
+  font-size: clamp(1.75rem, 3.2vw, var(--type-display));
+  line-height: 1.15;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+}
+
+.qt-h2 {
+  font-size: var(--type-h2);
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.qt-body {
+  font-size: var(--type-body);
+  line-height: 1.55;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.qt-caption {
+  font-size: var(--type-caption);
+  line-height: 1.45;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.qt-panel {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.qt-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border-radius: 8px;
+  background-color: var(--interactive);
+  color: var(--interactive-fg);
+  font-size: var(--type-body);
+  font-weight: 500;
+  transition: transform var(--dur-fast) var(--ease-crisp), opacity var(--dur-fast) var(--ease-crisp);
+}
+.qt-btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+}
+.qt-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.qt-btn-primary:disabled {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.qt-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 8px;
+  background-color: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: var(--type-body);
+  font-weight: 400;
+  transition: background-color var(--dur-fast) var(--ease-crisp), border-color var(--dur-fast) var(--ease-crisp);
+}
+.qt-btn-secondary:hover:not(:disabled) {
+  background-color: var(--surface-hover);
+}
+.qt-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.qt-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.625rem 0.875rem;
+  border-radius: 8px;
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: var(--type-body);
+  line-height: 1.5;
+  transition: border-color var(--dur-fast) var(--ease-crisp);
+}
+.qt-input::placeholder {
+  color: var(--text-muted);
+}
+.qt-input:focus {
+  border-color: var(--interactive);
+  outline: none;
+}
+
+@keyframes qtSkeletonPulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.qt-skeleton {
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.1);
+  animation: qtSkeletonPulse 1.4s ease-in-out infinite;
+}
+
+/* Landing & Studio existing styles */
 .pixel-greeting {
   font-family: 'Silkscreen', 'Inter', monospace;
   letter-spacing: -0.05em;
@@ -48,7 +220,7 @@ body {
 }
 
 .glass-hud {
-  background: rgba(14, 13, 19, 0.74);
+  background: rgba(14, 13, 19, 0.78);
   backdrop-filter: blur(22px) saturate(1.25);
   -webkit-backdrop-filter: blur(22px) saturate(1.25);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -72,7 +244,7 @@ body {
   transform-style: preserve-3d;
 }
 
-/* === Dedicated FAQ Accordion CSS (smooth height animation + exact left alignment) === */
+/* === Dedicated FAQ Accordion CSS === */
 .faq-list {
   display: flex;
   flex-direction: column;
@@ -85,7 +257,7 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.10);
   background: linear-gradient(180deg, rgba(20, 19, 26, 0.96) 0%, rgba(14, 13, 18, 0.98) 100%);
   overflow: hidden;
-  transition: border-color 0.28s var(--ease-crisp), background 0.28s var(--ease-crisp), transform 0.28s var(--ease-crisp);
+  transition: border-color var(--dur-med) var(--ease-crisp), background var(--dur-med) var(--ease-crisp);
 }
 
 .faq-item::before {
@@ -98,7 +270,7 @@ body {
   background: #e1f534;
   transform: scaleY(0);
   transform-origin: top center;
-  transition: transform 0.32s var(--ease-reveal);
+  transition: transform var(--dur-med) var(--ease-reveal);
 }
 
 .faq-item:hover {
@@ -130,11 +302,11 @@ body {
 
 .faq-index {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: #a8a4b3;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
   letter-spacing: 0.04em;
-  transition: color 0.25s var(--ease-crisp);
+  transition: color var(--dur-fast) var(--ease-crisp);
 }
 
 .faq-item[data-open='true'] .faq-index {
@@ -142,7 +314,7 @@ body {
 }
 
 .faq-question {
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 500;
   line-height: 1.42;
   color: #f6f4fb;
@@ -150,8 +322,8 @@ body {
 
 .faq-chevron {
   justify-self: end;
-  color: #9ca3af;
-  transition: transform 0.32s var(--ease-reveal), color 0.25s var(--ease-crisp);
+  color: var(--text-muted);
+  transition: transform var(--dur-med) var(--ease-reveal), color var(--dur-fast) var(--ease-crisp);
 }
 
 .faq-item[data-open='true'] .faq-chevron {
@@ -163,7 +335,7 @@ body {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 0.34s var(--ease-reveal), opacity 0.26s var(--ease-crisp);
+  transition: grid-template-rows var(--dur-med) var(--ease-reveal), opacity var(--dur-fast) var(--ease-crisp);
 }
 
 .faq-item[data-open='true'] .faq-panel {
@@ -186,10 +358,10 @@ body {
   grid-column: 2 / 3;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   padding-top: 0.85rem;
-  font-size: 0.86rem;
-  line-height: 1.65;
-  color: #c8c4d4;
-  max-width: 68ch;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  max-width: 65ch;
 }
 
 @keyframes maskSlideUp {
@@ -202,7 +374,7 @@ body {
 }
 
 .caption-slide {
-  animation: maskSlideUp 0.48s var(--ease-crisp) both;
+  animation: maskSlideUp 280ms var(--ease-crisp) both;
 }
 
 @keyframes pulseSoft {
@@ -211,7 +383,7 @@ body {
     transform: scale(1);
   }
   50% {
-    opacity: 0.52;
+    opacity: 0.55;
     transform: scale(0.92);
   }
 }
@@ -247,16 +419,9 @@ body {
   html {
     scroll-behavior: auto;
   }
-  .caption-slide,
-  .status-dot-pulse {
-    animation: none !important;
-  }
-  .faq-panel,
-  .faq-chevron,
-  .faq-item::before {
-    transition: none !important;
-  }
-  * {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

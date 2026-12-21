@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ExternalLink, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, RefreshCw } from 'lucide-react';
 import { checkHealth } from '../lib/api';
 import {
   clearProfileMemory,
@@ -18,9 +18,9 @@ const RESEARCH_PAPERS = [
     venue: 'ACM UbiComp ’13, pp. 697–706 (MIT Media Lab)',
     doi: 'https://doi.org/10.1145/2493432.2493502',
     summary:
-      'In a controlled study of 90 undergraduates, practicing with a 3D virtual interviewer paired with post-session analytics (smiling, speaking rate, filler words, head gestures) produced measurable improvements in expert-rated interview performance compared to controls.',
+      'In a controlled study of 90 undergraduates, practicing with a 3D virtual interviewer plus post-session feedback on smiling, pace, filler words, and head gestures improved expert-rated interview performance relative to controls.',
     application:
-      'Guides the animated 3D interviewer, browser-local audio/video signal tracking, and post-session coaching debrief.',
+      'Informs the 3D interviewer, browser-local audio/video tracking, and post-session coaching debrief.',
   },
   {
     id: 'roediger-2006',
@@ -30,9 +30,9 @@ const RESEARCH_PAPERS = [
     venue: 'Psychological Science, 17(3), 249–255',
     doi: 'https://doi.org/10.1111/j.1467-9280.2006.01693.x',
     summary:
-      'Actively retrieving knowledge from memory without notes yields substantially stronger retention than passive re-reading, countering the familiar “illusion of competence.”',
+      'Actively retrieving knowledge from memory without notes yields stronger long-term retention than passive re-reading, countering the illusion of competence.',
     application:
-      'Explains why speaking cold in a live mock interview — with questions kept unspoiled until the call begins — beats memorizing scripts.',
+      'Explains why live mock interviews keep questions unspoiled until the call begins, while Questions serves as a separate study sheet.',
   },
   {
     id: 'ericsson-1993',
@@ -42,9 +42,9 @@ const RESEARCH_PAPERS = [
     venue: 'Psychological Review, 100(3), 363–406',
     doi: 'https://doi.org/10.1037/0033-295X.100.3.363',
     summary:
-      'Lasting improvement requires goal-directed repetition combined with immediate diagnostic feedback and targeted correction of weak sub-skills rather than sheer repetition.',
+      'Improvement requires goal-directed repetition paired with immediate diagnostic feedback and focused practice on weak sub-skills rather than unstructured repetition.',
     application:
-      'Shapes the zero-base concept audit (listing exact missing ideas alongside a strong answer direction) and local coaching memory.',
+      'Drives zero-base concept auditing (highlighting exact missed concepts) and session-to-session coaching memory.',
   },
   {
     id: 'mccarthy-2004',
@@ -54,9 +54,9 @@ const RESEARCH_PAPERS = [
     venue: 'Personnel Psychology, 57(3), 607–637',
     doi: 'https://doi.org/10.1111/j.1744-6570.2004.00002.x',
     summary:
-      'Job interview anxiety is multi-dimensional (communication, appearance, social, performance, behavioral) and directly disrupts verbal fluency under evaluation.',
+      'Interview anxiety spans communication, appearance, social, performance, and behavioral dimensions and reduces verbal fluency under evaluation.',
     application:
-      'Reinforces keeping video strictly private on your device and presenting feedback as observable practice signals, never judgments of character.',
+      'Supports keeping video strictly local on your device and presenting feedback as calm, observable practice signals.',
   },
   {
     id: 'bandura-1977',
@@ -66,9 +66,9 @@ const RESEARCH_PAPERS = [
     venue: 'Psychological Review, 84(2), 191–215',
     doi: 'https://doi.org/10.1037/0033-295X.84.2.191',
     summary:
-      'Mastery experiences — successfully navigating realistic challenges — provide the strongest foundation for self-efficacy when real stakes arrive.',
+      'Mastery experiences — successfully completing realistic challenges — are the strongest source of confidence when real stakes arrive.',
     application:
-      'Supports progressive practice (5m → 10m → 20m; Junior → Senior) charted from your starting score to your latest session in History.',
+      'Guides progressive sessions (Junior → Senior, 5m → 20m) plotted from your starting score to latest session in History.',
   },
 ];
 
@@ -76,13 +76,13 @@ const API_KEYS_TABLE = [
   {
     env: 'GEMINI_API_KEY',
     req: 'Recommended (free)',
-    role: 'Primary LLM for resume-grounded questions, natural follow-ups, semantic grading, and fallback audio transcription.',
+    role: 'Resume-grounded questions, natural follow-ups, semantic grading, and fallback audio transcription.',
     source: 'aistudio.google.com/apikey',
   },
   {
     env: 'GROQ_API_KEY',
     req: 'Optional backup',
-    role: 'Automatic backup LLM (Llama 3.3) and Whisper transcription if Gemini hits free-tier rate limits.',
+    role: 'Automatic backup LLM (Llama 3.3) and Whisper transcription if Gemini reaches free-tier limits.',
     source: 'console.groq.com/keys',
   },
   {
@@ -93,8 +93,8 @@ const API_KEYS_TABLE = [
   },
   {
     env: 'Edge TTS · MediaPipe · IndexedDB',
-    req: 'No key needed',
-    role: 'All 6 neural voices, webcam face/gaze/posture analysis, PDF/DOCX parsing, and local WebM video recording.',
+    req: 'No key required',
+    role: 'All 6 neural voices, webcam face/gaze/posture tracking, PDF/DOCX parsing, and local WebM recording.',
     source: 'Built in',
   },
 ];
@@ -150,19 +150,17 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
   const progress = getProgressSummary(profile);
 
   return (
-    <main className="min-h-screen bg-[#09090B] px-6 pb-28 pt-28 text-[#EDEDEC]">
-      <article className="mx-auto max-w-[820px]">
-        {/* Editorial Opening */}
-        <header className="border-b border-white/10 pb-10">
-          <p className="text-[12px] text-[#9E9BA8]">Evidence &amp; Setup Guide</p>
-          <h1 className="mt-3 text-[clamp(30px,4vw,44px)] font-normal leading-[1.12] tracking-[-0.03em] text-white">
-            Why realistic mock interviews work
-          </h1>
-          <p className="mt-4 max-w-[65ch] text-[15.5px] leading-[1.7] text-[#C2BFC9]">
-            InterviewMate isn’t a generic chat prompt dressed up with animations. Every part of the product — spoken free recall, private video feedback, zero-base grading, and session-to-session memory — is grounded in peer-reviewed research on automated coaching, memory retention, and interview anxiety.
+    <main className="qt-page px-6 pb-24 pt-28">
+      <article className="mx-auto max-w-4xl">
+        {/* Wayfinding & Opening */}
+        <header className="border-b border-[var(--border-subtle)] pb-8">
+          <p className="qt-caption">Research · Evidence, local coaching memory &amp; API setup</p>
+          <h1 className="qt-display mt-3">Why realistic mock interviews work</h1>
+          <p className="qt-body mt-4 max-w-[65ch]">
+            Every core design choice in InterviewMate — spoken free recall, private on-device video signals, zero-base grading, and local progress memory — rests on peer-reviewed research in automated coaching, memory retention, and interview anxiety.
           </p>
 
-          <nav className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-[#9E9BA8]" aria-label="Page sections">
+          <nav className="mt-6 flex flex-wrap gap-x-6 gap-y-2" aria-label="Page sections">
             {[
               ['#evidence-papers', 'Research papers'],
               ['#limitations', 'Limitations'],
@@ -172,7 +170,7 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
               <a
                 key={href}
                 href={href}
-                className="underline decoration-white/20 underline-offset-4 transition hover:text-white hover:decoration-white/50"
+                className="qt-caption inline-flex min-h-[36px] items-center underline underline-offset-4 hover:text-[var(--text-primary)]"
               >
                 {label}
               </a>
@@ -180,256 +178,226 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
           </nav>
         </header>
 
-        {/* Section 1: Peer-Reviewed Bibliography (Clean reading list, NO card grid!) */}
-        <section id="evidence-papers" className="scroll-mt-24 border-b border-white/10 py-12">
-          <div className="mb-8 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[22px] font-normal tracking-[-0.02em] text-white">
-              Peer-reviewed foundations
-            </h2>
-            <span className="text-[12.5px] text-[#8F8C99]">5 cited studies · direct DOIs</span>
+        {/* Section 1: Peer-Reviewed Bibliography */}
+        <section id="evidence-papers" className="scroll-mt-24 border-b border-[var(--border-subtle)] py-10">
+          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="qt-h2">Peer-reviewed foundations</h2>
+            <span className="qt-caption">5 cited studies · verified DOIs</span>
           </div>
 
-          <ol className="divide-y divide-white/10">
+          <ol className="space-y-4">
             {RESEARCH_PAPERS.map((paper) => (
-              <li key={paper.id} className="py-7 first:pt-0 last:pb-0">
+              <li key={paper.id} className="qt-panel p-6">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
-                  <div className="flex items-baseline gap-3">
-                    <span className="font-mono text-[12px] text-[#9E9BA8]">{paper.num}</span>
-                    <h3 className="text-[17px] font-medium leading-[1.35] text-white">
-                      {paper.title}
-                    </h3>
-                  </div>
+                  <h3 className="max-w-[60ch] text-[1.0625rem] font-medium leading-[1.35] text-[var(--text-primary)]">
+                    <span className="mr-2 font-mono text-[0.75rem] text-[var(--text-muted)]">{paper.num}</span>
+                    {paper.title}
+                  </h3>
                   <a
                     href={paper.doi}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[12px] text-[#5FD6A8] underline decoration-[#5FD6A8]/35 underline-offset-4 hover:text-white"
+                    className="qt-caption inline-flex items-center gap-1 text-[var(--status-success)] underline underline-offset-4 hover:text-[var(--text-primary)]"
                   >
-                    DOI <ExternalLink size={11} />
+                    Read DOI <ExternalLink size={12} aria-hidden="true" />
                   </a>
                 </div>
-                <p className="mt-1 pl-7 text-[12.5px] text-[#8F8C99]">
+                <p className="qt-caption mt-1">
                   {paper.authors} · <span className="italic">{paper.venue}</span>
                 </p>
-                <p className="mt-3 pl-7 text-[14.5px] leading-[1.7] text-[#C8C5D0]">
-                  {paper.summary}
-                </p>
-                <p className="mt-2.5 pl-7 text-[13.5px] leading-[1.6] text-[#9E9BA8]">
-                  <span className="italic text-[#E1F534]/90">How it shapes InterviewMate: </span>
-                  {paper.application}
+                <p className="qt-body mt-3 max-w-[65ch]">{paper.summary}</p>
+                <p className="qt-body mt-2 max-w-[65ch] text-[var(--text-primary)]">
+                  In InterviewMate: <span className="text-[var(--text-secondary)]">{paper.application}</span>
                 </p>
               </li>
             ))}
           </ol>
         </section>
 
-        {/* Section 2: Honest Limitations (Editorial pull-note) */}
-        <section id="limitations" className="scroll-mt-24 border-b border-white/10 py-12">
-          <h2 className="text-[22px] font-normal tracking-[-0.02em] text-white">
-            What the evidence does — and does not — claim
-          </h2>
-          <div className="mt-4 max-w-[66ch] space-y-3 border-l-2 border-white/25 pl-5 text-[14.5px] leading-[1.7] text-[#C2BFC9]">
-            <p>
-              This tool measures <strong className="font-medium text-white">observable practice signals</strong>: speaking pace, filler words, long pauses, vocal steadiness, camera framing, eye-contact proxies, and coverage of expected technical concepts.
+        {/* Section 2: Honest Limitations (§3 AI Uncertainty) */}
+        <section id="limitations" className="scroll-mt-24 border-b border-[var(--border-subtle)] py-10">
+          <h2 className="qt-h2">What the evidence does — and does not — claim</h2>
+          <div className="mt-4 max-w-[65ch] space-y-3 border-l-2 border-[var(--border-strong)] pl-5">
+            <p className="qt-body">
+              Feedback is strictly based on observable practice signals: speaking pace, fillers, pauses, vocal steadiness, framing, gaze proxies, and expected technical concepts.
             </p>
-            <p>
-              It gives you low-stakes repetition to build comfort and sharpen recall under pressure. It <strong className="font-medium text-white">never guarantees a job offer</strong>, and it does not claim to measure emotion, honesty, intelligence, or personality.
+            <p className="qt-body">
+              It never guarantees a job offer, and it does not claim to judge emotion, honesty, intelligence, or personality.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('setup')}
-            className="mt-6 rounded-[8px] bg-[#E1F534] px-4 py-2 text-[13px] font-medium text-[#111114] transition hover:brightness-95"
-          >
-            Start a practice session →
+          <button type="button" onClick={() => onNavigate('setup')} className="qt-btn-primary mt-6">
+            Start a practice session
           </button>
         </section>
 
-        {/* Section 3: Personal AI Training Memory (Flat clean form, zero nested boxes) */}
-        <section id="ai-memory" className="scroll-mt-24 border-b border-white/10 py-12">
+        {/* Section 3: Personal AI Coaching Memory */}
+        <section id="ai-memory" className="scroll-mt-24 border-b border-[var(--border-subtle)] py-10">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[22px] font-normal tracking-[-0.02em] text-white">
-              Personal coaching memory
-            </h2>
-            <span className="text-[12px] text-[#8F8C99]">Stored locally in your browser · no login required</span>
+            <h2 className="qt-h2">Personal coaching memory</h2>
+            <span className="qt-caption">Stored locally in browser localStorage · no login needed</span>
           </div>
-          <p className="mt-3 max-w-[65ch] text-[14.5px] leading-[1.7] text-[#B8B5C0]">
-            After each interview, your scores, weakest rubric dimension, and recurring missed concepts are saved strictly in browser <code className="text-[#E5E3ED]">localStorage</code>. Your next session quietly reads this context so the interviewer greets you by name and drills what matters most.
+          <p className="qt-body mt-3 max-w-[65ch]">
+            Your past scores, weakest dimension, and recurring missed concepts stay on your device and quietly inform your next mock interview so coaching adapts over time.
           </p>
 
-          <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4 border-y border-white/10 py-4 text-[13px]">
-            <div>
-              <dt className="text-[11.5px] text-[#8F8C99]">Starting → Latest</dt>
-              <dd className="mt-0.5 text-[17px] tabular-nums text-white">
-                {progress.first ? `${progress.first.overall} → ${progress.latest.overall}` : '—'}
-                {progress.delta !== null && progress.totalCount >= 2 && (
-                  <span className={`ml-2 text-[12px] ${progress.delta >= 0 ? 'text-[#5FD6A8]' : 'text-rose-300'}`}>
-                    ({progress.delta >= 0 ? '+' : ''}
-                    {progress.delta} pts)
-                  </span>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11.5px] text-[#8F8C99]">Sessions remembered</dt>
-              <dd className="mt-0.5 text-[17px] tabular-nums text-white">{progress.totalCount}</dd>
-            </div>
-            <div>
-              <dt className="text-[11.5px] text-[#8F8C99]">Best score</dt>
-              <dd className="mt-0.5 text-[17px] tabular-nums text-white">
-                {progress.best !== null ? `${progress.best}/100` : '—'}
-              </dd>
-            </div>
-          </dl>
-
-          <form onSubmit={handleSaveProfile} className="mt-7 space-y-5">
-            <div className="grid gap-6 sm:grid-cols-2">
+          <div className="qt-panel mt-6 p-6 sm:p-7">
+            <dl className="mb-6 flex flex-wrap gap-x-10 gap-y-4 border-b border-[var(--border-subtle)] pb-5">
               <div>
-                <label htmlFor="profile-name" className="block text-[12px] text-[#9E9BA8]">
-                  Your name (AI greets you)
-                </label>
-                <input
-                  id="profile-name"
-                  type="text"
-                  value={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  placeholder="e.g. Priyanshu"
-                  className="mt-1.5 w-full border-b border-white/20 bg-transparent py-2 text-[14.5px] text-white outline-none focus:border-[#E1F534]"
-                />
+                <dt className="qt-caption">Starting → Latest</dt>
+                <dd className="mt-1 text-[1.25rem] font-medium tabular-nums text-[var(--text-primary)]">
+                  {progress.first ? `${progress.first.overall} → ${progress.latest.overall}` : '—'}
+                  {progress.delta !== null && progress.totalCount >= 2 && (
+                    <span className={`ml-2 text-[0.75rem] ${progress.delta >= 0 ? 'text-[var(--status-success)]' : 'text-[var(--status-danger)]'}`}>
+                      ({progress.delta >= 0 ? '+' : ''}
+                      {progress.delta} pts)
+                    </span>
+                  )}
+                </dd>
               </div>
               <div>
-                <label htmlFor="profile-role" className="block text-[12px] text-[#9E9BA8]">
-                  Primary target role
-                </label>
+                <dt className="qt-caption">Sessions remembered</dt>
+                <dd className="mt-1 text-[1.25rem] font-medium tabular-nums text-[var(--text-primary)]">{progress.totalCount}</dd>
+              </div>
+              <div>
+                <dt className="qt-caption">Best score</dt>
+                <dd className="mt-1 text-[1.25rem] font-medium tabular-nums text-[var(--text-primary)]">
+                  {progress.best !== null ? `${progress.best}/100` : '—'}
+                </dd>
+              </div>
+            </dl>
+
+            <form onSubmit={handleSaveProfile} className="space-y-5">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="profile-name" className="qt-caption block">Your name (AI greets you)</label>
+                  <input
+                    id="profile-name"
+                    type="text"
+                    value={nameDraft}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    placeholder="e.g. Priyanshu"
+                    className="qt-input mt-2"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="profile-role" className="qt-caption block">Primary target role</label>
+                  <input
+                    id="profile-role"
+                    type="text"
+                    value={roleDraft}
+                    onChange={(e) => setRoleDraft(e.target.value)}
+                    placeholder="e.g. Full-Stack Engineer"
+                    className="qt-input mt-2"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="profile-goal" className="qt-caption block">Personal coaching goal (included in future AI prompts)</label>
                 <input
-                  id="profile-role"
+                  id="profile-goal"
                   type="text"
-                  value={roleDraft}
-                  onChange={(e) => setRoleDraft(e.target.value)}
-                  placeholder="e.g. Full-Stack Engineer"
-                  className="mt-1.5 w-full border-b border-white/20 bg-transparent py-2 text-[14.5px] text-white outline-none focus:border-[#E1F534]"
+                  value={goalDraft}
+                  onChange={(e) => setGoalDraft(e.target.value)}
+                  placeholder="e.g. Slow down to 140 WPM and explain trade-offs clearly"
+                  className="qt-input mt-2"
                 />
               </div>
-            </div>
 
-            <div>
-              <label htmlFor="profile-goal" className="block text-[12px] text-[#9E9BA8]">
-                Personal coaching goal (included in future AI prompts)
-              </label>
-              <input
-                id="profile-goal"
-                type="text"
-                value={goalDraft}
-                onChange={(e) => setGoalDraft(e.target.value)}
-                placeholder="e.g. Slow down to 140 WPM and explain trade-offs clearly"
-                className="mt-1.5 w-full border-b border-white/20 bg-transparent py-2 text-[14.5px] text-white outline-none focus:border-[#E1F534]"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-              <div className="flex items-center gap-3">
-                <button
-                  type="submit"
-                  className="rounded-[8px] bg-[#E1F534] px-4 py-2 text-[13px] font-medium text-[#111114] transition hover:brightness-95"
-                >
-                  Save AI Memory Profile
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                <div className="flex items-center gap-3">
+                  <button type="submit" className="qt-btn-primary">
+                    Save AI Memory Profile
+                  </button>
+                  {savedToast && (
+                    <span className="qt-caption flex items-center gap-1 text-[var(--status-success)]">
+                      <CheckCircle2 size={14} aria-hidden="true" /> Saved locally!
+                    </span>
+                  )}
+                </div>
+                <button type="button" onClick={handleResetMemory} className="qt-btn-secondary">
+                  Reset memory
                 </button>
-                {savedToast && <span className="text-[12.5px] text-[#5FD6A8]">Saved locally!</span>}
               </div>
-              <button
-                type="button"
-                onClick={handleResetMemory}
-                className="text-[12px] text-[#8F8C99] underline decoration-white/20 underline-offset-4 hover:text-rose-300"
-              >
-                Reset local memory
-              </button>
-            </div>
-          </form>
+            </form>
 
-          {(weakKeywords.length > 0 || profile.last_focus_note) && (
-            <div className="mt-7 space-y-2 border-t border-white/10 pt-5 text-[13.5px] text-[#B8B5C0]">
-              {weakKeywords.length > 0 && (
-                <p>
-                  <span className="text-white">Recurring missed concepts: </span>
-                  {weakKeywords.map((item) => `${item.keyword} (×${item.count})`).join(', ')}
-                </p>
-              )}
-              {profile.last_focus_note && (
-                <p>
-                  <span className="text-white">Next drill focus: </span>
-                  {profile.last_focus_note}
-                </p>
-              )}
-            </div>
-          )}
+            {(weakKeywords.length > 0 || profile.last_focus_note) && (
+              <div className="mt-6 space-y-2 border-t border-[var(--border-subtle)] pt-5">
+                {weakKeywords.length > 0 && (
+                  <p className="qt-caption">
+                    Recurring missed concepts: <span className="text-[var(--text-secondary)]">{weakKeywords.map((item) => `${item.keyword} (×${item.count})`).join(', ')}</span>
+                  </p>
+                )}
+                {profile.last_focus_note && (
+                  <p className="qt-body">{profile.last_focus_note}</p>
+                )}
+              </div>
+            )}
+          </div>
         </section>
 
-        {/* Section 4: API Key Setup (Clean prose + hairline table) */}
-        <section id="api-key-guide" className="scroll-mt-24 pt-12">
-          <div className="flex flex-wrap items-baseline justify-between gap-4">
-            <h2 className="text-[22px] font-normal tracking-[-0.02em] text-white">
-              API keys &amp; live backend status
-            </h2>
-            <button
-              type="button"
-              onClick={pingBackend}
-              disabled={checkingHealth}
-              className="inline-flex items-center gap-1.5 text-[12.5px] text-[#C8C5D0] underline decoration-white/25 underline-offset-4 hover:text-white"
-            >
-              <RefreshCw size={12} className={checkingHealth ? 'animate-spin' : ''} />
+        {/* Section 4: API Keys */}
+        <section id="api-key-guide" className="scroll-mt-24 pt-10">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 className="qt-h2">API keys and live backend status</h2>
+            <button type="button" onClick={pingBackend} disabled={checkingHealth} className="qt-btn-secondary">
+              <RefreshCw size={15} className={checkingHealth ? 'animate-spin' : ''} aria-hidden="true" />
               Check Live Key Status
             </button>
           </div>
-          <p className="mt-3 max-w-[65ch] text-[14.5px] leading-[1.7] text-[#B8B5C0]">
-            An API key is a private passcode that lets your FastAPI server call a free LLM (Google Gemini) on your behalf. It stays strictly in <code className="text-white">backend/.env</code> (or Render environment variables) — never in frontend code or GitHub.
+          <p className="qt-body mt-3 max-w-[65ch]">
+            An API key lets your local FastAPI backend call a free LLM (Google Gemini) on your behalf. Keys stay solely in <code className="text-[var(--text-primary)]">backend/.env</code> (or Render environment variables), never in frontend code or GitHub.
           </p>
 
           {health && (
-            <div className="mt-5 border-l-2 border-white/25 py-1 pl-4 text-[13.5px]">
+            <div className="qt-panel mt-5 p-4">
               {!health.ok ? (
-                <p className="text-rose-300">
-                  Backend unreachable ({health.error}). Start FastAPI with <code className="text-white">uvicorn app.main:app --reload --port 8000</code> inside <code className="text-white">backend/</code>.
+                <p className="qt-body flex items-center gap-2 text-[var(--status-danger)]">
+                  <AlertTriangle size={16} aria-hidden="true" />
+                  Backend unreachable ({health.error}). Start FastAPI on port 8000.
                 </p>
               ) : health.llm_providers?.length > 0 ? (
-                <p className="text-[#5FD6A8]">
-                  Live AI Active — {health.llm_providers.join(', ')} ({health.latencyMs}ms · voice: {health.tts_voice})
+                <p className="qt-body flex items-center gap-2 text-[var(--status-success)]">
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  Live AI Active — {health.llm_providers.join(', ')} ({health.latencyMs} ms · voice: {health.tts_voice})
                 </p>
               ) : (
-                <p className="text-amber-200">
-                  Offline Fallback Mode Active (No API Key Detected) — {health.latencyMs}ms. Free Edge neural voices and local resume/keyword scoring still work; add <code className="text-white">GEMINI_API_KEY</code> in <code className="text-white">backend/.env</code> for adaptive LLM follow-ups.
+                <p className="qt-body flex items-center gap-2 text-[var(--status-warning)]">
+                  <AlertTriangle size={16} aria-hidden="true" />
+                  Offline Fallback Mode Active (No API Key Detected) — {health.latencyMs} ms. Free Edge neural voices and local resume/keyword scoring still work.
                 </p>
               )}
             </div>
           )}
 
-          <div className="mt-7 overflow-x-auto">
-            <table className="w-full min-w-[600px] border-collapse text-left text-[13.5px]">
+          <div className="qt-panel mt-6 overflow-x-auto p-2 sm:p-4">
+            <table className="w-full min-w-[600px] border-collapse text-left text-[0.9375rem]">
               <thead>
-                <tr className="border-b border-white/15 text-[11.5px] uppercase tracking-[0.06em] text-[#8F8C99]">
+                <tr className="border-b border-[var(--border-subtle)] text-[0.75rem] uppercase tracking-[0.05em] text-[var(--text-muted)]">
                   <th className="py-2.5 pr-4 font-medium">Key / Service</th>
                   <th className="py-2.5 pr-4 font-medium">Requirement</th>
                   <th className="py-2.5 pr-4 font-medium">Role</th>
                   <th className="py-2.5 font-medium">Where to get it</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/10">
+              <tbody className="divide-y divide-[var(--border-subtle)]">
                 {API_KEYS_TABLE.map((row) => (
                   <tr key={row.env} className="align-top">
-                    <td className="py-3.5 pr-4 font-mono text-[12.5px] text-white">{row.env}</td>
-                    <td className="py-3.5 pr-4 text-[#C8C5D0]">{row.req}</td>
-                    <td className="py-3.5 pr-4 leading-[1.6] text-[#A8A5B2]">{row.role}</td>
-                    <td className="py-3.5 text-[12.5px] text-[#5FD6A8]">{row.source}</td>
+                    <td className="py-3.5 pr-4 font-mono text-[0.875rem] text-[var(--text-primary)]">{row.env}</td>
+                    <td className="py-3.5 pr-4 text-[var(--text-secondary)]">{row.req}</td>
+                    <td className="py-3.5 pr-4 leading-[1.55] text-[var(--text-secondary)]">{row.role}</td>
+                    <td className="py-3.5 text-[var(--status-success)]">{row.source}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-          <ol className="mt-8 list-decimal space-y-2.5 pl-5 text-[14px] leading-[1.68] text-[#C2BFC9]">
-            <li>Sign in to Google AI Studio (aistudio.google.com/apikey) and create a free API key (no credit card required).</li>
-            <li>Copy <code className="text-white">backend/.env.example</code> to <code className="text-white">backend/.env</code> (already git-ignored so keys are never pushed).</li>
-            <li>Paste <code className="text-white">GEMINI_API_KEY=your_key_here</code> and restart uvicorn (or add it under Render Environment Variables when deployed).</li>
-            <li>Click <span className="text-white">Check Live Key Status</span> above to confirm it switches to Live AI Active.</li>
+          <ol className="qt-body mt-7 max-w-[65ch] list-decimal space-y-2.5 pl-5">
+            <li>Sign in to Google AI Studio (aistudio.google.com/apikey) and create a free API key.</li>
+            <li>Copy <code className="text-[var(--text-primary)]">backend/.env.example</code> to <code className="text-[var(--text-primary)]">backend/.env</code> (git-ignored automatically).</li>
+            <li>Add <code className="text-[var(--text-primary)]">GEMINI_API_KEY=your_key_here</code> and restart uvicorn (or add it under Render Environment Variables).</li>
+            <li>Select <span className="text-[var(--text-primary)]">Check Live Key Status</span> above to confirm Live AI Active appears.</li>
           </ol>
         </section>
       </article>

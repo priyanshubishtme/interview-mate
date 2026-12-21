@@ -9,6 +9,7 @@ const SILENT_WAV =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 let sharedAudioEl = null;
+let audioMode = 'idle'; // 'idle' | 'unlock' | 'speech'
 
 function getSharedAudioEl() {
   if (typeof window === 'undefined') return null;
@@ -25,25 +26,34 @@ function getSharedAudioEl() {
 /**
  * Call synchronously inside a click handler (e.g. "Enter Full-Screen Interview")
  * so Chrome/Edge grant persistent playback permission to our reusable audio element
- * before any async API calls complete.
+ * before any async API calls complete. Guarded by `audioMode` so a slow unlock
+ * promise can NEVER pause real interviewer speech!
  */
 export function unlockAudio() {
   try {
     const el = getSharedAudioEl();
-    if (el) {
+    if (el && audioMode !== 'speech') {
+      audioMode = 'unlock';
       el.src = SILENT_WAV;
       el.volume = 0;
       const p = el.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
-          el.pause();
-          el.volume = 1;
-          el.currentTime = 0;
+          if (audioMode === 'unlock') {
+            el.pause();
+            el.volume = 1;
+            el.currentTime = 0;
+            audioMode = 'idle';
+          }
         }).catch(() => {
-          el.volume = 1;
+          if (audioMode === 'unlock') {
+            el.volume = 1;
+            audioMode = 'idle';
+          }
         });
       } else {
         el.volume = 1;
+        audioMode = 'idle';
       }
     }
     if (typeof window !== 'undefined' && window.speechSynthesis) {
@@ -260,6 +270,7 @@ export function createSpeaker() {
       activeUrl = url;
 
       const el = useDedicatedElement ? new Audio() : getSharedAudioEl();
+      if (!useDedicatedElement) audioMode = 'speech';
       el.src = url;
       el.muted = false;
       el.volume = 1;
