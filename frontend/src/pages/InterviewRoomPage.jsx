@@ -68,6 +68,8 @@ export default function InterviewRoomPage({
   const micLevelRef = useRef(0);
   const speechTrackerRef = useRef(createSpeechTurnTracker());
   const visionTrackerRef = useRef(createVisionTurnAggregator());
+  const voicedNoWordsFramesRef = useRef(0);
+  const sttRestartCountRef = useRef(0);
   const startClockRef = useRef(Date.now());
   const noFaceSinceRef = useRef(null);
   const noFaceWarningRef = useRef(false);
@@ -369,6 +371,8 @@ export default function InterviewRoomPage({
     setAutoSendCountdown(null);
     autoSendPausedRef.current = false;
     turnStartSecRef.current = (Date.now() - startClockRef.current) / 1000;
+    voicedNoWordsFramesRef.current = 0;
+    sttRestartCountRef.current = 0;
     speechTrackerRef.current.start();
     visionTrackerRef.current.reset();
     phaseRef.current = 'listening';
@@ -397,6 +401,8 @@ export default function InterviewRoomPage({
               setFinalAnswer(finalTranscriptRef.current);
             }
             setInterimText(interim.trim());
+            voicedNoWordsFramesRef.current = 0;
+            sttRestartCountRef.current = 0;
             speechTrackerRef.current.markTranscriptActivity();
             autoSendPausedRef.current = false;
             setAutoSendCountdown(null);
@@ -409,6 +415,8 @@ export default function InterviewRoomPage({
             setSttBlocked(true);
             if (ev.error === 'not-allowed') {
               setSttNotice('Microphone speech permission blocked — allow mic or type below.');
+            } else if (ev.error === 'network') {
+              setSttNotice('Browser speech-to-text service unreachable (common in Brave/offline) — type below or use Chrome/Edge.');
             } else if (sttFallbackEnabledRef.current && streamRef.current?.getAudioTracks().length) {
               setSttNotice('Live captions unavailable — recording spoken audio for automatic AI transcription.');
               try {
@@ -436,7 +444,13 @@ export default function InterviewRoomPage({
               !sttDisabledRef.current &&
               !proctorLockedRef.current
             ) {
-              setTimeout(launchRecognizer, 160);
+              sttRestartCountRef.current += 1;
+              if (sttRestartCountRef.current <= 12) {
+                setTimeout(launchRecognizer, 180);
+              } else {
+                setSttBlocked(true);
+                setSttNotice('Voice recognition stopped responding — switch to typing below or click Use Mic to retry.');
+              }
             }
           };
 
@@ -497,6 +511,7 @@ export default function InterviewRoomPage({
 
       const res = await speakerRef.current.speak(text, {
         voice: setupRef.current?.config?.voice || 'en-US-AriaNeural',
+        mixDest: compositorRef.current?.mixDest || null,
         onProvider: (p) => setVoiceProvider(p || ''),
         onLoading: () => {
           if (!finishingRef.current && phaseRef.current === 'speaking') setVoiceLoading(true);
@@ -701,9 +716,24 @@ export default function InterviewRoomPage({
               compositorRef.current.rafId = requestAnimationFrame(renderFrame);
 
               const canvasStream = recCanvas.captureStream(isCompact ? 15 : 20);
+              // Mix candidate mic + decoded AI interviewer voice into ONE recording track (never outputs to speakers)
+              let recordAudioTracks = stream.getAudioTracks();
+              try {
+                const mixCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const mixDest = mixCtx.createMediaStreamDestination();
+                if (stream.getAudioTracks().length > 0) {
+                  const micSrc = mixCtx.createMediaStreamSource(stream);
+                  micSrc.connect(mixDest);
+                }
+                compositorRef.current.audioCtx = mixCtx;
+                compositorRef.current.mixDest = mixDest;
+                recordAudioTracks = mixDest.stream.getAudioTracks();
+              } catch {
+                recordAudioTracks = stream.getAudioTracks();
+              }
               const combined = new MediaStream([
                 ...canvasStream.getVideoTracks(),
-                ...stream.getAudioTracks(),
+                ...recordAudioTracks,
               ]);
 
               const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
@@ -763,6 +793,14 @@ export default function InterviewRoomPage({
             const idleSec = speechTrackerRef.current.pushLevel(rms);
             if (phaseRef.current === 'listening') {
               setSilenceSec(Math.floor(idleSec));
+              // Detect real spoken mic audio with ZERO transcribed words -> auto-reveal Type Answer!
+              if (!sttBlockedRef.current && !manualTypeModeRef.current && !liveSpokenRef.current && rms > 0.025) {
+                voicedNoWordsFramesRef.current += 1;
+                if (voicedNoWordsFramesRef.current >= 140) {
+                  setSttBlocked(true);
+                  setSttNotice('Mic hears audio, but browser speech-to-text returned no words — try Chrome/Edge or type below.');
+                }
+              }
               // Smart VAD + semantic continuation auto-endpointing (hands-free voice mode only)
               if (
                 autoSendEnabledRef.current &&
@@ -893,6 +931,9 @@ export default function InterviewRoomPage({
         } catch {
           // ignore
         }
+      }
+      if (compositorRef.current.audioCtx) {
+        compositorRef.current.audioCtx.close().catch(() => {});
       }
       if (openedFreshStream && streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
@@ -1399,10 +1440,10 @@ export default function InterviewRoomPage({
                     <button
                       type="button"
                       onClick={() => speakQuestion(currentQuestion)}
-                      title="Repeat question"
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-white/8 text-[#D4D0DC] transition hover:bg-white/15 hover:text-white"
+                      title="Replay question aloud"
+                      className="inline-flex h-9 items-center gap-1 rounded-full bg-white/8 px-3 text-[12px] text-[#E4E2EC] transition hover:bg-white/15 hover:text-white"
                     >
-                      <RotateCcw size={14} />
+                      <RotateCcw size={13} /> Replay
                     </button>
                     <button
                       type="button"

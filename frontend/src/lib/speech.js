@@ -4,7 +4,6 @@ const ttsCache = new Map();
 const inFlight = new Map();
 const MAX_CACHE = 20;
 
-// Tiny silent WAV (44 bytes + 1 sample) used strictly to unlock autoplay on a real user click.
 const SILENT_WAV =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
@@ -23,12 +22,6 @@ function getSharedAudioEl() {
   return sharedAudioEl;
 }
 
-/**
- * Call synchronously inside a click handler (e.g. "Enter Full-Screen Interview")
- * so Chrome/Edge grant persistent playback permission to our reusable audio element
- * before any async API calls complete. Guarded by `audioMode` so a slow unlock
- * promise can NEVER pause real interviewer speech!
- */
 export function unlockAudio() {
   try {
     const el = getSharedAudioEl();
@@ -93,7 +86,6 @@ async function fetchTTSCached(text, voice) {
   return promise;
 }
 
-/** Pre-warms TTS audio + word boundaries without firing duplicate requests. */
 export function prefetchTTS(text, voice) {
   if (!text || !text.trim()) return;
   const key = cacheKey(text, voice);
@@ -109,16 +101,16 @@ export function isSpeechRecognitionSupported() {
 }
 
 /**
- * Reliable direct-output speaker:
- * - Plays edge-tts MP3 directly on the pre-unlocked HTMLAudioElement (never hijacks output
- *   through createMediaElementSource, which can silently mute audio when AudioContext suspends).
- * - Drives accurate lip-sync directly from edge-tts WordBoundary timestamps synced to currentTime.
- * - Falls back to window.speechSynthesis if /api/tts fails, and fires `onPlayBlocked(resumeFn)`
- *   if a browser blocks autoplay instead of silently skipping the question.
+ * Dual-path reliable speaker:
+ * 1) Live speakers: plays edge-tts MP3 directly on pre-unlocked HTMLAudioElement (zero AudioContext
+ *    hijack risk — works reliably on Windows speakers, Bluetooth headsets, Chrome, Edge).
+ * 2) Local recording mix (optional): separately decodes MP3 bytes into `mixDest` ONLY (never to
+ *    speakers), so History `.webm` playback includes BOTH interviewer voice and candidate mic!
  */
 export function createSpeaker() {
   let runToken = 0;
   let activeUrl = null;
+  let activeRecSource = null;
   let rafId = null;
   let safetyTimer = null;
   let activeResolve = null;
@@ -134,6 +126,18 @@ export function createSpeaker() {
     }
   }
 
+  function stopRecMirror() {
+    if (activeRecSource) {
+      try {
+        activeRecSource.stop();
+        activeRecSource.disconnect();
+      } catch {
+        // ignore
+      }
+      activeRecSource = null;
+    }
+  }
+
   function stop(onMouthUpdate) {
     runToken += 1;
     if (safetyTimer) {
@@ -144,6 +148,7 @@ export function createSpeaker() {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
+    stopRecMirror();
     const el = getSharedAudioEl();
     if (el) {
       try {
@@ -154,6 +159,7 @@ export function createSpeaker() {
         // ignore
       }
     }
+    if (audioMode === 'speech') audioMode = 'idle';
     clearUrl();
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel();
@@ -163,6 +169,31 @@ export function createSpeaker() {
       const r = activeResolve;
       activeResolve = null;
       r({ interrupted: true });
+    }
+  }
+
+  function mirrorIntoRecorder(bytes, mixDest, myToken) {
+    if (!mixDest || !mixDest.context) return;
+    try {
+      const ctx = mixDest.context;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      const copy = bytes.buffer.slice(0);
+      ctx
+        .decodeAudioData(copy)
+        .then((audioBuf) => {
+          if (myToken !== runToken) return;
+          stopRecMirror();
+          const src = ctx.createBufferSource();
+          src.buffer = audioBuf;
+          src.connect(mixDest); // ONLY recorder mix, NOT destination (no double audio!)
+          activeRecSource = src;
+          src.start(0);
+        })
+        .catch(() => {
+          // non-blocking mirror failure
+        });
+    } catch {
+      // non-blocking
     }
   }
 
@@ -197,7 +228,7 @@ export function createSpeaker() {
         rafId = requestAnimationFrame(animateMouth);
       };
 
-      const estMs = Math.max(3200, Math.min(20000, text.split(/\s+/).length * 440 + 2200));
+      const estMs = Math.max(3200, Math.min(22000, text.split(/\s+/).length * 440 + 2200));
       safetyTimer = setTimeout(finishNormally, estMs);
 
       utter.onstart = () => {
@@ -224,6 +255,7 @@ export function createSpeaker() {
     text,
     {
       voice,
+      mixDest = null,
       onLoading,
       onAudioPlay,
       onPlayBlocked,
@@ -248,6 +280,8 @@ export function createSpeaker() {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
+      stopRecMirror();
+      if (audioMode === 'speech') audioMode = 'idle';
       clearUrl();
       if (onMouthUpdate) onMouthUpdate(0);
       const r = activeResolve;
@@ -281,7 +315,7 @@ export function createSpeaker() {
       const estMs = Math.max(
         4000,
         Math.min(
-          32000,
+          34000,
           words.length > 0 ? (words[words.length - 1].end + 3.0) * 1000 : text.split(/\s+/).length * 480 + 3000,
         ),
       );
@@ -318,23 +352,21 @@ export function createSpeaker() {
           el.onended = finishNormally;
           el.onerror = () => {
             if (myToken !== runToken) return;
-            // Codec or decode error -> try browser speechSynthesis before giving up
             speakWithBrowserTTS(text, voice, myToken, { onAudioPlay, onMouthUpdate, finishNormally });
           };
+          // Mirror decoded MP3 into local recording mix (never to live speakers!)
+          if (mixDest) mirrorIntoRecorder(bytes, mixDest, myToken);
           if (onAudioPlay) onAudioPlay();
           startMouthLoop();
         };
 
         el.play()
           .then(() => {
-            if (myToken !== runToken) return;
-            armEndAndPlay();
+            if (myToken === runToken) armEndAndPlay();
           })
           .catch((err) => {
             if (myToken !== runToken) return;
             if (err && err.name === 'NotAllowedError' && onPlayBlocked) {
-              // Autoplay blocked by browser policy — surface a one-click Enable Voice trigger
-              // rather than silently skipping the spoken question!
               if (safetyTimer) clearTimeout(safetyTimer);
               onPlayBlocked(() => {
                 if (myToken !== runToken) return;

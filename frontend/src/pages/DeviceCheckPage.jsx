@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import EdgeCaseBanner from '../components/EdgeCaseBanner';
 import { checkHealth } from '../lib/api';
-import { playTestChime, unlockAudio } from '../lib/speech';
+import { isSpeechRecognitionSupported, playTestChime, playVoicePreview, unlockAudio } from '../lib/speech';
 import { analyzeFrame, loadVisionModels, measureBrightness } from '../lib/vision';
 
 export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStatusChange }) {
@@ -34,6 +34,10 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   const [micQuality, setMicQuality] = useState('Speak to test mic');
   const [micPeak, setMicPeak] = useState(0);
   const [testingMicClip, setTestingMicClip] = useState(false);
+  const [testingVoice, setTestingVoice] = useState(false);
+  const [voiceTestNote, setVoiceTestNote] = useState('');
+  const [testingStt, setTestingStt] = useState(false);
+  const [sttTestText, setSttTestText] = useState('');
   const [micClipUrl, setMicClipUrl] = useState(null);
   const [recordingMode, setRecordingMode] = useState('screen'); // 'screen' | 'off'
   const [recordingQuality, setRecordingQuality] = useState(
@@ -244,6 +248,54 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
     }
   };
 
+  const handleTestVoice = async () => {
+    setTestingVoice(true);
+    setVoiceTestNote('Playing interviewer voice...');
+    try {
+      await playVoicePreview(
+        setupData?.config?.voice || 'en-US-AriaNeural',
+        'Hi! If you can hear me clearly, your interviewer voice playback is working.',
+      );
+      setSpeakerOk(true);
+      setVoiceTestNote('Voice played — confirm you heard it');
+    } catch {
+      setVoiceTestNote('Voice failed — check speaker output or browser audio');
+    } finally {
+      setTestingVoice(false);
+    }
+  };
+
+  const handleTestStt = () => {
+    if (testingStt) return;
+    if (!isSpeechRecognitionSupported()) {
+      setSttTestText('Browser STT unsupported here — use Chrome/Edge or Type Answer during the call.');
+      return;
+    }
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    try {
+      const rec = new SpeechRec();
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.lang = 'en-US';
+      setTestingStt(true);
+      setSttTestText('Listening... say "Hello testing" now');
+      rec.onresult = (ev) => {
+        let txt = '';
+        for (let i = 0; i < ev.results.length; i++) txt += `${ev.results[i][0]?.transcript || ''} `;
+        setSttTestText(`Heard: "${txt.trim()}"`);
+      };
+      rec.onerror = (ev) => {
+        setSttTestText(`Speech error: ${ev.error} (you can use Type Answer inside the room)`);
+        setTestingStt(false);
+      };
+      rec.onend = () => setTestingStt(false);
+      rec.start();
+    } catch {
+      setSttTestText('Could not start speech test — try Chrome/Edge or Type Answer inside the room.');
+      setTestingStt(false);
+    }
+  };
+
   const canStart = cameraOk && micOk;
 
   const handleEnterRoom = () => {
@@ -362,17 +414,29 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                   <span className="text-white">{micQuality}</span>
                   <span className="text-[11px] tabular-nums text-[#A8A4B3]">(Peak hold {micPeak}%)</span>
                 </div>
-                <button
-                  type="button"
-                  disabled={!micOk || testingMicClip}
-                  onClick={handleMicLoopbackTest}
-                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] text-white hover:bg-[#494652] disabled:opacity-40"
-                >
-                  <Play size={11} className="text-[#E1F534]" />
-                  {testingMicClip ? 'Recording 3s...' : 'Record 3s & Hear Mic'}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={!micOk || testingStt}
+                    onClick={handleTestStt}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-white hover:bg-white/10 disabled:opacity-40"
+                  >
+                    <Mic size={11} className="text-[#5FD6A8]" />
+                    {testingStt ? 'Listening...' : 'Test Speech-to-Text'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!micOk || testingMicClip}
+                    onClick={handleMicLoopbackTest}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] text-white hover:bg-[#494652] disabled:opacity-40"
+                  >
+                    <Play size={11} className="text-[#E1F534]" />
+                    {testingMicClip ? 'Recording 3s...' : 'Record 3s & Hear Mic'}
+                  </button>
+                </div>
               </div>
               <canvas ref={waveCanvasRef} width={540} height={44} className="h-11 w-full rounded bg-black/50" />
+              {sttTestText && <p className="mt-2 text-[12px] text-[#5FD6A8]">{sttTestText}</p>}
             </div>
           </div>
 
@@ -399,15 +463,25 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                   title: 'Speaker test',
                   required: false,
                   ok: speakerOk,
-                  detail: speakerOk ? 'Chime verified' : 'Test speaker output',
+                  detail: voiceTestNote || (speakerOk ? 'Audio output verified' : 'Hear chime & real AI voice'),
                   action: (
-                    <button
-                      type="button"
-                      onClick={() => setSpeakerOk(playTestChime())}
-                      className="rounded-[6px] bg-[#3A383F] px-2.5 py-1 text-[11px] text-white hover:bg-[#4c4952]"
-                    >
-                      Play chime
-                    </button>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSpeakerOk(playTestChime())}
+                        className="rounded-[6px] bg-[#3A383F] px-2.5 py-1 text-[11px] text-white hover:bg-[#4c4952]"
+                      >
+                        Play chime
+                      </button>
+                      <button
+                        type="button"
+                        disabled={testingVoice}
+                        onClick={handleTestVoice}
+                        className="rounded-[6px] bg-[#E1F534]/15 px-2.5 py-1 text-[11px] text-[#E1F534] hover:bg-[#E1F534]/25 disabled:opacity-50"
+                      >
+                        {testingVoice ? 'Playing...' : 'Test AI Voice'}
+                      </button>
+                    </div>
                   ),
                 },
                 {

@@ -3,10 +3,12 @@ import {
   AlertTriangle,
   Download,
   FileJson,
+  HardDrive,
   Play,
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  TrendingUp,
 } from 'lucide-react';
 import { getProgressSummary, getTopWeakKeywords, loadProfile } from '../lib/profile';
 import { downloadJson } from '../lib/storage';
@@ -26,18 +28,18 @@ function fmtDuration(sec) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function ProgressLineChart({ points }) {
+function ProgressAreaChart({ points }) {
   const data = points.slice(-12);
   if (data.length === 0) {
     return (
-      <p className="qt-body mt-3 text-[var(--text-muted)]">
-        Complete your first scored interview to plot your score trend here.
+      <p className="qt-body mt-4 text-[var(--text-muted)]">
+        Complete your first scored interview to plot your score progression here.
       </p>
     );
   }
 
   const W = 680;
-  const H = 180;
+  const H = 188;
   const padL = 48;
   const padR = 24;
   const padT = 22;
@@ -50,10 +52,20 @@ function ProgressLineChart({ points }) {
   const linePath = data
     .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i).toFixed(1)} ${yFor(pt.overall).toFixed(1)}`)
     .join(' ');
+  const areaPath =
+    data.length >= 2
+      ? `${linePath} L ${xFor(data.length - 1).toFixed(1)} ${(padT + innerH).toFixed(1)} L ${xFor(0).toFixed(1)} ${(padT + innerH).toFixed(1)} Z`
+      : '';
 
   return (
-    <div className="mt-4 w-full overflow-x-auto">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-[180px] w-full max-w-[680px]" role="img" aria-label="Interview score progression chart">
+    <div className="mt-3 w-full overflow-x-auto">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-[188px] w-full max-w-[680px]" role="img" aria-label="Interview score progression chart">
+        <defs>
+          <linearGradient id="histAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#CBA6E8" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#CBA6E8" stopOpacity="0" />
+          </linearGradient>
+        </defs>
         {[0, 50, 100].map((tick) => (
           <g key={tick}>
             <line
@@ -61,7 +73,7 @@ function ProgressLineChart({ points }) {
               y1={yFor(tick)}
               x2={W - padR}
               y2={yFor(tick)}
-              stroke="rgba(255,255,255,0.10)"
+              stroke="rgba(255,255,255,0.09)"
               strokeDasharray={tick === 50 ? '3 4' : undefined}
             />
             <text x={padL - 10} y={yFor(tick) + 4} textAnchor="end" fontSize="11" fill="#9A97A6">
@@ -69,19 +81,18 @@ function ProgressLineChart({ points }) {
             </text>
           </g>
         ))}
-
+        {areaPath && <path d={areaPath} fill="url(#histAreaGrad)" />}
         {data.length >= 2 && (
           <path d={linePath} fill="none" stroke="#CBA6E8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         )}
-
         {data.map((pt, i) => {
           const cx = xFor(i);
           const cy = yFor(pt.overall);
           const isLast = i === data.length - 1;
           return (
             <g key={pt.session_id || i}>
-              <circle cx={cx} cy={cy} r={isLast ? 5 : 3.5} fill={isLast ? '#5FD6A8' : '#CBA6E8'} />
-              <text x={cx} y={cy - 10} textAnchor="middle" fontSize="11" fill="#F4F4F6">
+              <circle cx={cx} cy={cy} r={isLast ? 5.5 : 3.5} fill={isLast ? '#5FD6A8' : '#CBA6E8'} />
+              <text x={cx} y={cy - 11} textAnchor="middle" fontSize="11" fill="#F4F4F6">
                 {pt.overall}
               </text>
               <text x={cx} y={H - 8} textAnchor="middle" fontSize="11" fill="#9A97A6">
@@ -99,12 +110,12 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
   const [sessions, setSessions] = useState([]);
   const [selected, setSelected] = useState(null);
   const [videoUrl, setVideoUrl] = useState(null);
+  const [videoErr, setVideoErr] = useState('');
   const [loading, setLoading] = useState(true);
   const [confirmClear, setConfirmClear] = useState(false);
   const [quota, setQuota] = useState(null);
-  const [activeTab, setActiveTab] = useState('overview'); // overview | transcript | log
+  const [activeTab, setActiveTab] = useState('overview');
   const urlRef = useRef(null);
-  const videoElRef = useRef(null);
 
   const revokeUrl = () => {
     if (urlRef.current) {
@@ -116,6 +127,7 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
   const selectSession = async (sessionId) => {
     revokeUrl();
     setVideoUrl(null);
+    setVideoErr('');
     const full = await getSessionById(sessionId);
     setSelected(full);
     if (full?.video_blob && full.video_blob.size > 0) {
@@ -155,6 +167,8 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
 
   const handleVideoLoadedMetadata = (e) => {
     const vid = e.currentTarget;
+    vid.muted = false;
+    vid.volume = 1;
     if (vid.duration === Infinity || Number.isNaN(vid.duration)) {
       const fix = () => {
         vid.ontimeupdate = null;
@@ -192,19 +206,25 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
   const integritySummary = selected?.report?.integrity_summary || {};
 
   return (
-    <main className="qt-page px-6 pb-24 pt-28">
-      <div className="mx-auto max-w-5xl">
-        {/* Wayfinding & Header */}
-        <header className="border-b border-[var(--border-subtle)] pb-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="qt-caption">History · On-device IndexedDB vault (0 bytes uploaded)</p>
-              <h1 className="qt-display mt-3">Local Recordings &amp; History</h1>
-              <p className="qt-body mt-3 max-w-[65ch]">
-                Up to 3 recent recordings, transcripts, and proctoring logs live strictly in your browser storage. Clearing site data removes them permanently.
-              </p>
-            </div>
+    <main className="qt-page qt-page-mint overflow-x-clip px-5 pb-24 pt-28">
+      <div className="film-grain pointer-events-none fixed inset-0" />
+      <div className="relative z-10 mx-auto max-w-6xl space-y-8">
+        <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <span className="qt-chip">
+              <HardDrive size={12} className="text-[var(--status-success)]" aria-hidden="true" />
+              On-Device IndexedDB Vault · 0 bytes uploaded
+            </span>
+            <h1 className="qt-display mt-3">
+              <span className="text-white">Local Recordings &amp; History.</span>{' '}
+              <span className="text-[#A8A4B3]">Private playback.</span>
+            </h1>
+            <p className="qt-body mt-2.5 max-w-[62ch]">
+              Replay up to 3 recent recordings (AI voice + your mic mixed locally), transcripts, and proctoring events directly in your browser.
+            </p>
+          </div>
 
+          <div className="flex flex-wrap items-center gap-3">
             {sessions.length > 0 && !confirmClear && (
               <button
                 type="button"
@@ -215,11 +235,11 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
               </button>
             )}
             {confirmClear && (
-              <div className="flex items-center gap-3" role="group" aria-label="Confirm delete all recordings">
+              <div className="flex items-center gap-2" role="group" aria-label="Confirm delete all">
                 <button
                   type="button"
                   onClick={handleClearAll}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-rose-600 px-4 text-[1rem] font-medium text-white"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-rose-600 px-4 text-[0.95rem] font-medium text-white"
                 >
                   <AlertTriangle size={15} aria-hidden="true" /> Confirm delete all
                 </button>
@@ -229,31 +249,25 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
               </div>
             )}
           </div>
-
-          <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-2 border-t border-[var(--border-subtle)] pt-4">
-            <div className="qt-caption">
-              Saved sessions: <span className="text-[var(--text-primary)] tabular-nums">{sessions.length}</span> ({videoCount} video)
-            </div>
-            <div className="qt-caption">
-              Vault used: <span className="text-[var(--text-primary)] tabular-nums">{formatBytes(totalBytes)}</span>
-            </div>
-            <div className="qt-caption">
-              Free browser quota: <span className="text-[var(--text-primary)] tabular-nums">{quotaFreeLabel}</span>
-            </div>
-            <div className="qt-caption">
-              Recording options: <span className="text-[var(--text-primary)]">720p Standard / 540p Compact</span>
-            </div>
-          </dl>
         </header>
 
-        {/* Progress Trend + Personal AI Memory */}
-        <section className="mt-8 grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
+        <div className="flex flex-wrap gap-x-8 gap-y-2 border-y border-[var(--border-subtle)] py-3.5">
+          <p className="qt-caption">Saved: <span className="text-white tabular-nums">{sessions.length}</span> ({videoCount} video)</p>
+          <p className="qt-caption">Used: <span className="text-white tabular-nums">{formatBytes(totalBytes)}</span></p>
+          <p className="qt-caption">Free quota: <span className="text-white tabular-nums">{quotaFreeLabel}</span></p>
+          <p className="qt-caption">Formats: <span className="text-white">720p Standard / 540p Compact</span></p>
+        </div>
+
+        <section className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
           <div className="qt-panel p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="qt-h2">Interview Progress (Start → Now)</h2>
+              <h2 className="qt-h2 inline-flex items-center gap-2">
+                <TrendingUp size={18} className="text-[var(--data-secondary)]" aria-hidden="true" />
+                Interview Progress (Start → Now)
+              </h2>
               {progress.first && (
                 <p className="qt-caption tabular-nums">
-                  Started {progress.first.overall}/100 · Now {progress.latest.overall}/100
+                  {progress.first.overall} → {progress.latest.overall}/100
                   {progress.delta !== null && scoredPoints.length >= 2 && (
                     <span className={`ml-2 ${progress.delta >= 0 ? 'text-[var(--status-success)]' : 'text-[var(--status-danger)]'}`}>
                       ({progress.delta >= 0 ? '+' : ''}
@@ -263,50 +277,51 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
                 </p>
               )}
             </div>
-            <ProgressLineChart points={scoredPoints} />
+            <ProgressAreaChart points={scoredPoints} />
           </div>
 
-          <div className="qt-panel space-y-3 p-6">
-            <h2 className="qt-h2">Personal AI Memory</h2>
-            <p className="qt-body text-[var(--text-primary)]">
-              {profile.display_name ? `Training profile: ${profile.display_name}` : 'Local coaching profile active'}
-            </p>
-            {profile.goals && (
-              <p className="qt-body">
-                <span className="text-[var(--text-primary)]">Goal: </span>
-                {profile.goals}
+          <div className="qt-panel flex flex-col justify-between gap-3 p-6">
+            <div className="space-y-2.5">
+              <h2 className="qt-h2">Personal AI Memory</h2>
+              <p className="qt-body text-white">
+                {profile.display_name ? `Training profile: ${profile.display_name}` : 'Local coaching profile active'}
               </p>
-            )}
-            <p className="qt-caption">
-              {profile.last_focus_note || 'Recurring missed concepts are remembered locally to guide future mocks.'}
-            </p>
-            {weakKw.length > 0 && (
+              {profile.goals && (
+                <p className="qt-body">
+                  <span className="text-white">Goal: </span>
+                  {profile.goals}
+                </p>
+              )}
               <p className="qt-caption">
+                {profile.last_focus_note || 'Recurring missed concepts are saved locally to personalize your next mock.'}
+              </p>
+            </div>
+            {weakKw.length > 0 && (
+              <p className="qt-caption border-t border-[var(--border-subtle)] pt-3">
                 Watchlist: <span className="text-[var(--text-secondary)]">{weakKw.map((w) => `${w.keyword} (×${w.count})`).join(', ')}</span>
               </p>
             )}
           </div>
         </section>
 
-        {/* Archive Browser */}
         {loading ? (
-          <div className="mt-10 grid gap-6 lg:grid-cols-[280px_1fr]" aria-busy="true">
-            <div className="qt-panel h-48 p-6"><div className="qt-skeleton h-4 w-3/4" /></div>
-            <div className="qt-panel h-72 p-6"><div className="qt-skeleton h-full w-full" /></div>
+          <div className="grid gap-6 lg:grid-cols-[290px_1fr]" aria-busy="true">
+            <div className="qt-panel h-48 p-5"><div className="qt-skeleton h-4 w-3/4" /></div>
+            <div className="qt-panel h-80 p-5"><div className="qt-skeleton h-full w-full" /></div>
           </div>
         ) : sessions.length === 0 ? (
-          <section className="qt-panel mt-10 p-10 text-center">
+          <section className="qt-panel p-12 text-center">
             <h2 className="qt-h2">No saved sessions yet</h2>
-            <p className="qt-body mx-auto mt-2 max-w-[55ch]">
-              Complete a mock interview with local recording turned on to replay your video, inspect delivery signals, and read transcripts here.
+            <p className="qt-body mx-auto mt-2 max-w-[54ch]">
+              Complete a mock interview with recording enabled to replay both voices, check delivery metrics, and inspect transcripts here.
             </p>
             <button type="button" onClick={onStartNew} className="qt-btn-primary mt-6">
               Start a recorded interview
             </button>
           </section>
         ) : (
-          <div className="mt-10 grid gap-6 lg:grid-cols-[290px_1fr]">
-            <aside aria-label="Saved sessions list" className="space-y-3">
+          <div className="grid items-start gap-6 lg:grid-cols-[300px_1fr]">
+            <aside aria-label="Saved sessions list" className="space-y-3 lg:sticky lg:top-24">
               <p className="qt-caption">Saved sessions (max 3 videos)</p>
               {sessions.map((s) => {
                 const active = selected?.session_id === s.session_id;
@@ -318,12 +333,12 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
                     onClick={() => selectSession(s.session_id)}
                     onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && selectSession(s.session_id)}
                     className={`qt-panel cursor-pointer p-4 transition ${
-                      active ? 'border-[var(--interactive)] bg-[var(--surface-hover)]' : 'hover:bg-[var(--surface-hover)]'
+                      active ? 'border-[var(--interactive)]' : 'hover:border-white/25'
                     }`}
                   >
                     <div className="flex items-baseline justify-between gap-2">
-                      <p className="text-[1rem] font-medium text-[var(--text-primary)]">{s.role}</p>
-                      <span className="text-[1rem] font-medium tabular-nums text-[var(--text-primary)]">
+                      <p className="text-[1rem] font-medium text-white">{s.role}</p>
+                      <span className="text-[1rem] font-medium tabular-nums text-white">
                         {s.report?.overall_score ?? '—'}
                       </span>
                     </div>
@@ -338,7 +353,7 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
                           e.stopPropagation();
                           handleDelete(s.session_id);
                         }}
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded px-2 text-[0.75rem] text-[var(--status-danger)] hover:bg-[var(--surface)]"
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded px-2 text-[0.75rem] text-[var(--status-danger)] hover:bg-white/5"
                       >
                         <Trash2 size={13} aria-hidden="true" /> Delete
                       </button>
@@ -350,20 +365,23 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
 
             {selected && (
               <section className="qt-panel min-w-0 p-6">
-                {videoUrl ? (
+                {videoUrl && !videoErr ? (
                   <video
-                    ref={videoElRef}
                     key={videoUrl}
                     src={videoUrl}
                     controls
+                    playsInline
                     preload="metadata"
                     onLoadedMetadata={handleVideoLoadedMetadata}
-                    className="aspect-video w-full rounded-lg bg-black object-contain"
+                    onError={() => setVideoErr('This browser could not decode the recorded WebM video. Try downloading it below.')}
+                    className="aspect-video w-full rounded-xl bg-black object-contain"
                   />
                 ) : (
-                  <div className="flex aspect-video flex-col items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--text-muted)]">
+                  <div className="flex aspect-video flex-col items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-black/40 p-6 text-center text-[var(--text-muted)]">
                     <Play size={26} aria-hidden="true" />
-                    <p className="qt-body mt-2">Video was not recorded or was pruned past the 3-video cap.</p>
+                    <p className="qt-body mt-2">
+                      {videoErr || 'Video was not recorded or was pruned beyond the 3-video cap.'}
+                    </p>
                   </div>
                 )}
 
@@ -379,13 +397,9 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {selected.video_blob && (
-                      <button
-                        type="button"
-                        onClick={() => downloadBlob(selected.video_blob, `interviewmate-${selected.session_id.slice(0, 8)}.webm`)}
-                        className="qt-btn-secondary"
-                      >
+                      <button type="button" onClick={() => downloadBlob(selected.video_blob, `interviewmate-${selected.session_id.slice(0, 8)}.webm`)} className="qt-btn-secondary min-h-[40px]">
                         <Download size={15} aria-hidden="true" /> Video
                       </button>
                     )}
@@ -395,19 +409,18 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
                         const { video_blob, ...metaOnly } = selected;
                         downloadJson(metaOnly, `interviewmate-data-${selected.session_id.slice(0, 8)}.json`);
                       }}
-                      className="qt-btn-secondary"
+                      className="qt-btn-secondary min-h-[40px]"
                     >
                       <FileJson size={15} aria-hidden="true" /> JSON
                     </button>
                     {selected.report && (
-                      <button type="button" onClick={() => onOpenReport(selected.report)} className="qt-btn-primary">
+                      <button type="button" onClick={() => onOpenReport(selected.report)} className="qt-btn-primary min-h-[40px]">
                         Open Full Report
                       </button>
                     )}
                   </div>
                 </div>
 
-                {/* Accessible tablist (§1.3) */}
                 <div role="tablist" aria-label="Session details" className="mt-4 flex gap-6 border-b border-[var(--border-subtle)]">
                   {[
                     ['overview', 'Signals & Scores'],
@@ -420,10 +433,8 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
                       type="button"
                       aria-selected={activeTab === id}
                       onClick={() => setActiveTab(id)}
-                      className={`min-h-[44px] border-b-2 text-[1rem] transition ${
-                        activeTab === id
-                          ? 'border-[var(--interactive)] text-[var(--text-primary)]'
-                          : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      className={`min-h-[44px] border-b-2 text-[0.95rem] transition ${
+                        activeTab === id ? 'border-[var(--interactive)] text-white' : 'border-transparent text-[var(--text-muted)] hover:text-white'
                       }`}
                     >
                       {label}
@@ -433,35 +444,35 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
 
                 {activeTab === 'overview' && (
                   <div className="mt-5 space-y-6">
-                    <div className="grid gap-6 sm:grid-cols-2">
+                    <div className="grid gap-5 sm:grid-cols-2">
                       <div>
                         <p className="qt-caption">Vocal delivery</p>
-                        <p className="qt-body mt-1 tabular-nums">
-                          Pace: {confSignals.wpm ?? '—'} WPM · Fillers: {confSignals.fillers ?? '—'} · Pauses &gt;2.5s: {confSignals.long_pauses ?? '—'}
+                        <p className="qt-body mt-1 tabular-nums text-white">
+                          {confSignals.wpm ?? '—'} WPM · {confSignals.fillers ?? '—'} fillers · {confSignals.long_pauses ?? '—'} pauses
                         </p>
                       </div>
                       <div>
                         <p className="qt-caption">Body language</p>
-                        <p className="qt-body mt-1 tabular-nums">
-                          Eye contact: {bodySignals.eye_contact_pct != null ? `${bodySignals.eye_contact_pct}%` : '—'} · Posture: {bodySignals.posture_pct != null ? `${bodySignals.posture_pct}%` : '—'} · Framing: {bodySignals.framing_pct != null ? `${bodySignals.framing_pct}%` : '—'}
+                        <p className="qt-body mt-1 tabular-nums text-white">
+                          Gaze {bodySignals.eye_contact_pct != null ? `${bodySignals.eye_contact_pct}%` : '—'} · Posture {bodySignals.posture_pct != null ? `${bodySignals.posture_pct}%` : '—'} · Framing {bodySignals.framing_pct != null ? `${bodySignals.framing_pct}%` : '—'}
                         </p>
                       </div>
                     </div>
 
                     {selectedDims.length > 0 && (
-                      <table className="w-full border-collapse text-left text-[1rem]">
-                        <tbody className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
-                          {selectedDims.map(([key, d]) => (
-                            <tr key={key}>
-                              <td className="py-3 pr-4 text-[var(--text-primary)]">{d.label}</td>
-                              <td className="py-3 pr-4 tabular-nums text-[var(--text-primary)]">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {selectedDims.map(([key, d]) => (
+                          <div key={key} className="rounded-xl border border-[var(--border-subtle)] bg-black/25 p-4">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="text-[0.95rem] text-white">{d.label}</span>
+                              <span className="text-[1rem] font-medium tabular-nums text-white">
                                 {d.measured && d.score !== null ? `${d.score}/100` : 'Unmeasured'}
-                              </td>
-                              <td className="qt-caption py-3">{d.rubric_anchor}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                              </span>
+                            </div>
+                            <p className="qt-caption mt-1">{d.rubric_anchor}</p>
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
                 )}
@@ -477,12 +488,9 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
                             <span>{t.is_followup ? 'Follow-up' : `Q${idx + 1} · ${String(t.category || '').replace('_', ' ')}`}</span>
                             <span className="tabular-nums">{fmtDuration(t.started_at_sec)}</span>
                           </div>
-                          <p className="qt-body mt-2 text-[var(--text-primary)]">{t.question_text}</p>
+                          <p className="qt-body mt-2 text-white">{t.question_text}</p>
                           <p className="qt-body mt-2 border-l-2 border-[var(--border-strong)] pl-4 italic">
                             {t.answer_text || '(No spoken answer captured)'}
-                          </p>
-                          <p className="qt-caption mt-2 tabular-nums">
-                            {t.speech_metrics?.word_count || 0} words · {t.speech_metrics?.filler_count || 0} fillers · eye {t.vision_metrics?.eye_contact_ratio != null ? `${Math.round(t.vision_metrics.eye_contact_ratio * 100)}%` : 'n/a'}
                           </p>
                         </li>
                       ))
