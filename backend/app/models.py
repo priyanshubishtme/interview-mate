@@ -24,6 +24,9 @@ class InterviewConfig(BaseModel):
     job_description: str = ""
     length_minutes: Literal[5, 10, 20] = 10
     difficulty: Literal["junior", "mid", "senior"] = "mid"
+    focus: Literal["balanced", "project_deep_dive", "technical", "behavioral"] = "balanced"
+    voice: str = "en-US-AriaNeural"
+    resume_only: bool = True
 
 
 class QuestionPlanItem(BaseModel):

@@ -1,271 +1,100 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js';
 
 /**
- * Generates a high-resolution procedural 3D human bust (head, face features, neck, shoulders)
- * sampled on a regular lattice so points read as a crisp grid of tiny squares up close.
- * Zero external model fetches (instant load, zero CORS/license risk).
+ * High-fidelity 3D Particle Human Bust powered by the real scanned
+ * LeePerrySmith.glb mesh sampled evenly with Three.js MeshSurfaceSampler,
+ * paired with smooth sculpted shoulder particles fading into lime (#E1F534).
+ *
+ * Designed for calm, sculptural, human motion — gentle normal-weighted shimmer,
+ * subtle cursor gaze-follow (NO aggressive particle scattering explosion),
+ * natural breathing, blinking highlight, and lip-sync jaw articulation.
  */
-function buildBustGeometry(isLowPower) {
-  const headRows = isLowPower ? 66 : 96;
-  const headCols = isLowPower ? 76 : 114;
-  const torsoRows = isLowPower ? 30 : 44;
-  const torsoCols = isLowPower ? 64 : 96;
-
-  const positions = [];
-  const colors = [];
-  const seeds = [];
-  const regions = []; // 0 = body/head, 1 = upper lip, 2 = lower lip/jaw, 3 = eye/brow
-
-  const cLavender = new THREE.Color('#CBA6E8');
-  const cWhite = new THREE.Color('#F7F3FF');
-  const cLime = new THREE.Color('#E1F534');
-  const cSoftGlow = new THREE.Color('#9B75C7');
-  const tmpColor = new THREE.Color();
-
-  const smoothstep = (edge0, edge1, x) => {
-    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-    return t * t * (3 - 2 * t);
-  };
-
-  // --- 1. Sculpted Head ---
-  for (let i = 0; i <= headRows; i++) {
-    const v = i / headRows; // 0 = bottom of chin/neck join, 1 = crown top
-    const phi = v * Math.PI; // 0..pi
-    const sinP = Math.sin(phi);
-    const cosP = Math.cos(phi);
-
-    // Taper lower half into a believable jawline/chin
-    const yBase = -Math.cos(phi) * 0.98 + 0.56;
-    const jawTaper = smoothstep(0.0, 0.45, v);
-    const baseRx = (0.52 + 0.14 * jawTaper) * Math.pow(sinP, 0.88);
-    const baseRz = (0.58 + 0.16 * jawTaper) * Math.pow(sinP, 0.86);
-
-    for (let j = 0; j < headCols; j++) {
-      const u = j / headCols;
-      const theta = (u - 0.5) * Math.PI * 2; // 0 faces +Z
-      const sinT = Math.sin(theta);
-      const cosT = Math.cos(theta);
-
-      let x = sinT * baseRx;
-      let y = yBase;
-      let z = cosT * baseRz;
-
-      // Subtle cranium elongation back-top
-      if (cosT < 0 && v > 0.42) {
-        z -= Math.abs(cosT) * smoothstep(0.42, 0.85, v) * 0.14;
-      }
-
-      // Slightly flatten sides around temples
-      const sideMask = Math.pow(Math.abs(sinT), 2.2) * smoothstep(0.35, 0.72, v);
-      x *= 1 - sideMask * 0.08;
-
-      // Front facial sculpt (theta near 0)
-      const front = Math.max(0, cosT);
-      let region = 0;
-
-      if (front > 0.1) {
-        // Forehead plane
-        const browBand = Math.exp(-Math.pow((v - 0.62) / 0.06, 2)) * Math.exp(-Math.pow(theta / 0.72, 2));
-        z += browBand * 0.055;
-
-        // Eye sockets (recessed)
-        const leftEye = Math.exp(-Math.pow((theta + 0.34) / 0.16, 2) - Math.pow((v - 0.54) / 0.055, 2));
-        const rightEye = Math.exp(-Math.pow((theta - 0.34) / 0.16, 2) - Math.pow((v - 0.54) / 0.055, 2));
-        z -= (leftEye + rightEye) * 0.115;
-        if (leftEye + rightEye > 0.45) region = 3;
-
-        // Subtle eyeball mound inside socket
-        const lBall = Math.exp(-Math.pow((theta + 0.34) / 0.075, 2) - Math.pow((v - 0.54) / 0.03, 2));
-        const rBall = Math.exp(-Math.pow((theta - 0.34) / 0.075, 2) - Math.pow((v - 0.54) / 0.03, 2));
-        z += (lBall + rBall) * 0.045;
-
-        // Cheekbones
-        const lCheek = Math.exp(-Math.pow((theta + 0.52) / 0.24, 2) - Math.pow((v - 0.43) / 0.09, 2));
-        const rCheek = Math.exp(-Math.pow((theta - 0.52) / 0.24, 2) - Math.pow((v - 0.43) / 0.09, 2));
-        z += (lCheek + rCheek) * 0.075;
-        x += (rCheek - lCheek) * 0.035;
-
-        // Nose bridge + tip
-        const bridge = Math.exp(-Math.pow(theta / 0.085, 2)) * smoothstep(0.38, 0.46, v) * (1 - smoothstep(0.55, 0.62, v));
-        const tip = Math.exp(-Math.pow(theta / 0.09, 2) - Math.pow((v - 0.41) / 0.042, 2));
-        const nostrilL = Math.exp(-Math.pow((theta + 0.105) / 0.05, 2) - Math.pow((v - 0.39) / 0.025, 2));
-        const nostrilR = Math.exp(-Math.pow((theta - 0.105) / 0.05, 2) - Math.pow((v - 0.39) / 0.025, 2));
-        z += bridge * 0.12 + tip * 0.165 + (nostrilL + nostrilR) * 0.04;
-
-        // Upper & lower lips (tagged for speaking lip-sync!)
-        const upperLip = Math.exp(-Math.pow(theta / 0.19, 2) - Math.pow((v - 0.31) / 0.024, 2));
-        const lowerLip = Math.exp(-Math.pow(theta / 0.175, 2) - Math.pow((v - 0.268) / 0.025, 2));
-        const mouthPart = Math.exp(-Math.pow(theta / 0.18, 2) - Math.pow((v - 0.289) / 0.011, 2));
-        z += upperLip * 0.072 + lowerLip * 0.068 - mouthPart * 0.045;
-
-        if (upperLip > 0.25) region = 1;
-        else if (lowerLip > 0.25 || (Math.abs(theta) < 0.42 && v < 0.285 && v > 0.08)) region = 2;
-
-        // Chin prominence
-        const chin = Math.exp(-Math.pow(theta / 0.21, 2) - Math.pow((v - 0.165) / 0.065, 2));
-        z += chin * 0.085;
-        y -= chin * 0.025;
-      }
-
-      // Ears (subtle silhouette on sides)
-      const earL = Math.exp(-Math.pow((theta + 1.56) / 0.14, 2) - Math.pow((v - 0.47) / 0.085, 2));
-      const earR = Math.exp(-Math.pow((theta - 1.56) / 0.14, 2) - Math.pow((v - 0.47) / 0.085, 2));
-      x += (earR - earL) * 0.085;
-
-      // Skip sparse bottom pole cap directly inside neck
-      if (v < 0.05) continue;
-
-      // Face-lit lavender -> crisp white shading
-      const frontHighlight = smoothstep(-0.2, 0.95, cosT) * smoothstep(0.12, 0.78, v);
-      const topHighlight = smoothstep(0.5, 0.98, v) * 0.45;
-      tmpColor.copy(cSoftGlow).lerp(cLavender, 0.58 + frontHighlight * 0.22);
-      tmpColor.lerp(cWhite, Math.min(1, frontHighlight * 0.72 + topHighlight * 0.35));
-
-      // Slightly dim eye sockets for crisp sculptural readability
-      if (region === 3) tmpColor.multiplyScalar(0.52);
-
-      positions.push(x, y, z);
-      colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
-      seeds.push(Math.sin(i * 12.9898 + j * 78.233) * 0.5 + 0.5);
-      regions.push(region);
-    }
-  }
-
-  // --- 2. Neck, Collarbone & Shoulders ---
-  for (let i = 0; i <= torsoRows; i++) {
-    const t = i / torsoRows; // 0 = top neck under jaw, 1 = bottom bust cutoff
-    const y = -0.18 - t * 1.38;
-
-    // Smooth anatomical flare from neck cylinder to wide shoulders
-    const neckPhase = smoothstep(0.0, 0.38, t);
-    const shoulderCurve = smoothstep(0.28, 0.85, t);
-    const rx = 0.29 + neckPhase * 0.14 + Math.pow(shoulderCurve, 0.78) * 1.18;
-    const rz = 0.30 + neckPhase * 0.12 + shoulderCurve * 0.42;
-
-    // Subtle collarbone slope across front
-    const dropFactor = shoulderCurve * 0.18;
-
-    for (let j = 0; j < torsoCols; j++) {
-      const u = j / torsoCols;
-      const theta = (u - 0.5) * Math.PI * 2;
-      const sinT = Math.sin(theta);
-      const cosT = Math.cos(theta);
-
-      let x = sinT * rx;
-      let z = cosT * rz;
-      let yy = y - Math.pow(Math.abs(sinT), 1.6) * dropFactor * 0.85;
-
-      // Slight clavicle ridge
-      if (cosT > 0.2 && t > 0.38 && t < 0.65) {
-        const ridge = Math.exp(-Math.pow((t - 0.51) / 0.05, 2)) * Math.sin(Math.abs(sinT) * Math.PI * 0.9);
-        z += ridge * 0.055;
-      }
-
-      // Fade smoothly from lavender neck -> glowing lime shoulder ridge
-      const limeBlend = smoothstep(0.32, 0.92, t);
-      const rim = Math.pow(Math.abs(sinT), 1.8) * smoothstep(0.25, 0.75, t);
-      tmpColor.copy(cLavender).lerp(cWhite, Math.max(0, cosT) * 0.35 * (1 - limeBlend));
-      tmpColor.lerp(cLime, Math.min(1, limeBlend * 0.88 + rim * 0.32));
-
-      // Fade bottom edge softly
-      const edgeFade = 1 - smoothstep(0.88, 1.0, t) * 0.58;
-      tmpColor.multiplyScalar(edgeFade);
-
-      positions.push(x, yy, z);
-      colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
-      seeds.push(Math.sin((i + 120) * 19.31 + j * 43.17) * 0.5 + 0.5);
-      regions.push(0);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(seeds, 1));
-  geo.setAttribute('aRegion', new THREE.Float32BufferAttribute(regions, 1));
-  return geo;
-}
 
 const VERTEX_SHADER = `
   attribute float aSeed;
-  attribute float aRegion;
+  attribute float aRegion; // 0 = head/body, 1 = lower jaw/lip, 2 = upper lip, 3 = eyes/brow
+  attribute vec3 aNormal;
+
   uniform float uTime;
   uniform float uPointSize;
   uniform float uMouthOpen;
   uniform float uSpeakPulse;
   uniform float uThinkWave;
   uniform float uDissolve;
-  uniform float uScatterStrength;
+  uniform float uHoverActive;
   uniform vec2 uMouse;
   uniform float uReducedMotion;
+
   varying vec3 vColor;
   varying float vAlpha;
 
   void main() {
     vec3 p = position;
-    vColor = color;
+    vec3 col = color;
     float alpha = 1.0;
 
-    // Gentle living breath
+    // Gentle, calm breathing lift along shoulders/chest
     if (uReducedMotion < 0.5) {
-      float breath = sin(uTime * 1.4) * 0.018;
-      if (p.y < 0.0) {
-        p.y += breath * (1.0 - smoothstep(-1.4, -0.1, p.y) * 0.5);
-      }
+      float breath = sin(uTime * 1.25) * 0.012;
+      float chestMask = 1.0 - smoothstep(-1.35, -0.35, p.y);
+      p.y += breath * chestMask;
+      p.z += breath * 0.45 * chestMask;
     }
 
-    // Mouth & lower jaw articulation while AI interviewer speaks
+    // Subtle speaking jaw/lip articulation mapped to real facial region
     if (aRegion > 0.5 && aRegion < 1.5) {
-      p.y += uMouthOpen * 0.032;
-      p.z += uMouthOpen * 0.018;
+      p.y -= uMouthOpen * 0.072;
+      p.z += uMouthOpen * 0.014;
     } else if (aRegion > 1.5 && aRegion < 2.5) {
-      p.y -= uMouthOpen * 0.095;
-      p.z += uMouthOpen * 0.012;
+      p.y += uMouthOpen * 0.018;
+      p.z += uMouthOpen * 0.008;
     }
 
-    // Subtle harmonic pulse during speaking
+    // Very subtle vocal shimmer across cheeks/jaw while AI speaks
     if (uSpeakPulse > 0.01 && uReducedMotion < 0.5) {
-      float ring = sin(p.y * 5.0 - uTime * 8.0) * 0.018 * uSpeakPulse;
-      p += normalize(p + vec3(0.0, 0.001, 0.0)) * ring;
-      vColor = mix(vColor, vec3(0.95, 0.99, 0.62), uSpeakPulse * 0.14);
+      float wave = sin(p.y * 5.2 - uTime * 7.5) * 0.008 * uSpeakPulse;
+      p += aNormal * wave;
+      col = mix(col, vec3(0.95, 0.99, 0.65), uSpeakPulse * 0.12 * smoothstep(-0.3, 0.5, p.y));
     }
 
-    // Calm wave ripple while thinking
+    // Quiet contemplative lavender wave while thinking
     if (uThinkWave > 0.01 && uReducedMotion < 0.5) {
-      p.x += sin(p.y * 6.0 + uTime * 3.8) * 0.016 * uThinkWave;
-      vColor = mix(vColor, vec3(0.84, 0.72, 0.98), uThinkWave * 0.22);
+      float shimmer = sin(p.y * 4.0 + uTime * 3.0) * 0.5 + 0.5;
+      col = mix(col, vec3(0.84, 0.72, 0.98), uThinkWave * 0.22 * shimmer);
     }
 
-    // Transition 3: Dissolve into falling / drifting particles
+    // Smooth Transition 3 dissolve (controlled gentle drift, not chaotic explosion)
     if (uDissolve > 0.001 && uReducedMotion < 0.5) {
-      float d = uDissolve;
-      float spread = pow(d, 1.15);
-      float driftX = (aSeed - 0.5) * 4.8 * spread;
-      float driftY = -(aSeed * 2.2 + 0.4) * spread + sin(uTime * 2.0 + aSeed * 12.0) * 0.2 * spread;
-      float driftZ = (fract(aSeed * 7.3) - 0.5) * 3.2 * spread;
+      float d = smoothstep(0.0, 1.0, uDissolve);
+      float driftX = (aSeed - 0.5) * 2.4 * d;
+      float driftY = -(aSeed * 1.15 + 0.2) * d + sin(uTime * 1.5 + aSeed * 10.0) * 0.12 * d;
+      float driftZ = (fract(aSeed * 13.7) - 0.5) * 1.4 * d;
       p += vec3(driftX, driftY, driftZ);
-      alpha *= (1.0 - smoothstep(0.35, 1.0, d) * 0.65);
+      alpha *= (1.0 - smoothstep(0.45, 1.0, d) * 0.72);
     }
 
     vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
     vec4 clipPos = projectionMatrix * mvPos;
 
-    // Mouse scatter (ONLY on landing/showcase, disabled in interview mode!)
-    if (uScatterStrength > 0.001 && uReducedMotion < 0.5) {
+    // Very subtle velvet hover ripple (replaces heavy scatter!)
+    if (uHoverActive > 0.01 && uReducedMotion < 0.5) {
       vec2 ndc = clipPos.xy / max(0.001, clipPos.w);
       float dist = distance(ndc, uMouse);
-      float force = smoothstep(0.34, 0.0, dist) * uScatterStrength;
-      if (force > 0.001) {
-        vec2 dir = normalize(ndc - uMouse + vec2(0.0001));
-        float jitter = (aSeed - 0.5) * 0.45;
-        clipPos.xy += (dir * force * 0.24 + vec2(jitter, -jitter) * force * 0.14) * clipPos.w;
-      }
+      float ripple = smoothstep(0.28, 0.0, dist) * uHoverActive;
+      // Gently brighten & breathe outward by a tiny 0.025 unit — stays human & calm!
+      vec3 microShift = aNormal * (ripple * 0.022);
+      mvPos = modelViewMatrix * vec4(p + microShift, 1.0);
+      clipPos = projectionMatrix * mvPos;
+      col = mix(col, vec3(0.92, 0.98, 0.42), ripple * 0.35);
     }
 
     gl_Position = clipPos;
-    float depthScale = clamp(5.2 / max(1.2, -mvPos.z), 0.7, 2.3);
+    float depthScale = clamp(4.8 / max(1.1, -mvPos.z), 0.78, 2.25);
     gl_PointSize = uPointSize * depthScale;
+    vColor = col;
     vAlpha = alpha;
   }
 `;
@@ -275,32 +104,100 @@ const FRAGMENT_SHADER = `
   varying float vAlpha;
 
   void main() {
-    // Crisp square pixels with slight soft rim so close-ups read as a pixel grid
+    // Softly anti-aliased micro-square pixels
     vec2 uv = abs(gl_PointCoord - 0.5) * 2.0;
     float box = max(uv.x, uv.y);
     if (box > 1.0) discard;
-    float edge = 1.0 - smoothstep(0.68, 1.0, box);
-    gl_FragColor = vec4(vColor, edge * 0.94 * vAlpha);
+    float core = 1.0 - smoothstep(0.45, 1.0, box);
+    gl_FragColor = vec4(vColor, core * 0.88 * vAlpha);
   }
 `;
+
+function buildAmbientDustGeometry() {
+  const count = 130;
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * 11;
+    pos[i * 3 + 1] = (Math.random() - 0.5) * 7;
+    pos[i * 3 + 2] = -2.2 - Math.random() * 5.0;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return g;
+}
+
+function appendShoulderPoints(positions, colors, normals, seeds, regions, count) {
+  const cLavender = new THREE.Color('#CBA6E8');
+  const cLime = new THREE.Color('#E1F534');
+  const cWhite = new THREE.Color('#F5F1FF');
+  const tmp = new THREE.Color();
+
+  const smoothstep = (e0, e1, x) => {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+
+  const rows = Math.round(Math.sqrt(count * 0.55));
+  const cols = Math.round(count / Math.max(1, rows));
+
+  for (let i = 0; i < rows; i++) {
+    const t = i / Math.max(1, rows - 1); // 0 = neck base, 1 = bottom bust edge
+    const y = -0.68 - t * 0.92;
+    const flare = smoothstep(0.0, 0.8, t);
+    const rx = 0.36 + Math.pow(flare, 0.68) * 1.18;
+    const rz = 0.34 + flare * 0.34;
+
+    for (let j = 0; j < cols; j++) {
+      const u = j / cols;
+      const theta = (u - 0.5) * Math.PI * 2;
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+
+      const x = sinT * rx;
+      const z = cosT * rz - 0.08;
+      const yy = y - Math.pow(Math.abs(sinT), 1.55) * flare * 0.14;
+
+      // Subtle clavicle ridge
+      const front = Math.max(0, cosT);
+      const nX = sinT;
+      const nY = 0.25 * (1 - t);
+      const nZ = cosT;
+
+      // Color ramp: lavender collar -> bright lime shoulder rim, fading out gracefully at bottom
+      const rim = Math.pow(Math.abs(sinT), 1.6) * smoothstep(0.2, 0.85, t);
+      const limeAmt = smoothstep(0.18, 0.88, t);
+      tmp.copy(cLavender).lerp(cWhite, front * 0.28 * (1 - limeAmt));
+      tmp.lerp(cLime, Math.min(1, limeAmt * 0.88 + rim * 0.35));
+
+      const bottomFade = 1 - smoothstep(0.76, 1.0, t) * 0.78;
+      const backFade = 0.58 + front * 0.42;
+      tmp.multiplyScalar(bottomFade * backFade);
+
+      positions.push(x, yy, z);
+      colors.push(tmp.r, tmp.g, tmp.b);
+      normals.push(nX, nY, nZ);
+      seeds.push(Math.sin((i + 77) * 17.1 + j * 31.7) * 0.5 + 0.5);
+      regions.push(0);
+    }
+  }
+}
 
 export default function ParticleBust({
   className = '',
   mode = 'landing', // 'landing' | 'interview'
   state = 'ready', // 'ready' | 'listening' | 'thinking' | 'speaking'
   mouthOpenRef = null,
-  zoomProgress = 0, // 0 full bust -> 1 face close-up
-  shiftX = 0, // -1 left, 0 center, +1 right
-  dissolve = 0, // 0 solid -> 1 dissolved
-  rotationOverride = null,
+  zoomProgress = 0,
+  shiftX = 0,
+  dissolve = 0,
 }) {
   const containerRef = useRef(null);
-  const propsRef = useRef({ mode, state, zoomProgress, shiftX, dissolve, rotationOverride });
-  propsRef.current = { mode, state, zoomProgress, shiftX, dissolve, rotationOverride };
+  const propsRef = useRef({ mode, state, zoomProgress, shiftX, dissolve });
+  propsRef.current = { mode, state, zoomProgress, shiftX, dissolve };
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el) return undefined;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -317,7 +214,7 @@ export default function ParticleBust({
         powerPreference: 'high-performance',
       });
     } catch {
-      return; // gracefully fall back to halo glow CSS if WebGL unavailable
+      return undefined;
     }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isLowPower ? 1.5 : 2));
@@ -327,22 +224,34 @@ export default function ParticleBust({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(
-      34,
+      32,
       (el.clientWidth || 1) / Math.max(1, el.clientHeight || 1),
       0.1,
       50,
     );
-    camera.position.set(0, 0.25, 5.2);
+    camera.position.set(0, 0.12, 4.9);
 
-    const geometry = buildBustGeometry(isLowPower);
+    // Subtle atmospheric ambient dust motes
+    const dustGeo = buildAmbientDustGeometry();
+    const dustMat = new THREE.PointsMaterial({
+      color: 0xcba6e8,
+      size: 0.025,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const dust = new THREE.Points(dustGeo, dustMat);
+    scene.add(dust);
+
     const uniforms = {
       uTime: { value: 0 },
-      uPointSize: { value: isLowPower ? 2.5 : 2.35 },
+      uPointSize: { value: isLowPower ? 2.45 : 2.15 },
       uMouthOpen: { value: 0 },
       uSpeakPulse: { value: 0 },
       uThinkWave: { value: 0 },
       uDissolve: { value: 0 },
-      uScatterStrength: { value: mode === 'interview' ? 0 : 1 },
+      uHoverActive: { value: mode === 'interview' ? 0 : 1 },
       uMouse: { value: new THREE.Vector2(99, 99) },
       uReducedMotion: { value: prefersReduced ? 1 : 0 },
     };
@@ -357,10 +266,118 @@ export default function ParticleBust({
       blending: THREE.AdditiveBlending,
     });
 
-    const points = new THREE.Points(geometry, material);
-    scene.add(points);
+    let headPoints = null;
+    let headGeo = null;
+    let disposed = false;
+
+    // Load real scanned human head mesh (LeePerrySmith.glb) and sample cleanly
+    const loader = new GLTFLoader();
+    loader.load(
+      '/models/LeePerrySmith.glb',
+      (gltf) => {
+        if (disposed) return;
+        let mesh = null;
+        gltf.scene.traverse((child) => {
+          if (!mesh && child.isMesh) mesh = child;
+        });
+        if (!mesh) return;
+
+        // Normalize head size & center nicely so face looks straight at camera
+        mesh.geometry.computeBoundingBox();
+        const box = mesh.geometry.boundingBox;
+        const center = new THREE.Vector3();
+        const size = new THREE.Vector3();
+        box.getCenter(center);
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const normScale = 1.95 / maxDim;
+
+        const clonedGeo = mesh.geometry.clone();
+        clonedGeo.translate(-center.x, -center.y, -center.z);
+        clonedGeo.scale(normScale, normScale, normScale);
+        clonedGeo.translate(0, 0.28, 0);
+        clonedGeo.computeVertexNormals();
+
+        const tempMesh = new THREE.Mesh(clonedGeo);
+        const sampler = new MeshSurfaceSampler(tempMesh).build();
+
+        const headCount = isLowPower ? 10500 : 25000;
+        const shoulderCount = isLowPower ? 1800 : 4200;
+
+        const positions = [];
+        const colors = [];
+        const normals = [];
+        const seeds = [];
+        const regions = [];
+
+        const samplePos = new THREE.Vector3();
+        const sampleNorm = new THREE.Vector3();
+        const cLavender = new THREE.Color('#CBA6E8');
+        const cWhite = new THREE.Color('#F8F5FF');
+        const cDeep = new THREE.Color('#6F5296');
+        const cLime = new THREE.Color('#E1F534');
+        const tmpColor = new THREE.Color();
+
+        const smoothstep = (e0, e1, x) => {
+          const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+          return t * t * (3 - 2 * t);
+        };
+
+        for (let i = 0; i < headCount; i++) {
+          sampler.sample(samplePos, sampleNorm);
+          const { x, y, z } = samplePos;
+
+          // Rim & frontal sculptural studio lighting directly baked into particle luminance
+          const frontLit = Math.max(0, sampleNorm.z * 0.78 + sampleNorm.y * 0.24 + sampleNorm.x * 0.14);
+          const rimLit = Math.pow(1 - Math.abs(sampleNorm.z), 2.4) * 0.65;
+          const topGlow = smoothstep(0.4, 1.15, y) * 0.28;
+
+          tmpColor.copy(cDeep).lerp(cLavender, Math.min(1, 0.42 + frontLit * 0.55));
+          tmpColor.lerp(cWhite, Math.min(1, Math.pow(frontLit, 1.8) * 0.72 + topGlow));
+
+          // Soft lime fade where neck meets shoulders
+          const neckLime = smoothstep(-0.22, -0.78, y);
+          tmpColor.lerp(cLime, neckLime * 0.58 + rimLit * neckLime * 0.4);
+
+          // Slightly accentuate brow/eye silhouette depth
+          let region = 0;
+          if (z > 0.26 && Math.abs(x) < 0.24) {
+            if (y > -0.24 && y < -0.05) region = 1; // lower lip / chin jaw articulation
+            else if (y >= -0.05 && y < 0.04) region = 2; // upper lip
+          }
+          // Subtle rim brightness
+          tmpColor.multiplyScalar(0.72 + Math.min(0.65, rimLit * 0.55 + frontLit * 0.35));
+
+          positions.push(x, y, z);
+          colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+          normals.push(sampleNorm.x, sampleNorm.y, sampleNorm.z);
+          seeds.push(Math.random());
+          regions.push(region);
+        }
+
+        // Smooth contoured shoulders below neck
+        appendShoulderPoints(positions, colors, normals, seeds, regions, shoulderCount);
+
+        headGeo = new THREE.BufferGeometry();
+        headGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        headGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        headGeo.setAttribute('aNormal', new THREE.Float32BufferAttribute(normals, 3));
+        headGeo.setAttribute('aSeed', new THREE.Float32BufferAttribute(seeds, 1));
+        headGeo.setAttribute('aRegion', new THREE.Float32BufferAttribute(regions, 1));
+
+        clonedGeo.dispose();
+
+        headPoints = new THREE.Points(headGeo, material);
+        scene.add(headPoints);
+      },
+      undefined,
+      () => {
+        // Model failed gracefully — halo glow stays rendered
+      },
+    );
 
     const mouseTarget = new THREE.Vector2(99, 99);
+    const gazeTarget = { x: 0, y: 0 };
     const onPointerMove = (e) => {
       if (propsRef.current.mode === 'interview') return;
       const rect = el.getBoundingClientRect();
@@ -368,8 +385,14 @@ export default function ParticleBust({
       const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
       mouseTarget.set(x, y);
+      gazeTarget.x = Math.max(-1, Math.min(1, x));
+      gazeTarget.y = Math.max(-1, Math.min(1, y));
     };
-    const onPointerLeave = () => mouseTarget.set(99, 99);
+    const onPointerLeave = () => {
+      mouseTarget.set(99, 99);
+      gazeTarget.x = 0;
+      gazeTarget.y = 0;
+    };
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     el.addEventListener('pointerleave', onPointerLeave);
@@ -391,7 +414,8 @@ export default function ParticleBust({
     let smoothZoom = 0;
     let smoothShiftX = 0;
     let smoothDissolve = 0;
-    let rotY = 0;
+    let smoothYaw = 0;
+    let smoothPitch = 0;
 
     const animate = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -400,50 +424,58 @@ export default function ParticleBust({
 
       const cur = propsRef.current;
       const targetMouth = mouthOpenRef ? mouthOpenRef.current || 0 : 0;
-      smoothMouth += (targetMouth - smoothMouth) * Math.min(1, dt * 16);
+      smoothMouth += (targetMouth - smoothMouth) * Math.min(1, dt * 15);
       uniforms.uMouthOpen.value = smoothMouth;
 
-      const speakTarget = cur.state === 'speaking' ? 1 : 0;
-      const thinkTarget = cur.state === 'thinking' ? 1 : 0;
-      smoothSpeak += (speakTarget - smoothSpeak) * Math.min(1, dt * 5);
-      smoothThink += (thinkTarget - smoothThink) * Math.min(1, dt * 4);
+      smoothSpeak += ((cur.state === 'speaking' ? 1 : 0) - smoothSpeak) * Math.min(1, dt * 5);
+      smoothThink += ((cur.state === 'thinking' ? 1 : 0) - smoothThink) * Math.min(1, dt * 4);
       uniforms.uSpeakPulse.value = smoothSpeak;
       uniforms.uThinkWave.value = smoothThink;
 
-      smoothZoom += (cur.zoomProgress - smoothZoom) * Math.min(1, dt * 5.5);
-      smoothShiftX += (cur.shiftX - smoothShiftX) * Math.min(1, dt * 5.5);
-      smoothDissolve += (cur.dissolve - smoothDissolve) * Math.min(1, dt * 7);
+      const easeRate = Math.min(1, dt * 4.5);
+      smoothZoom += (cur.zoomProgress - smoothZoom) * easeRate;
+      smoothShiftX += (cur.shiftX - smoothShiftX) * easeRate;
+      smoothDissolve += (cur.dissolve - smoothDissolve) * Math.min(1, dt * 5.2);
       uniforms.uDissolve.value = smoothDissolve;
-      uniforms.uScatterStrength.value = cur.mode === 'interview' ? 0 : 1 - smoothDissolve * 0.5;
+      uniforms.uHoverActive.value = cur.mode === 'interview' ? 0 : 1 - smoothDissolve * 0.6;
 
-      // Smooth cursor tracking
-      uniforms.uMouse.value.lerp(mouseTarget, Math.min(1, dt * 8));
+      uniforms.uMouse.value.lerp(mouseTarget, Math.min(1, dt * 6));
 
-      // Camera framing: full bust -> crisp face close-up
-      const camZ = 5.2 - smoothZoom * 2.45;
-      const camY = 0.2 + smoothZoom * 0.42;
+      // Camera & framing
+      const camZ = 4.9 - smoothZoom * 2.15;
+      const camY = 0.08 + smoothZoom * 0.28;
       camera.position.set(0, camY, camZ);
-      points.position.x = smoothShiftX * (1.28 - smoothZoom * 0.18);
-      points.position.y = -0.05 + smoothZoom * 0.08;
-      uniforms.uPointSize.value = (isLowPower ? 2.5 : 2.35) + smoothZoom * 1.15;
+      uniforms.uPointSize.value = (isLowPower ? 2.45 : 2.15) + smoothZoom * 1.15;
 
-      // Rotation: slow gentle turn on landing; subtle calm presence in interview
-      if (!prefersReduced) {
-        if (cur.rotationOverride !== null) {
-          rotY += (cur.rotationOverride - rotY) * Math.min(1, dt * 4);
-        } else if (cur.mode === 'interview') {
-          const targetYaw = Math.sin(uniforms.uTime.value * 0.35) * 0.08;
-          const nod = cur.state === 'speaking' ? Math.sin(uniforms.uTime.value * 3.1) * 0.025 : 0;
-          rotY += (targetYaw - rotY) * Math.min(1, dt * 3);
-          points.rotation.x += (nod - points.rotation.x) * Math.min(1, dt * 6);
-        } else {
-          const idleYaw = Math.sin(uniforms.uTime.value * 0.28) * 0.34;
-          const sideFace = smoothShiftX * -0.42;
-          rotY += (idleYaw + sideFace - rotY) * Math.min(1, dt * 2.8);
-          points.rotation.x *= 0.94;
+      if (headPoints) {
+        headPoints.position.x = smoothShiftX * (1.26 - smoothZoom * 0.22);
+        headPoints.position.y = -0.02 + smoothZoom * 0.04;
+
+        if (!prefersReduced) {
+          if (cur.mode === 'interview') {
+            // Calm, human presence: soft micro-breath sway + gentle nod while speaking
+            const calmYaw = Math.sin(uniforms.uTime.value * 0.3) * 0.06;
+            const speakNod = cur.state === 'speaking' ? Math.sin(uniforms.uTime.value * 2.6) * 0.02 : 0;
+            smoothYaw += (calmYaw - smoothYaw) * Math.min(1, dt * 2.5);
+            smoothPitch += (speakNod - smoothPitch) * Math.min(1, dt * 4);
+          } else {
+            // Subtle sculptural turn + quiet cursor gaze-follow
+            const idleYaw = Math.sin(uniforms.uTime.value * 0.22) * 0.22;
+            const sideAngle = smoothShiftX * -0.38;
+            const targetYaw = idleYaw + sideAngle + gazeTarget.x * 0.14;
+            const targetPitch = -gazeTarget.y * 0.08;
+            smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 2.6);
+            smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 2.6);
+          }
+          headPoints.rotation.y = smoothYaw;
+          headPoints.rotation.x = smoothPitch;
         }
       }
-      points.rotation.y = rotY;
+
+      if (!prefersReduced) {
+        dust.rotation.y += dt * 0.015;
+        dust.position.y = Math.sin(uniforms.uTime.value * 0.25) * 0.14;
+      }
 
       renderer.render(scene, camera);
       rafId = requestAnimationFrame(animate);
@@ -452,11 +484,14 @@ export default function ParticleBust({
     rafId = requestAnimationFrame(animate);
 
     return () => {
+      disposed = true;
       if (rafId) cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
       el.removeEventListener('pointerleave', onPointerLeave);
-      geometry.dispose();
+      if (headGeo) headGeo.dispose();
+      dustGeo.dispose();
+      dustMat.dispose();
       material.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === el) {
@@ -467,12 +502,12 @@ export default function ParticleBust({
 
   return (
     <div className={`relative overflow-hidden ${className}`}>
-      {/* Soft radial lavender/lime halo behind the bust */}
+      {/* Rich atmospheric studio backdrop: layered lavender aurora + lime horizon glow */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 42%, rgba(203,166,232,0.22) 0%, rgba(203,166,232,0.06) 34%, transparent 62%), radial-gradient(circle at 50% 72%, rgba(225,245,52,0.14) 0%, transparent 45%)',
+            'radial-gradient(ellipse 52% 46% at 50% 40%, rgba(203,166,232,0.20) 0%, rgba(124,88,168,0.08) 42%, transparent 72%), radial-gradient(ellipse 58% 36% at 50% 78%, rgba(225,245,52,0.12) 0%, transparent 62%), radial-gradient(circle at 50% 50%, rgba(15,13,22,0.0) 40%, rgba(0,0,0,0.85) 100%)',
         }}
       />
       <div ref={containerRef} className="relative h-full w-full" />

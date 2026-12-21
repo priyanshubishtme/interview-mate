@@ -39,14 +39,14 @@ export function createSpeaker() {
     if (onMouthUpdate) onMouthUpdate(0);
   }
 
-  async function speak(text, { onStart, onMouthUpdate, onEnd, onProvider } = {}) {
+  async function speak(text, { voice, onStart, onMouthUpdate, onEnd, onProvider } = {}) {
     stop(onMouthUpdate);
     cancelled = false;
     if (onStart) onStart();
 
     // 1. Try neural edge-tts with word boundaries
     try {
-      const tts = await synthesizeTTS(text);
+      const tts = await synthesizeTTS(text, voice);
       if (cancelled) return;
       if (onProvider) onProvider(`edge-tts (${tts.voice})`);
 
@@ -166,6 +166,11 @@ export function createSpeaker() {
   }
 
   return { speak, stop };
+}
+
+export function playVoicePreview(voice, text = 'Hi, I will be your interviewer today. Ready when you are.') {
+  const speaker = createSpeaker();
+  return speaker.speak(text, { voice });
 }
 
 export function playTestChime() {

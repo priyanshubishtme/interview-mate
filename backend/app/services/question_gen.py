@@ -173,6 +173,8 @@ async def create_question_plan(
     user_prompt = (
         f"Target Role: {config.role}\n"
         f"Difficulty: {config.difficulty}\n"
+        f"Interview Focus: {config.focus}\n"
+        f"Resume-Only Grounding Required: {config.resume_only}\n"
         f"Target Length: {config.length_minutes} minutes (generate EXACTLY {target} questions)\n"
         f"Job Description: {config.job_description[:3000] or 'Not provided'}\n\n"
         f"Resume Filename: {resume.filename or 'Pasted text / none'}\n"

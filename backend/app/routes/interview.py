@@ -1,5 +1,5 @@
 import uuid
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from app.models import (
     FinishInterviewRequest,
@@ -18,6 +18,11 @@ router = APIRouter(prefix="/api/interview", tags=["interview"])
 
 @router.post("/start", response_model=StartInterviewResponse)
 async def start_interview(req: StartInterviewRequest) -> StartInterviewResponse:
+    if req.config.resume_only and len(req.resume.raw_text.strip()) < 80:
+        raise HTTPException(
+            status_code=400,
+            detail="A readable resume (PDF/DOCX or pasted text) is required in Resume-Only mode. Upload your resume on Setup or switch to Role-Only mode.",
+        )
     session_id = str(uuid.uuid4())
     questions, opening, provider, demo_mode, notice = await create_question_plan(req.config, req.resume)
     return StartInterviewResponse(
