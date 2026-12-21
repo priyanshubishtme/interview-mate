@@ -1,71 +1,79 @@
-# Scoring Rubric (0–100, Observable Signals Only)
+# Scoring Rubric (Zero-Base, 0–100)
 
-> **Core Principle:** Confidence and Body Language are presented strictly as **practice feedback based on observable audio/video signals** — never as judgments of emotion, honesty, intelligence, or personality. If a signal could not be reliably measured (e.g. mic blocked, face out of frame, poor lighting, too little speech), the app displays **`Not measured`** with the exact reason rather than guessing a number.
+> **Core Principles:**
+> 1. **Zero-Base Earned Content Marks:** Every question starts at **`0/100`**, never a charity baseline like `36` or `50`. Empty, `"nothing"`, `"i don't know"`, or nonsensical answers earn **`0–18/100`**.
+> 2. **Honest Signal Boundaries:** Confidence and Body Language reflect **observable audio/video signals** strictly as practice feedback — never judgments of emotion or personality. If audio or camera visibility is insufficient, the dimension reports **`Unmeasured`** instead of guessing a number.
+> 3. **Anti-Inflation Overall Cap:** Strong camera posture or speaking pace alone **cannot** give a passing score (`55+`) when technical/relevance answers fail (`content_avg < 25` caps `overall <= content_avg + 8`; `content_avg < 40` caps `overall <= content_avg + 14`).
 
 ---
 
-## 1. Confidence — Delivery Signals (0–100)
+## Overall Score Formula
 
-*Computed deterministically in the browser from audio & transcript timing — no LLM guessing needed for the numbers.*
+| Dimension | Overall Weight | Source |
+|---|---|---|
+| **Technical Depth** | `35%` | Expected-keyword coverage, technical mechanism, reasoning & proof (+ LLM semantic check when configured) |
+| **Relevance to Role** | `25%` | Prompt alignment, matched expected concepts, role/resume grounding |
+| **Confidence (Delivery)** | `20%` | Deterministic browser audio timing & word counts |
+| **Body Language (Presence)** | `20%` | Deterministic on-device MediaPipe landmarks (never uploaded) |
 
-| Signal | Weight | Target Range (Full Points) | What Reduces Score |
+*(If a delivery or vision dimension is `Unmeasured`, weights re-normalize across measured dimensions — still subject to the anti-inflation cap.)*
+
+---
+
+## 1. Per-Question Keyword Match & Correctness Verdicts
+
+Every planned question generated in `backend/app/services/question_gen.py` carries:
+- **`expected_keywords`**: 5–8 specific concepts, tools, or STAR elements a strong answer should cover.
+- **`ideal_answer_hint`**: 1–2 sentence strong reference answer outline displayed inside the report.
+
+| Verdict | Score Band | Criteria |
+|---|---|---|
+| **`Unanswered / No Substance`** | `0–5` | Blank, `< 4` words, `"nothing"` / `"idk"` / `"skip"`, or repetitive gibberish |
+| **`Off-topic / Incorrect`** | `6–21` | Zero expected concepts matched or disconnected from the prompt/role |
+| **`Weak / Incomplete`** | `22–44` | Shallow 1-liner or missing core mechanisms/trade-offs |
+| **`Partially Correct`** | `45–69` | Covers ~40–60% of expected concepts, missing depth or proof |
+| **`Correct`** | `70–95` | Matches `≥ 42%` of expected concepts with concrete reasoning/metrics |
+
+Deterministic earned points per turn (before optional LLM semantic grading):
+- **Expected Concept Match:** up to `46 pts` (stem-aware matching: e.g. `caching` matches `cache`, `tests` matches `test`)
+- **Reasoning & Mechanisms:** up to `24 pts` (causal logic, trade-offs, debugging steps, edge cases)
+- **Concrete Proof & Metrics:** up to `20 pts` (resume project/skill grounding + measurable numbers)
+- **Structure / Substance:** up to `10 pts`
+
+---
+
+## 2. Confidence — Audio Delivery Signals (0–100)
+
+| Factor | Weight | Target Range | What Reduces Score |
 |---|---|---|---|
-| **Speaking pace (WPM)** | 30% | `120–160 WPM` | `< 90` (very slow) or `> 195` (rushing) |
-| **Filler words** (`um`, `uh`, `like`, `you know`, `basically`, `actually`) | 30% | `≤ 1.5%` of words | `> 4%` of spoken words |
-| **Long pauses** (`> 2.5 s` silence mid-answer) | 20% | `0–1` per answer | Frequent `> 3.5 s` freezes |
-| **Voice steadiness** (RMS volume coefficient of variation during voiced speech) | 20% | Balanced dynamic range (`CV 0.20–0.55`) | Extremely flat/quiet or erratic shouting/drop-offs |
+| **Speaking pace (WPM)** | `30%` | `120–160 WPM` | `< 110` (slow) or `> 165` (rushing) |
+| **Filler word rate** | `30%` | `≤ 1.2%` of words | Frequent `um`, `uh`, `like`, `basically`, `actually` |
+| **Long pauses (`> 2.5 s`)** | `20%` | `0–1` per answer | Multiple extended mid-answer freezes |
+| **Vocal steadiness (CV)** | `20%` | `0.20–0.55` | Flat/inaudible or erratic volume drops |
 
-**Minimum data threshold:** At least `20` spoken words and `10 s` of active audio. Otherwise mark **`Not measured`** (*"Not enough spoken audio to estimate delivery signals."*).
-
-**Evidence format:** Exact timestamp, e.g. *"03:18 — 4 filler words ('um', 'like') in one 18-second explanation"* + **one concrete fix** (e.g., *"Pause silently for 1 beat instead of filling transitions with 'um'"*).
+**Threshold:** At least **`15` spoken words** and **`6 s`** of voiced audio (`word_count >= 8` and `duration >= 3s` in a measured turn). Otherwise marked **`Unmeasured`**.
 
 ---
 
-## 2. Technical Depth (0–100)
+## 3. Body Language — On-Device Camera Signals (0–100)
 
-*Evaluated by the LLM against the specific question, job role, and difficulty level (`junior` / `mid` / `senior`).*
-
-| Criterion | Weight | 85–100 (Strong) | 60–84 (Solid) | 0–59 (Needs Work) |
-|---|---|---|---|---|
-| **Correctness** | 35% | Technically accurate with zero major misconceptions | Mostly accurate with minor gaps | Incorrect core concepts or hand-waving |
-| **Specificity & Detail** | 30% | Concrete examples, APIs, metrics, or project steps | Names concepts with partial detail | Vague buzzwords with no concrete mechanism |
-| **Reasoning & Trade-offs** | 25% | Explains *why*, compares alternatives, notes edge cases | Gives one reasonable justification | States answer without reasoning |
-| **Clarity of Structure** | 10% | Logical flow (e.g., problem → approach → result) | Understandable with slight rambling | Hard to follow |
-
-**Minimum data threshold:** At least 1 technical or resume-project question answered.
-
-**Strict Correctness Verdicts & Evidence:**
-Every question is graded against both the exact prompt and target domain/resume terminology (`correctness_verdict`: `Correct`, `Partially Correct`, `Off-topic / Incorrect`, or `Unanswered / Too Short`). Non-answers, off-topic remarks, or factual errors are strictly bounded to `10–35 / 100` rather than receiving inflated floor scores. Each competency card displays raw decoded metrics, a `why_it_mattered` impact summary, timestamped evidence quotes, and tailored coaching guidance.
-
----
-
-## 3. Body Language — Framing & Posture Signals (0–100)
-
-*Computed 100% locally in the browser using `@mediapipe/tasks-vision` (`FaceLandmarker` + `PoseLandmarker` Lite). Never uploaded.*
-
-| Signal | Weight | Observable Proxy | Target |
+| Factor | Weight | Observable Proxy | Target |
 |---|---|---|---|
-| **Camera eye contact** | 35% | Iris offset ratio relative to eye corners + head yaw/pitch within ±15° | `≥ 70%` of answered time |
-| **Posture** | 25% | Shoulder tilt angle + vertical head-to-shoulder ratio vs baseline | Upright, level shoulders (`< 8°` tilt) |
-| **Head movement** | 15% | Frame-to-frame nose landmark variance (gentle nodding ok, excessive swaying penalized) | Smooth & steady |
-| **Fidgeting** | 10% | Sudden large shoulder/upper-body displacement spikes per minute | Minimal abrupt shifts |
-| **Framing** | 15% | Face centered in horizontal middle 60% and height 18–55% of frame | Well-framed, head not cropped |
+| **Camera eye contact** | `35%` | Iris offset ratio + head yaw/pitch within ±15° | `≥ 75%` |
+| **Posture alignment** | `25%` | Level shoulders (`< 11°` tilt) | `≥ 80%` |
+| **Head stability** | `15%` | Frame-to-frame nose variance | `≥ 75%` |
+| **Safe framing** | `15%` | Head centered horizontally with proper headroom | `≥ 80%` |
+| **Calmness (fidgets)** | `10%` | Abrupt large upper-body shifts | `0–2` shifts |
 
-**Minimum data threshold:** Valid face detected in **≥ 20%** of answer frames and average frame brightness above low-light threshold. If pose landmarks are cut off (shoulders out of frame), redistribute Posture/Fidgeting cleanly or note `"Posture not measured — shoulders out of frame"`.
-
-**Framing disclaimer shown in UI:** *"These metrics reflect observable camera signals (lighting, framing, head angle) to help your video setup — they do not judge your personality or emotions."*
+**Threshold:** Valid face detected in **`≥ 20%`** of answer frames. Otherwise marked **`Unmeasured`**.
 
 ---
 
-## 4. Relevance to the Job (0–100)
+## 4. Proctoring & Session Integrity Events
 
-*Evaluated by the LLM comparing answers against the exact question asked, target job role, optional job description, and verified resume items.*
-
-| Criterion | Weight | Strong | Needs Work |
-|---|---|---|---|
-| **Directness** | 40% | Directly answers what was asked first | Dodges question or goes off-topic |
-| **Role/JD Alignment** | 35% | Connects skills & examples to target role needs | Generic answers unrelated to role |
-| **Resume Integrity** | 15% | Accurately explains projects/skills listed on resume | Contradicts or cannot explain listed claims |
-| **STAR Fit (Behavioral)** | 10% | Clear Situation, Task, Action, Result | Missing outcome or personal action |
-
-**Evidence & Verdicts:** Each answer shows a `correctness_verdict` badge paired with `evidence_note` explaining what aligned with the role/resume vs. what concrete proof or metric was missing.
+Tracked continuously inside `InterviewRoomPage.jsx` and surfaced in both **ReportPage** and **HistoryPage**:
+- **`F11` pressed:** Immediately exits fullscreen, stops audio/recording inputs, locks the session from edits, and logs `f11_violation`.
+- **Fullscreen exit (`Esc` / browser exit):** Immediately pauses interview and logs `fullscreen_exit`; 2nd exit locks the session.
+- **Tab switch / Minimize (`visibilitychange`):** Logged as `tab_hidden`.
+- **Window focus loss (`blur`):** Logged as `window_blur`.
+- **Copy / Paste / DevTools shortcuts (`F12`, `Ctrl+Shift+I/J/C`, `Ctrl+U`):** Blocked and logged as `copy_blocked` / `paste_blocked` / `shortcut_blocked`.

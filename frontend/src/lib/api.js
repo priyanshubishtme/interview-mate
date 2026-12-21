@@ -1,10 +1,11 @@
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 const TIMEOUT_MS = 22000;
 
 async function fetchJson(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs || TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    const res = await fetch(`${API_BASE}${url}`, {
       ...options,
       signal: controller.signal,
     });

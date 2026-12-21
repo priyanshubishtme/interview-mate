@@ -37,6 +37,8 @@ class QuestionPlanItem(BaseModel):
     text: str
     source_evidence: str
     max_followups: int = 1
+    expected_keywords: list[str] = Field(default_factory=list)
+    ideal_answer_hint: str = ""
 
 
 class StartInterviewRequest(BaseModel):
@@ -79,6 +81,12 @@ class VisionMetrics(BaseModel):
     unmeasured_reasons: list[str] = Field(default_factory=list)
 
 
+class IntegrityEvent(BaseModel):
+    time_sec: float = 0.0
+    type: str
+    detail: str
+
+
 class TurnRecord(BaseModel):
     turn_id: str
     question_id: str
@@ -88,6 +96,8 @@ class TurnRecord(BaseModel):
     answer_text: str
     started_at_sec: float = 0.0
     ended_at_sec: float = 0.0
+    expected_keywords: list[str] = Field(default_factory=list)
+    ideal_answer_hint: str = ""
     speech_metrics: SpeechMetrics = Field(default_factory=SpeechMetrics)
     vision_metrics: VisionMetrics = Field(default_factory=VisionMetrics)
 
@@ -121,6 +131,7 @@ class DimensionScore(BaseModel):
     rubric_anchor: str = "Evaluated"
     unmeasured_reason: Optional[str] = None
     signals: dict[str, Any] = Field(default_factory=dict)
+    formula_breakdown: list[dict[str, Any]] = Field(default_factory=list)
     why_it_mattered: str = ""
     evidence: list[str] = Field(default_factory=list)
     one_fix: str
@@ -138,7 +149,12 @@ class QuestionReview(BaseModel):
     question_text: str
     timestamp_sec: float
     answer_snippet: str
+    score: int = 0
     correctness_verdict: str = "Reviewed"
+    expected_keywords: list[str] = Field(default_factory=list)
+    matched_keywords: list[str] = Field(default_factory=list)
+    missing_keywords: list[str] = Field(default_factory=list)
+    reference_answer: str = ""
     tags: list[str] = Field(default_factory=list)
     evidence_note: str
     one_fix: str
@@ -150,6 +166,7 @@ class FinishInterviewRequest(BaseModel):
     resume: ResumeProfile
     turns: list[TurnRecord]
     total_duration_sec: float = 0.0
+    integrity_events: list[IntegrityEvent] = Field(default_factory=list)
 
 
 class InterviewReport(BaseModel):
@@ -166,6 +183,8 @@ class InterviewReport(BaseModel):
     dimensions: dict[str, DimensionScore]
     key_moments: list[KeyMoment]
     question_reviews: list[QuestionReview]
+    integrity_events: list[IntegrityEvent] = Field(default_factory=list)
+    integrity_summary: dict[str, Any] = Field(default_factory=dict)
     disclaimer: str = (
         "Confidence and body language are practice feedback based on observable audio/video "
         "signals (pace, fillers, pauses, framing, head angle), not judgments of emotion or personality."

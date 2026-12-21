@@ -191,21 +191,32 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
       scrollStateRef.current.dissolve = dissolve;
       scrollStateRef.current.reform = reform;
 
+      // Subtle 3D pixel wave pulsing smoothly across phase transitions
       const activeShrink = shrink * (1 - expand);
+      const transPulse =
+        Math.sin(clamp((p - 0.06) / 0.14) * Math.PI) * 0.25 +
+        Math.sin(clamp((p - 0.22) / 0.12) * Math.PI) * 0.55 +
+        Math.sin(clamp((p - 0.47) / 0.14) * Math.PI) * 0.50;
+      scrollStateRef.current.wave = clamp(transPulse, 0, 0.65);
+      scrollStateRef.current.tiltY = (activeShrink * -0.09) + (expand * 0.05);
+
       if (stageRef.current) {
-        stageRef.current.style.backgroundColor = activeShrink > 0.04 ? '#110F18' : '#000000';
+        stageRef.current.style.backgroundColor = activeShrink > 0.04 ? '#100E17' : '#000000';
       }
 
       const insetX = activeShrink * 21.5;
       const insetY = activeShrink * 22.5;
-      const radius = activeShrink * 24;
+      const radius = activeShrink * 26;
+      const panelTiltX = Math.sin(clamp(activeShrink) * Math.PI) * 4.5;
       if (panelRef.current) {
         panelRef.current.style.clipPath = `inset(${insetY}% ${insetX}% round ${radius}px)`;
+        panelRef.current.style.transform = `perspective(1400px) rotateX(${panelTiltX.toFixed(2)}deg) translateZ(0)`;
       }
       if (panelRingRef.current) {
         panelRingRef.current.style.opacity = activeShrink.toFixed(3);
         panelRingRef.current.style.inset = `${insetY}% ${insetX}%`;
         panelRingRef.current.style.borderRadius = `${radius}px`;
+        panelRingRef.current.style.transform = `perspective(1400px) rotateX(${panelTiltX.toFixed(2)}deg) translateZ(0)`;
       }
 
       if (bustLayerRef.current) {
@@ -239,27 +250,28 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         showcaseTitleRef.current.style.transform = `translate3d(0, ${(1 - showcaseOp) * 14}px, 0)`;
       }
 
-      const drift = expand * 75;
+      const drift = expand * 88;
       const outOp = 1 - expand;
-      const setFloat = (el, start, txMul, tyBase) => {
+      const setFloat = (el, start, txMul, tyBase, rotYDeg = 0) => {
         if (!el) return;
-        const enter = easeOut((p - start) / 0.05);
+        const enter = easeOut((p - start) / 0.055);
         const op = enter * outOp;
+        const rot = rotYDeg * (0.45 + (1 - enter) * 0.55);
         el.style.opacity = op.toFixed(3);
-        el.style.transform = `translate3d(${drift * txMul}px, ${(1 - enter) * 18 + drift * tyBase}px, 0)`;
+        el.style.transform = `perspective(1100px) translate3d(${drift * txMul}px, ${(1 - enter) * 26 + drift * tyBase}px, ${(enter - 0.5) * 40}px) rotateY(${rot.toFixed(2)}deg)`;
         el.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       };
 
-      setFloat(floatLeftRef.current, 0.28, -1, 0);
-      setFloat(floatTopRightRef.current, 0.29, 1, -0.35);
-      setFloat(floatChartRef.current, 0.30, 1, 0);
-      setFloat(floatToastRef.current, 0.32, 1, 0.4);
+      setFloat(floatLeftRef.current, 0.28, -1, 0, 8);
+      setFloat(floatTopRightRef.current, 0.29, 1, -0.35, -7);
+      setFloat(floatChartRef.current, 0.30, 1, 0, -9);
+      setFloat(floatToastRef.current, 0.32, 1, 0.4, -6);
 
       if (floatInputRef.current) {
         const enter = easeOut((p - 0.31) / 0.05);
         const op = enter * outOp;
         floatInputRef.current.style.opacity = op.toFixed(3);
-        floatInputRef.current.style.transform = `translate3d(-50%, ${(1 - enter) * 18 + drift * 0.7}px, 0)`;
+        floatInputRef.current.style.transform = `perspective(1100px) translate3d(-50%, ${(1 - enter) * 24 + drift * 0.7}px, ${(enter - 0.5) * 24}px) rotateX(${((1 - enter) * 8).toFixed(2)}deg)`;
         floatInputRef.current.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       }
 
@@ -294,7 +306,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
         const rect = el.getBoundingClientRect();
         const targetP = clamp(-rect.top / scrollable, 0, 1);
-        const weight = 1 - Math.pow(1 - 0.13, dt / 16.67);
+        const weight = 1 - Math.pow(1 - 0.105, dt / 16.67);
         smoothP += (targetP - smoothP) * weight;
         if (Math.abs(targetP - smoothP) < 0.0001) smoothP = targetP;
         applyFrame(smoothP);
@@ -350,7 +362,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
       <div ref={trackRef} className="relative" style={{ height: '480vh' }}>
         <div
           ref={stageRef}
-          className="sticky top-0 h-screen w-full overflow-hidden transition-colors duration-300"
+          className="stage-3d sticky top-0 h-screen w-full overflow-hidden transition-colors duration-300"
           style={{ backgroundColor: '#000000' }}
         >
           <div id="showcase" className="pointer-events-none absolute top-[34%] h-px w-px" />
@@ -717,7 +729,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
           <div
             ref={floatChartRef}
-            className="gpu-layer glass-pill absolute right-[4.5%] top-[33%] w-[235px] rounded-[16px] p-4"
+            className="gpu-layer glass-pill absolute right-[6.5%] top-[33%] w-[228px] rounded-[16px] p-4"
             style={{ opacity: 0, pointerEvents: 'none' }}
           >
             <div className="flex items-center justify-between text-[11px] text-[#A8A4B3]">
@@ -963,86 +975,47 @@ function PrivacyAndFaqSection({ onNavigate }) {
           </div>
         </div>
 
-        {/* Interactive Frequently Asked Questions */}
-        <div className="grid gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-4">
-            <span className="rounded-[8px] bg-[#3A383F]/85 px-2.5 py-1 text-[11px] font-medium text-[#CBA6E8]">
+        {/* Interactive Frequently Asked Questions (Smooth Grid Accordion CSS + Exact Alignment) */}
+        <div className="grid items-start gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-4 lg:sticky lg:top-28">
+            <span className="inline-flex rounded-[8px] bg-[#3A383F]/85 px-2.5 py-1 text-[11px] font-medium text-[#CBA6E8]">
               Questions & Clarity
             </span>
             <h2 className="mt-3 text-[clamp(24px,3vw,36px)] font-normal leading-[1.12] tracking-[-0.03em]">
               <span className="block text-white">Frequently asked</span>
               <span className="block text-[#A8A4B3]">before you hit record.</span>
             </h2>
-            <p className="mt-3 text-[13px] leading-relaxed text-[#9CA3AF]">
-              Plain-English answers on privacy, API quotas, speech recognition fallback, and how objective rubric scores work.
+            <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-[#9CA3AF]">
+              Plain-English answers on privacy, API quotas, F11 fullscreen proctoring, and how zero-base keyword scoring works.
             </p>
           </div>
 
-          <div className="space-y-3 lg:col-span-8">
+          <div className="faq-list lg:col-span-8">
             {FAQ_ITEMS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div
-                  key={item.q}
-                  className={`rounded-[16px] border transition ${
-                    isOpen ? 'border-[#E1F534]/35 bg-[#16151E]' : 'border-white/10 bg-[#111017] hover:border-white/20'
-                  }`}
-                >
+                <div key={item.q} className="faq-item" data-open={isOpen ? 'true' : 'false'}>
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
+                    className="faq-trigger"
                     aria-expanded={isOpen}
+                    aria-controls={`faq-panel-${idx}`}
                   >
-                    <span className="text-[14.5px] font-medium text-white">{item.q}</span>
-                    <ChevronDown
-                      size={17}
-                      className={`shrink-0 text-[#9CA3AF] transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-[#E1F534]' : ''
-                      }`}
-                    />
+                    <span className="faq-index">{String(idx + 1).padStart(2, '0')}</span>
+                    <span className="faq-question">{item.q}</span>
+                    <ChevronDown size={17} className="faq-chevron" />
                   </button>
-                  {isOpen && (
-                    <div className="border-t border-white/8 px-5 pb-4 pt-3 text-[13px] leading-relaxed text-[#C7C3D0]">
-                      {item.a}
+                  <div id={`faq-panel-${idx}`} className="faq-panel" role="region" aria-hidden={!isOpen}>
+                    <div className="faq-panel-inner">
+                      <div className="faq-answer-wrap">
+                        <p className="faq-answer">{item.a}</p>
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
               );
             })}
-          </div>
-        </div>
-
-        {/* Clean Pre-Footer Callout Banner (Moved cleanly out of Footer dock) */}
-        <div className="relative overflow-hidden rounded-[24px] border border-white/12 bg-gradient-to-br from-[#191624] via-[#121118] to-[#0B0B0F] p-7 sm:p-10">
-          <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
-            <div className="max-w-xl">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-[#E1F534]">
-                <Sparkles size={13} /> Ready When You Are
-              </span>
-              <h3 className="mt-2 text-[clamp(24px,3vw,34px)] font-normal leading-[1.15] tracking-[-0.03em] text-white">
-                Practice a real call — not a text box.
-              </h3>
-              <p className="mt-2 text-[13.5px] text-[#B4B0BF]">
-                Upload your resume, pass a 15-second cam & mic check, and get an honest evidence-backed debrief saved privately on your machine.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => onNavigate('history')}
-                className="inline-flex items-center gap-2 rounded-[10px] border border-white/15 bg-black/45 px-5 py-3 text-[13px] text-white transition hover:border-white/30"
-              >
-                <HardDrive size={14} className="text-[#5FD6A8]" /> Open Local Vault
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('setup')}
-                className="inline-flex items-center gap-2 rounded-[10px] bg-[#E1F534] px-5 py-3 text-[13px] font-medium text-[#111114] transition hover:brightness-95"
-              >
-                Configure Mock Interview <ArrowUpRight size={15} />
-              </button>
-            </div>
           </div>
         </div>
       </div>

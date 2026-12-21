@@ -10,37 +10,44 @@ from app.models import (
 from app.services.llm_client import generate_json
 
 SCORING_SYSTEM_PROMPT = """You are a strict, fair, honest senior technical interviewer writing an evidence-backed coaching report.
-CRITICAL CORRECTNESS RULES:
-- Grade Technical Depth (0-100) and Relevance (0-100) strictly on WHAT the candidate actually said vs WHAT the question asked.
-- If the candidate gave a wrong, nonsensical, off-topic, evasive, or "I don't know" answer, you MUST score that dimension LOW (10–35/100) and explicitly state WHY it was wrong or off-topic. NEVER award high charity marks just because they spoke long sentences.
-- For every question, assign correctness_verdict: "Correct" | "Partially Correct" | "Off-topic / Incorrect".
-- For every fix, write a specific, actionable rewrite ("Next time, explain X and mention Y...") — never vague generic clichés.
+CRITICAL ANTI-INFLATION RULES:
+- Start every question score at 0 and EARN points strictly for factual accuracy, concept/keyword coverage, reasoning, and proof.
+- Blank, <4 words, "nothing", "i don't know", "skip", or gibberish MUST score 0–5/100 ("Unanswered / No Substance").
+- Wrong, contradictory, nonsensical, or off-topic answers MUST score 0–18/100 ("Off-topic / Incorrect"). NEVER give 40–60 just for polite words or length!
+- Vague 1-liners mentioning 1 buzzword without explanation MUST score 20–38/100 ("Weak / Incomplete").
+- Partial explanations covering ~40–60% of concepts score 40–68/100 ("Partially Correct").
+- Strong, accurate, well-reasoned answers covering expected concepts + trade-offs/metrics score 70–95/100 ("Correct").
+- For every question return: score (0-100), correctness_verdict, matched_keywords, missing_keywords, reference_answer, tags, evidence_note, and specific one_fix.
 - Confidence & Body Language are already calculated deterministically from audio/video telemetry; do not re-score them.
 Return strict JSON:
 {
-  "overall_summary": "2-3 crisp sentences summarizing factual accuracy, delivery, and readiness",
+  "overall_summary": "2-3 crisp sentences summarizing factual accuracy, missing concepts, delivery, and readiness",
   "technical_depth": {
-    "score": 78,
+    "score": 0,
     "measured": true,
     "unmeasured_reason": null,
     "why_it_mattered": "1 crisp sentence explaining what this score reflects",
-    "evidence": ["Short exact quote + factual evaluation"],
+    "evidence": ["Exact quote + factual evaluation"],
     "one_fix": "Specific technical improvement tailored to what was missing"
   },
   "relevance": {
-    "score": 82,
+    "score": 0,
     "measured": true,
     "unmeasured_reason": null,
     "why_it_mattered": "1 crisp sentence explaining role/question alignment",
-    "evidence": ["Short exact quote + how directly it answered the prompt"],
+    "evidence": ["Exact quote + how directly it answered the prompt"],
     "one_fix": "Specific alignment rewrite tailored to their answers"
   },
   "question_reviews": [
     {
       "question_id": "q1",
-      "correctness_verdict": "Correct" | "Partially Correct" | "Off-topic / Incorrect",
-      "tags": ["Accurate", "Clear structure"],
-      "evidence_note": "1-2 sentences analyzing what was factually right, vague, or incorrect in their answer",
+      "score": 0,
+      "correctness_verdict": "Unanswered / No Substance" | "Off-topic / Incorrect" | "Weak / Incomplete" | "Partially Correct" | "Correct",
+      "matched_keywords": [],
+      "missing_keywords": [],
+      "reference_answer": "1-2 sentence strong answer sketch",
+      "tags": [],
+      "evidence_note": "1-2 sentences analyzing what was factually right, missing, or wrong",
       "one_fix": "Exact example of what a stronger answer would include for THIS question"
     }
   ]
@@ -54,22 +61,25 @@ STOPWORDS = {
     "actually", "basically", "thing", "things", "something", "anything", "nothing",
     "did", "does", "done", "join", "thanks", "sharing", "looking", "start", "started",
     "glad", "draws", "through", "today", "role", "second", "first", "project", "projects",
-    "question", "answer", "approach", "choose", "chose", "explain", "background", "using",
-    "toughest", "list", "work", "can", "will", "been",
+    "question", "answer", "approach", "choose", "chose", "explain", "using",
+    "toughest", "list", "work", "can", "will", "been", "suppose", "team", "matters", "most",
 }
 
 REASONING_MARKERS = {
     "because", "since", "therefore", "trade-off", "tradeoff", "instead", "latency",
     "cache", "caching", "database", "query", "index", "async", "state", "component",
-    "api", "endpoint", "error", "debug", "log", "test", "pytest", "jest", "scale",
-    "performance", "memory", "timeout", "retry", "security", "validation", "schema",
-    "user", "impact", "metric", "percent", "reduced", "improved", "built", "fixed",
-    "designed", "handled", "measured", "learned", "feedback", "deadline", "team",
+    "api", "endpoint", "error", "debug", "log", "logging", "test", "pytest", "jest",
+    "scale", "scalability", "performance", "memory", "timeout", "retry", "security",
+    "validation", "schema", "impact", "metric", "percent", "reduced", "improved",
+    "built", "fixed", "designed", "handled", "measured", "learned", "feedback",
+    "deadline", "modular", "ci", "staging", "rollback", "monitoring", "reproduce",
+    "isolate", "edge", "root", "cause", "priority", "result", "situation", "action",
 }
 
 NON_ANSWER_PHRASES = (
     "i don't know", "i do not know", "no idea", "not sure", "skip", "pass",
     "blah", "random", "testing", "test one two", "hello world", "nothing",
+    "no answer", "dont know", "idk", "none", "nope", "na", "n/a",
 )
 
 
@@ -87,105 +97,228 @@ def _anchor_label(score: int | None, measured: bool) -> str:
         return "Not measured"
     if score >= 82:
         return "Strong"
-    if score >= 65:
+    if score >= 68:
         return "Solid"
     if score >= 45:
         return "Developing"
+    if score >= 25:
+        return "Weak"
     return "Needs Focus"
 
 
+def _stem(word: str) -> str:
+    w = word.lower().strip()
+    if len(w) > 5 and w.endswith("ing"):
+        return w[:-3]
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 4 and w.endswith("ed"):
+        return w[:-2]
+    if len(w) > 4 and w.endswith("es"):
+        return w[:-2]
+    if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+        return w[:-1]
+    return w
+
+
 def _keywords(text: str) -> set[str]:
-    words = re.findall(r"[a-zA-Z0-9\+\.#]{3,}", text.lower())
-    return {w for w in words if w not in STOPWORDS}
+    words = re.findall(r"[a-zA-Z0-9\+\.#]{2,}", text.lower())
+    return {w for w in words if len(w) >= 2 and w not in STOPWORDS}
+
+
+def _keyword_matched(kw: str, ans_low: str, ans_stems: set[str]) -> bool:
+    kw_low = kw.lower().strip()
+    if not kw_low:
+        return False
+    # Exact phrase match for multi-word keywords
+    if " " in kw_low:
+        if kw_low in ans_low:
+            return True
+        tokens = [_stem(t) for t in re.findall(r"[a-zA-Z0-9\+\.#]{2,}", kw_low)]
+        return all(t in ans_stems for t in tokens) and bool(tokens)
+    if re.search(rf"(?<![a-z0-9]){re.escape(kw_low)}(?![a-z0-9])", ans_low):
+        return True
+    kw_stem = _stem(kw_low)
+    return kw_stem in ans_stems or any(
+        s.startswith(kw_stem) and len(kw_stem) >= 4 for s in ans_stems
+    )
+
+
+def _derive_expected_keywords(turn: TurnRecord, req: FinishInterviewRequest) -> list[str]:
+    if turn.expected_keywords:
+        return [k.lower().strip() for k in turn.expected_keywords if k.strip()][:8]
+    # Synthesize from question category + question tokens + resume skills/project
+    cat_defaults = {
+        "intro": ["background", "experience", "built", "impact"],
+        "resume_project": ["problem", "solution", "trade-off", "result"],
+        "technical": ["cause", "logs", "metrics", "test", "edge"],
+        "behavioral": ["situation", "action", "learned", "result"],
+        "closing": ["team", "success", "challenges", "metrics"],
+    }
+    q_terms = sorted(_keywords(turn.question_text))[:4]
+    resume_terms = [s.lower() for s in req.resume.skills[:2]]
+    out: list[str] = []
+    for k in [*q_terms, *cat_defaults.get(turn.category, ["approach", "result"]), *resume_terms]:
+        if k not in out and len(k) >= 3:
+            out.append(k)
+        if len(out) >= 7:
+            break
+    return out
 
 
 def _evaluate_turn_strictly(turn: TurnRecord, req: FinishInterviewRequest) -> dict:
     ans = turn.answer_text.strip()
     ans_low = ans.lower()
-    ans_words = ans.split()
+    ans_words = re.findall(r"[a-zA-Z0-9\+\.#%]+", ans_low)
     word_count = len(ans_words)
-
-    q_kw = _keywords(turn.question_text)
-    role_kw = _keywords(req.config.role + " " + req.config.job_description)
-    resume_kw = _keywords(" ".join(req.resume.skills) + " " + " ".join(p.name + " " + p.summary for p in req.resume.projects))
+    unique_words = len(set(ans_words))
+    ans_stems = {_stem(w) for w in ans_words}
     ans_kw = _keywords(ans)
 
-    # Check if candidate explicitly punted / gave nonsense
-    is_non_answer = any(p in ans_low for p in NON_ANSWER_PHRASES) and word_count < 24
-    q_overlap = len(ans_kw & q_kw)
-    domain_overlap = len(ans_kw & (role_kw | resume_kw | REASONING_MARKERS))
-    reasoning_hits = len(ans_kw & REASONING_MARKERS)
-    has_numbers_or_metrics = bool(re.search(r"\b\d+(%|ms|s|x|k|mb)?\b", ans_low))
+    expected = _derive_expected_keywords(turn, req)
+    matched = [k for k in expected if _keyword_matched(k, ans_low, ans_stems)]
+    missing = [k for k in expected if k not in matched]
+    match_ratio = len(matched) / max(1, len(expected))
 
-    if word_count < 4 or is_non_answer:
-        return {
-            "depth": 14,
-            "relevance": 12,
-            "verdict": "Off-topic / Incorrect",
-            "tags": ["Incomplete / Non-answer"],
-            "note": f"Answered \"{ans[:90]}\" without addressing the core concepts asked in the question.",
-            "fix": f"Even if unsure, walk through how you would approach {turn.question_text[:70].rstrip('?')} step by step instead of skipping.",
-        }
-
-    # Completely off-topic rambling check (zero question overlap AND zero technical/role grounding)
-    if q_overlap == 0 and domain_overlap == 0:
-        return {
-            "depth": 18,
-            "relevance": 16,
-            "verdict": "Off-topic / Incorrect",
-            "tags": ["Off-topic", "No technical detail"],
-            "note": f"Your answer (\"{ans[:85]}...\") did not reference concepts from the question, your resume, or the {req.config.role} role.",
-            "fix": f"Directly answer what was asked ({', '.join(sorted(q_kw)[:4]) or 'core problem'}) and back it up with a concrete tool, step, or example from your work.",
-        }
-
-    # Partial / shallow answer check
-    depth = (
-        36
-        + min(28, reasoning_hits * 7)
-        + min(22, domain_overlap * 4)
-        + (12 if has_numbers_or_metrics else 0)
-        + (8 if word_count >= 22 else 0)
+    role_kw = _keywords(req.config.role + " " + req.config.job_description)
+    resume_kw = _keywords(
+        " ".join(req.resume.skills) + " " + " ".join(p.name + " " + p.summary for p in req.resume.projects)
     )
-    eff_q_overlap = q_overlap + (1 if (turn.category == "intro" or "background" in turn.question_text.lower()) and domain_overlap >= 3 else 0)
+    ref_answer = (
+        turn.ideal_answer_hint.strip()
+        or f"Directly address the prompt using concepts like {', '.join(expected[:5])}, explain why you chose that approach, and give a concrete example or result."
+    )
+
+    # 1. Empty / non-answer / pure punting / repetitive filler -> 0 to 5 max!
+    clean_stripped = re.sub(r"[^a-z0-9\s]", "", ans_low).strip()
+    phrase_hit = any(
+        re.search(rf"(?<![a-z0-9]){re.escape(p)}(?![a-z0-9])", clean_stripped)
+        for p in NON_ANSWER_PHRASES
+    )
+    is_non_answer = (
+        word_count < 4
+        or clean_stripped in NON_ANSWER_PHRASES
+        or (phrase_hit and word_count < 16 and len(matched) == 0)
+        or (word_count >= 5 and unique_words / max(1, word_count) < 0.35)
+    )
+    if is_non_answer:
+        return {
+            "score": 0 if word_count == 0 else 4,
+            "depth": 0 if word_count == 0 else 4,
+            "relevance": 0 if word_count == 0 else 4,
+            "verdict": "Unanswered / No Substance",
+            "expected": expected,
+            "matched": matched,
+            "missing": missing,
+            "reference": ref_answer,
+            "tags": ["No valid answer", "0 concept match"],
+            "note": (
+                "No answer was provided for this question."
+                if word_count == 0
+                else f"Response (\"{ans[:80]}\") did not provide meaningful technical or role-relevant content (0/{len(expected)} expected concepts matched)."
+            ),
+            "fix": f"Attempt a structured answer covering: {', '.join(expected[:5])}. {ref_answer}",
+        }
+
+    # 2. Check genuine domain & reasoning overlap
+    role_hits = len(ans_kw & role_kw)
+    resume_hits = len(ans_kw & resume_kw)
+    reasoning_hits = len({_stem(m) for m in REASONING_MARKERS} & ans_stems)
+    has_numbers_or_metrics = bool(re.search(r"\b\d+(%|ms|s|x|k|mb|\+)?\b", ans_low))
+
+    # Completely off-topic / nonsense (zero expected concepts AND zero domain/resume/reasoning overlap)
+    if len(matched) == 0 and role_hits == 0 and resume_hits == 0 and reasoning_hits == 0:
+        return {
+            "score": 6,
+            "depth": 6,
+            "relevance": 5,
+            "verdict": "Off-topic / Incorrect",
+            "expected": expected,
+            "matched": [],
+            "missing": expected,
+            "reference": ref_answer,
+            "tags": ["Off-topic", f"0/{len(expected)} concepts"],
+            "note": f"Your answer (\"{ans[:90]}\") matched 0 of {len(expected)} expected concepts ({', '.join(expected[:5])}) and contained no relevant {req.config.role} terminology.",
+            "fix": f"Answer the exact question asked by covering: {', '.join(expected[:5])}. Model outline: {ref_answer}",
+        }
+
+    # 3. ZERO-BASE EARNED SCORING (0–100) — NO free 36–38 base points!
+    keyword_pts = 46.0 * match_ratio
+    reasoning_pts = min(24.0, reasoning_hits * 6.0)
+    proof_pts = (12.0 if has_numbers_or_metrics else 0.0) + min(8.0, resume_hits * 4.0)
+    structure_pts = 10.0 if word_count >= 24 else (6.0 if word_count >= 14 else 2.0)
+
+    depth = keyword_pts + reasoning_pts + proof_pts + (structure_pts * 0.5)
     relevance = (
-        38
-        + min(28, eff_q_overlap * 10)
-        + min(26, domain_overlap * 5)
-        + (10 if word_count >= 18 else 0)
+        58.0 * match_ratio
+        + min(24.0, (role_hits + resume_hits) * 6.0)
+        + (12.0 if len(matched) >= 2 and word_count >= 14 else (6.0 if len(matched) >= 1 else 0.0))
+        + (structure_pts * 0.6)
     )
 
-    depth = _clamp(depth)
-    relevance = _clamp(relevance)
+    # Strict hard caps if candidate missed all expected keywords!
+    if len(matched) == 0:
+        depth = min(depth, 24.0)
+        relevance = min(relevance, 22.0)
+    elif match_ratio < 0.28:
+        depth = min(depth, 42.0)
+        relevance = min(relevance, 44.0)
 
-    if depth >= 70 and relevance >= 70:
+    depth_i = _clamp(depth)
+    rel_i = _clamp(relevance)
+    turn_score = _clamp(depth_i * 0.55 + rel_i * 0.45)
+
+    if turn_score >= 70 and match_ratio >= 0.42:
         verdict = "Correct"
-        tags = ["On-topic", "Concrete reasoning"]
-        matched_terms = sorted(ans_kw & (q_kw | role_kw | resume_kw | REASONING_MARKERS))[:4]
-        note = f"Grounded answer referencing relevant concepts ({', '.join(matched_terms)})."
-        fix = (
-            "Quantify the measurable outcome (e.g., latency %, error reduction, or test coverage) to elevate this from solid to standout."
-            if not has_numbers_or_metrics
-            else "Strong structure — briefly mention one alternative approach you considered and rejected."
-        )
-    elif depth >= 45 or relevance >= 48:
-        verdict = "Partially Correct"
-        tags = ["Partially on-topic", "Needs deeper detail"]
-        missing = sorted(q_kw - ans_kw)[:3]
+        tags = ["Accurate", f"{len(matched)}/{len(expected)} concepts"]
         note = (
-            f"Touched on the topic with {word_count} words, but missed concrete mechanisms or trade-offs"
-            + (f" around {', '.join(missing)}." if missing else ".")
+            f"Matched {len(matched)}/{len(expected)} expected concepts ({', '.join(matched)})"
+            + (f"; still missing: {', '.join(missing[:3])}." if missing else " with complete core coverage.")
         )
-        fix = f"Explain HOW it works under the hood and WHY you chose that approach (mentioning failure modes or trade-offs)."
+        fix = (
+            f"Strong answer — tighten it further by referencing {', '.join(missing[:2])} and quantifying the outcome."
+            if missing and not has_numbers_or_metrics
+            else (
+                f"Well covered — briefly touch on {', '.join(missing[:2])} to make it senior-level complete."
+                if missing
+                else "Excellent coverage — briefly name one alternative you ruled out and why."
+            )
+        )
+    elif turn_score >= 45:
+        verdict = "Partially Correct"
+        tags = ["Partial", f"{len(matched)}/{len(expected)} concepts"]
+        note = (
+            f"Covered {len(matched)}/{len(expected)} expected concepts"
+            + (f" ({', '.join(matched)})" if matched else "")
+            + f", but missed key points: {', '.join(missing[:4]) or 'deeper mechanism'}."
+        )
+        fix = f"Expand on {', '.join(missing[:3]) or 'trade-offs and mechanism'}. Model outline: {ref_answer}"
+    elif turn_score >= 22:
+        verdict = "Weak / Incomplete"
+        tags = ["Incomplete", f"{len(matched)}/{len(expected)} concepts"]
+        note = (
+            f"Too shallow or missing core technical substance ({len(matched)}/{len(expected)} expected concepts matched; "
+            f"missing: {', '.join(missing[:5])})."
+        )
+        fix = f"Re-answer directly by naming {', '.join(missing[:4])}. Example direction: {ref_answer}"
     else:
         verdict = "Off-topic / Incorrect"
-        tags = ["Off-topic / Vague", "Missing evidence"]
-        note = f"Response stayed too vague or disconnected from the {req.config.role} question asked."
-        fix = f"Start with a 1-sentence direct answer to the question, then give one real example from your resume projects."
+        tags = ["Off-topic", f"{len(matched)}/{len(expected)} concepts"]
+        note = (
+            f"Missed almost all expected concepts for this prompt ({len(matched)}/{len(expected)} matched: "
+            f"expected {', '.join(expected[:5])})."
+        )
+        fix = f"Focus directly on the question using: {', '.join(expected[:5])}. {ref_answer}"
 
     return {
-        "depth": depth,
-        "relevance": relevance,
+        "score": turn_score,
+        "depth": depth_i,
+        "relevance": rel_i,
         "verdict": verdict,
+        "expected": expected,
+        "matched": matched,
+        "missing": missing,
+        "reference": ref_answer,
         "tags": tags,
         "note": note,
         "fix": fix,
@@ -205,9 +338,10 @@ def _compute_confidence(turns: list[TurnRecord]) -> DimensionScore:
             rubric_anchor="Not measured",
             unmeasured_reason="Not enough spoken audio captured (need at least 15 words and 6s of voiced speech) to calculate WPM, fillers, pauses, or vocal steadiness.",
             signals={"total_words": total_words, "active_speech_sec": round(total_sec, 1)},
-            why_it_mattered="Audio delivery signals require sustained spoken responses before estimating pace or steadiness.",
+            formula_breakdown=[],
+            why_it_mattered="Audio delivery scores are NEVER guessed — we require at least 15 spoken words across 6+ seconds of voiced audio.",
             evidence=[],
-            one_fix="Speak full multi-sentence answers aloud into your microphone so vocal delivery signals can be decoded accurately.",
+            one_fix="Speak full multi-sentence answers aloud into your microphone so pace, fillers, pauses, and steadiness can be measured accurately.",
         )
 
     avg_wpm = (total_words / total_sec) * 60.0
@@ -217,15 +351,22 @@ def _compute_confidence(turns: list[TurnRecord]) -> DimensionScore:
     cvs = [t.speech_metrics.volume_cv for t in valid if t.speech_metrics.volume_cv is not None]
     avg_cv = sum(cvs) / len(cvs) if cvs else None
 
-    pace_score = 100 if 120 <= avg_wpm <= 160 else max(25, 100 - (120 - avg_wpm) * 1.4 if avg_wpm < 120 else 100 - (avg_wpm - 160) * 1.3)
-    filler_score = max(20, 100 - max(0, filler_rate - 1.2) * 16)
+    pace_score = 100 if 120 <= avg_wpm <= 160 else max(15, 100 - (120 - avg_wpm) * 1.45 if avg_wpm < 120 else 100 - (avg_wpm - 160) * 1.35)
+    filler_score = max(15, 100 - max(0, filler_rate - 1.2) * 16)
     pauses_per_turn = total_pauses / max(1, len(valid))
-    pause_score = max(25, 100 - max(0, pauses_per_turn - 0.8) * 22)
+    pause_score = max(15, 100 - max(0, pauses_per_turn - 0.8) * 22)
+
+    breakdown = [
+        {"metric": "Speaking Pace", "weight": "30%", "actual": f"{round(avg_wpm)} WPM", "target": "120–160 WPM", "score": _clamp(pace_score)},
+        {"metric": "Filler Rate", "weight": "30%", "actual": f"{filler_rate:.1f}% ({total_fillers})", "target": "≤ 1.2%", "score": _clamp(filler_score)},
+        {"metric": "Hesitation Pauses", "weight": "20%", "actual": f"{total_pauses} pauses", "target": "0–1 / turn", "score": _clamp(pause_score)},
+    ]
 
     if avg_cv is not None:
         steady_score = (
-            100 if 0.20 <= avg_cv <= 0.55 else max(45, 100 - (0.20 - avg_cv) * 180 if avg_cv < 0.20 else 100 - (avg_cv - 0.55) * 110)
+            100 if 0.20 <= avg_cv <= 0.55 else max(30, 100 - (0.20 - avg_cv) * 180 if avg_cv < 0.20 else 100 - (avg_cv - 0.55) * 110)
         )
+        breakdown.append({"metric": "Vocal Steadiness (CV)", "weight": "20%", "actual": f"{avg_cv:.2f}", "target": "0.20–0.55", "score": _clamp(steady_score)})
         final = pace_score * 0.30 + filler_score * 0.30 + pause_score * 0.20 + steady_score * 0.20
     else:
         final = (pace_score * 0.30 + filler_score * 0.30 + pause_score * 0.20) / 0.80
@@ -233,29 +374,27 @@ def _compute_confidence(turns: list[TurnRecord]) -> DimensionScore:
     score_int = _clamp(final)
     worst_filler_turn = max(turns, key=lambda t: t.speech_metrics.filler_count)
     evidence: list[str] = [
-        f"Measured speaking rate: {round(avg_wpm)} WPM across {total_words} words (target conversational pace: 120–160 WPM)."
+        f"Measured speaking rate: {round(avg_wpm)} WPM across {total_words} words in {total_sec:.1f}s (target: 120–160 WPM)."
     ]
     if worst_filler_turn.speech_metrics.filler_count > 0:
         words_list = ", ".join(f"'{k}'×{v}" for k, v in list(worst_filler_turn.speech_metrics.filler_words.items())[:3])
-        evidence.append(
-            f"At {_fmt_time(worst_filler_turn.started_at_sec)}: used {worst_filler_turn.speech_metrics.filler_count} filler(s) ({words_list})."
-        )
+        evidence.append(f"At {_fmt_time(worst_filler_turn.started_at_sec)}: {worst_filler_turn.speech_metrics.filler_count} filler(s) ({words_list}).")
     else:
-        evidence.append("Zero detected filler words ('um', 'uh', 'like') across measured turns.")
+        evidence.append("Zero filler words ('um', 'uh', 'like') detected across measured turns.")
     if total_pauses > 0:
         longest = max(t.speech_metrics.longest_pause_sec for t in turns)
-        evidence.append(f"Observed {total_pauses} mid-answer hesitation pause(s) > 2.5s (longest: {longest:.1f}s).")
+        evidence.append(f"Observed {total_pauses} pause(s) > 2.5s (longest: {longest:.1f}s).")
 
     if filler_rate > 3.0:
-        fix = "When transitioning between thoughts, take a silent 1-second breath instead of bridging with 'um' or 'like'."
+        fix = "Pause silently for 1 beat between ideas instead of bridging with 'um' or 'like'."
     elif avg_wpm > 165:
-        fix = "Slow down slightly after key technical claims (aiming for ~140 WPM) so the interviewer absorbs each point."
+        fix = "Slow down after key metrics or conclusions (target ~140 WPM) so points land clearly."
     elif avg_wpm < 110:
-        fix = "Lead with a brisk 1-sentence thesis before diving into backstory to raise momentum toward 125–150 WPM."
+        fix = "Start answers with a direct 1-sentence thesis to build momentum toward 125–150 WPM."
     elif total_pauses >= 2:
-        fix = "Outline 'Context → Action → Result' silently for 2 seconds before starting, preventing mid-sentence freezes."
+        fix = "Take 2 seconds to outline Context → Action → Result before speaking to reduce mid-answer freezes."
     else:
-        fix = "Pacing and vocal steadiness were well controlled — use slightly stronger vocal emphasis on measurable results."
+        fix = "Steady pace and clean delivery — add gentle vocal emphasis on outcomes and numbers."
 
     return DimensionScore(
         label="Confidence",
@@ -269,7 +408,8 @@ def _compute_confidence(turns: list[TurnRecord]) -> DimensionScore:
             "long_pauses": total_pauses,
             "voice_steadiness_cv": round(avg_cv, 2) if avg_cv is not None else None,
         },
-        why_it_mattered="Calculated purely from observable vocal delivery (30% pace, 30% filler rate, 20% hesitation pauses, 20% volume steadiness).",
+        formula_breakdown=breakdown,
+        why_it_mattered="Deterministic delivery score computed purely from audio timing & word counts (30% pace, 30% filler rate, 20% pauses, 20% volume steadiness). Does NOT judge emotion.",
         evidence=evidence[:3],
         one_fix=fix,
     )
@@ -284,11 +424,12 @@ def _compute_body_language(turns: list[TurnRecord]) -> DimensionScore:
             score=None,
             measured=False,
             rubric_anchor="Not measured",
-            unmeasured_reason=reasons[0] if reasons else "Local MediaPipe face/pose tracker did not gather enough valid frames.",
+            unmeasured_reason=reasons[0] if reasons else "Local MediaPipe face/pose tracker did not gather enough valid frames (face visibility < 20% or low lighting).",
             signals={},
-            why_it_mattered="Eye contact, posture, framing, and head movement are tracked strictly locally and omitted whenever face visibility is below 20%.",
+            formula_breakdown=[],
+            why_it_mattered="Camera signals run 100% locally in your browser and are left Unmeasured rather than guessed when face visibility is insufficient.",
             evidence=[],
-            one_fix="Face your webcam directly with front lighting so iris gaze, framing, and shoulder posture can be tracked locally.",
+            one_fix="Face your webcam directly with front lighting so iris gaze, framing, and shoulder posture can be tracked accurately.",
         )
 
     def avg(attr: str) -> float | None:
@@ -310,48 +451,57 @@ def _compute_body_language(turns: list[TurnRecord]) -> DimensionScore:
             rubric_anchor="Not measured",
             unmeasured_reason="Face was visible in under 20% of video frames, so body-language scores were withheld instead of guessed.",
             signals={"face_visible_pct": round((face_ratio or 0) * 100)},
-            why_it_mattered="Insufficient facial landmarks to score gaze or head stability reliably.",
+            formula_breakdown=[],
+            why_it_mattered="Insufficient facial landmarks to measure camera gaze or posture reliably.",
             evidence=[],
             one_fix="Sit centered inside the framing oval with light facing you rather than behind you.",
         )
 
     weighted_sum = 0.0
     total_w = 0.0
+    breakdown = []
     if eye is not None:
-        weighted_sum += min(100, eye * 118) * 0.35
+        pts = min(100, eye * 118)
+        weighted_sum += pts * 0.35
         total_w += 0.35
+        breakdown.append({"metric": "Camera Eye Contact", "weight": "35%", "actual": f"{round(eye * 100)}%", "target": "≥ 75%", "score": _clamp(pts)})
     if posture is not None:
-        weighted_sum += (posture * 100) * 0.25
+        pts = posture * 100
+        weighted_sum += pts * 0.25
         total_w += 0.25
+        breakdown.append({"metric": "Posture Alignment", "weight": "25%", "actual": f"{round(posture * 100)}%", "target": "≥ 80%", "score": _clamp(pts)})
     if stability is not None:
-        weighted_sum += (stability * 100) * 0.15
+        pts = stability * 100
+        weighted_sum += pts * 0.15
         total_w += 0.15
+        breakdown.append({"metric": "Head Stability", "weight": "15%", "actual": f"{round(stability * 100)}%", "target": "≥ 75%", "score": _clamp(pts)})
     if framing is not None:
-        weighted_sum += (framing * 100) * 0.15
+        pts = framing * 100
+        weighted_sum += pts * 0.15
         total_w += 0.15
-    fidget_score = max(35, 100 - total_fidget * 8)
+        breakdown.append({"metric": "Safe Framing", "weight": "15%", "actual": f"{round(framing * 100)}%", "target": "≥ 80%", "score": _clamp(pts)})
+    fidget_score = max(25, 100 - total_fidget * 10)
     weighted_sum += fidget_score * 0.10
     total_w += 0.10
+    breakdown.append({"metric": "Calmness (Fidgets)", "weight": "10%", "actual": f"{total_fidget} shifts", "target": "0–2", "score": _clamp(fidget_score)})
 
     score_int = _clamp(weighted_sum / max(0.01, total_w))
     evidence: list[str] = []
     if eye is not None:
-        evidence.append(f"Camera eye-contact alignment (iris + head angle) measured at {round(eye * 100)}% of tracked frames.")
+        evidence.append(f"Iris + head angle pointed toward camera on {round(eye * 100)}% of tracked frames.")
     if framing is not None:
-        evidence.append(f"Head stayed centered inside the safe framing window {round(framing * 100)}% of the time.")
+        evidence.append(f"Head remained inside safe headroom window {round(framing * 100)}% of the time.")
     if posture is not None:
-        evidence.append(f"Shoulders remained upright & level (<11° tilt) across {round(posture * 100)}% of posture frames.")
-    else:
-        evidence.append("Shoulders were outside camera frame, so posture weight was redistributed cleanly.")
+        evidence.append(f"Shoulders stayed level & upright (<11° tilt) across {round(posture * 100)}% of frames.")
 
     if eye is not None and eye < 0.60:
-        fix = "Look near the webcam lens when delivering your main point rather than reading downward across the screen."
+        fix = "Look near the webcam lens when making key points rather than reading downward across the screen."
     elif framing is not None and framing < 0.70:
-        fix = "Step back slightly and raise your laptop so your head and upper shoulders stay centered cleanly."
+        fix = "Step back slightly and raise your camera to eye level so your face and upper shoulders stay centered."
     elif posture is not None and posture < 0.72:
-        fix = "Keep both shoulders relaxed and square toward the camera to avoid leaning heavily on one elbow."
+        fix = "Keep both shoulders level and relaxed toward the lens without leaning onto one side."
     else:
-        fix = "Strong video presence — maintain your natural eye level and calm head posture on longer answers."
+        fix = "Calm, steady video presence — keep natural eye level and relaxed shoulders on longer answers."
 
     return DimensionScore(
         label="Body Language",
@@ -366,31 +516,64 @@ def _compute_body_language(turns: list[TurnRecord]) -> DimensionScore:
             "head_stability_pct": round(stability * 100) if stability is not None else None,
             "fidget_shifts": total_fidget,
         },
-        why_it_mattered="Decoded locally in your browser from MediaPipe landmarks (35% eye contact, 25% posture, 15% head stability, 15% framing, 10% fidgets).",
+        formula_breakdown=breakdown,
+        why_it_mattered="Computed 100% locally via MediaPipe landmarks (35% eye contact, 25% posture, 15% head stability, 15% framing, 10% fidgets). Never uploaded.",
         evidence=evidence[:3],
         one_fix=fix,
     )
 
 
+def _build_integrity_summary(events: list) -> dict:
+    f11_hits = sum(1 for e in events if e.type in {"f11_violation", "f11_pressed"})
+    fs_exits = sum(1 for e in events if e.type == "fullscreen_exit")
+    tab_switches = sum(1 for e in events if e.type in {"tab_hidden", "window_blur"})
+    blocked_actions = sum(1 for e in events if e.type in {"copy_blocked", "paste_blocked", "shortcut_blocked"})
+    total_flags = f11_hits + fs_exits + tab_switches + blocked_actions
+    if f11_hits > 0:
+        status = "Locked — F11 Violation"
+    elif total_flags >= 2:
+        status = "Warnings Logged"
+    elif total_flags == 1:
+        status = "1 Event Noted"
+    else:
+        status = "Clean Proctored Session"
+    return {
+        "status": status,
+        "total_violations": total_flags,
+        "f11_violations": f11_hits,
+        "fullscreen_exits": fs_exits,
+        "tab_switches": tab_switches,
+        "blocked_actions": blocked_actions,
+    }
+
+
 def _fallback_text_scores(req: FinishInterviewRequest) -> tuple[DimensionScore, DimensionScore, list[QuestionReview], str]:
-    answered = [t for t in req.turns if len(t.answer_text.strip()) > 0]
-    if not answered:
+    if not req.turns:
         empty = DimensionScore(
             label="Technical Depth",
-            score=None,
-            measured=False,
-            rubric_anchor="Not measured",
-            unmeasured_reason="No spoken or typed answer text was captured for evaluation.",
-            why_it_mattered="Technical correctness requires at least one answered question.",
-            evidence=[],
-            one_fix="Answer at least 2 questions aloud so correctness and relevance can be verified.",
+            score=0,
+            measured=True,
+            rubric_anchor="Needs Focus",
+            unmeasured_reason=None,
+            signals={"answers_checked": 0, "correct_answers": 0, "off_topic_or_wrong": 0},
+            formula_breakdown=[],
+            why_it_mattered="No answers were submitted during this interview.",
+            evidence=["0 submitted answers received — earned 0/100."],
+            one_fix="Answer each spoken question with concrete steps, tools, and measurable outcomes.",
         )
-        empty_rel = empty.model_copy(update={"label": "Relevance", "why_it_mattered": "Relevance requires answered turns to match against the role."})
-        return empty, empty_rel, [], "No spoken answers were captured during this session."
+        empty_rel = empty.model_copy(
+            update={"label": "Relevance", "why_it_mattered": "No answers were submitted to match against the role."}
+        )
+        return empty, empty_rel, [], "No answers were submitted during this session, so content accuracy scored 0/100."
 
     evals = [_evaluate_turn_strictly(t, req) for t in req.turns]
     avg_depth = _clamp(sum(e["depth"] for e in evals) / len(evals))
     avg_rel = _clamp(sum(e["relevance"] for e in evals) / len(evals))
+
+    total_expected = sum(len(e["expected"]) for e in evals)
+    total_matched = sum(len(e["matched"]) for e in evals)
+    correct_count = sum(1 for e in evals if e["verdict"] == "Correct")
+    off_topic_count = sum(1 for e in evals if e["verdict"] in {"Off-topic / Incorrect", "Unanswered / No Substance"})
 
     reviews: list[QuestionReview] = []
     for t, ev in zip(req.turns, evals):
@@ -399,27 +582,30 @@ def _fallback_text_scores(req: FinishInterviewRequest) -> tuple[DimensionScore, 
                 question_id=t.question_id,
                 question_text=t.question_text,
                 timestamp_sec=t.started_at_sec,
-                answer_snippet=(t.answer_text.strip()[:220] or "(No answer captured)"),
+                answer_snippet=(t.answer_text.strip()[:260] or "(No answer captured)"),
+                score=ev["score"],
                 correctness_verdict=ev["verdict"],
+                expected_keywords=ev["expected"],
+                matched_keywords=ev["matched"],
+                missing_keywords=ev["missing"],
+                reference_answer=ev["reference"],
                 tags=ev["tags"],
                 evidence_note=ev["note"],
                 one_fix=ev["fix"],
             )
         )
 
-    weak_turn = min(zip(req.turns, evals), key=lambda pair: pair[1]["depth"])
-    strong_turn = max(zip(req.turns, evals), key=lambda pair: pair[1]["depth"])
+    weak_turn = min(zip(req.turns, evals), key=lambda pair: pair[1]["score"])
+    strong_turn = max(zip(req.turns, evals), key=lambda pair: pair[1]["score"])
 
     tech_evidence = [
-        f"Strongest moment ({_fmt_time(strong_turn[0].started_at_sec)} — {strong_turn[1]['verdict']}): {strong_turn[1]['note']}"
+        f"Concept match across all questions: {total_matched}/{total_expected} expected keywords hit ({round((total_matched / max(1, total_expected)) * 100)}%).",
+        f"Strongest turn ({_fmt_time(strong_turn[0].started_at_sec)} — {strong_turn[1]['score']}/100, {strong_turn[1]['verdict']}): {strong_turn[1]['note']}",
     ]
-    if weak_turn[0].turn_id != strong_turn[0].turn_id or weak_turn[1]["verdict"] != "Correct":
+    if weak_turn[0].turn_id != strong_turn[0].turn_id:
         tech_evidence.append(
-            f"Weakest moment ({_fmt_time(weak_turn[0].started_at_sec)} — {weak_turn[1]['verdict']}): {weak_turn[1]['note']}"
+            f"Weakest turn ({_fmt_time(weak_turn[0].started_at_sec)} — {weak_turn[1]['score']}/100, {weak_turn[1]['verdict']}): {weak_turn[1]['note']}"
         )
-
-    off_topic_count = sum(1 for e in evals if e["verdict"] == "Off-topic / Incorrect")
-    correct_count = sum(1 for e in evals if e["verdict"] == "Correct")
 
     tech_dim = DimensionScore(
         label="Technical Depth",
@@ -427,11 +613,17 @@ def _fallback_text_scores(req: FinishInterviewRequest) -> tuple[DimensionScore, 
         measured=True,
         rubric_anchor=_anchor_label(avg_depth, True),
         signals={
-            "answers_checked": len(answered),
+            "answers_checked": len(req.turns),
+            "keywords_matched": f"{total_matched}/{total_expected}",
             "correct_answers": correct_count,
             "off_topic_or_wrong": off_topic_count,
         },
-        why_it_mattered="Evaluated against technical vocabulary, causal reasoning, resume projects, and direct question concepts (offline strict heuristic; add GEMINI_API_KEY for full semantic grading).",
+        formula_breakdown=[
+            {"metric": "Expected Concept Match", "weight": "46%", "actual": f"{total_matched}/{total_expected}", "target": "≥ 65%", "score": _clamp((total_matched / max(1, total_expected)) * 100)},
+            {"metric": "Correct Answers", "weight": "34%", "actual": f"{correct_count}/{len(req.turns)}", "target": "All turns", "score": _clamp((correct_count / max(1, len(req.turns))) * 100)},
+            {"metric": "Non-Answer Penalty", "weight": "20%", "actual": f"{off_topic_count} missed", "target": "0 missed", "score": _clamp(max(0, 100 - off_topic_count * 50))},
+        ],
+        why_it_mattered="Zero-base scoring: points are EARNED solely by matching expected question keywords, explaining technical mechanisms, and citing concrete proof (no free baseline points!).",
         evidence=tech_evidence[:3],
         one_fix=weak_turn[1]["fix"],
     )
@@ -445,18 +637,23 @@ def _fallback_text_scores(req: FinishInterviewRequest) -> tuple[DimensionScore, 
             "target_role": req.config.role,
             "question_match_count": correct_count,
             "off_topic_count": off_topic_count,
+            "concept_hit_pct": round((total_matched / max(1, total_expected)) * 100),
         },
-        why_it_mattered=f"Measures whether your answers directly answered the prompt and connected to {req.config.role} expectations.",
+        formula_breakdown=[
+            {"metric": "Prompt Concept Alignment", "weight": "58%", "actual": f"{round((total_matched / max(1, total_expected)) * 100)}%", "target": "≥ 65%", "score": _clamp((total_matched / max(1, total_expected)) * 100)},
+            {"metric": "On-Topic Turn Rate", "weight": "42%", "actual": f"{len(req.turns) - off_topic_count}/{len(req.turns)}", "target": "100%", "score": _clamp(((len(req.turns) - off_topic_count) / max(1, len(req.turns))) * 100)},
+        ],
+        why_it_mattered=f"Measures whether your spoken answers actually answered the exact question asked for {req.config.role}. Unanswered or off-topic turns earn 0–10/100.",
         evidence=[
-            f"{correct_count} of {len(req.turns)} answer(s) directly matched the question & role; {off_topic_count} were off-topic or missing key substance."
+            f"{correct_count} of {len(req.turns)} answer(s) strongly matched expected concepts; {off_topic_count} were unanswered, wrong, or off-topic."
         ],
         one_fix=weak_turn[1]["fix"],
     )
 
     summary = (
-        f"Evaluated {len(answered)} answer(s) for {req.config.role} ({req.config.difficulty}): "
-        f"{correct_count} matched cleanly and {off_topic_count} missed core question details. "
-        "Add a free GEMINI_API_KEY in backend/.env for deeper semantic grading of edge cases."
+        f"Strict rubric evaluated {len(req.turns)} turn(s) for {req.config.role} ({req.config.difficulty}): "
+        f"matched {total_matched}/{total_expected} expected concepts, with {correct_count} correct and {off_topic_count} unanswered/off-topic. "
+        "Add a free GEMINI_API_KEY in backend/.env to layer live semantic grading on top of keyword verification."
     )
     return tech_dim, rel_dim, reviews, summary
 
@@ -464,6 +661,7 @@ def _fallback_text_scores(req: FinishInterviewRequest) -> tuple[DimensionScore, 
 async def build_report(req: FinishInterviewRequest) -> InterviewReport:
     confidence = _compute_confidence(req.turns)
     body_language = _compute_body_language(req.turns)
+    integrity_summary = _build_integrity_summary(req.integrity_events)
 
     key_moments: list[KeyMoment] = []
     seen_q: set[str] = set()
@@ -487,15 +685,18 @@ async def build_report(req: FinishInterviewRequest) -> InterviewReport:
             )
         )
 
+    # Always run deterministic keyword/concept check so expected/matched/missing are exact even with LLM!
+    det_evals = {t.question_id: _evaluate_turn_strictly(t, req) for t in req.turns}
+
     transcript_payload = [
         {
             "question_id": t.question_id,
             "time": _fmt_time(t.started_at_sec),
             "category": t.category,
             "question": t.question_text,
+            "expected_keywords": det_evals[t.question_id]["expected"],
             "answer": t.answer_text[:1000],
-            "filler_count": t.speech_metrics.filler_count,
-            "wpm": t.speech_metrics.wpm,
+            "keyword_match_count": f"{len(det_evals[t.question_id]['matched'])}/{len(det_evals[t.question_id]['expected'])}",
         }
         for t in req.turns
     ]
@@ -516,6 +717,12 @@ async def build_report(req: FinishInterviewRequest) -> InterviewReport:
         rl_raw = parsed.get("relevance", {})
         td_score = _clamp(td_raw["score"]) if td_raw.get("measured", True) and td_raw.get("score") is not None else None
         rl_score = _clamp(rl_raw["score"]) if rl_raw.get("measured", True) and rl_raw.get("score") is not None else None
+
+        # Anti-inflation safety net: never let LLM give high marks if every turn was empty/non-answer!
+        all_empty = bool(req.turns) and all(det_evals[t.question_id]["verdict"] == "Unanswered / No Substance" for t in req.turns)
+        if all_empty:
+            td_score = 0
+            rl_score = 0
 
         tech_dim = DimensionScore(
             label="Technical Depth",
@@ -545,19 +752,26 @@ async def build_report(req: FinishInterviewRequest) -> InterviewReport:
         reviews: list[QuestionReview] = []
         for t in req.turns:
             r = review_by_qid.get(t.question_id, {})
+            det = det_evals[t.question_id]
+            q_score = 0 if det["verdict"] == "Unanswered / No Substance" else _clamp(r.get("score", det["score"]))
             reviews.append(
                 QuestionReview(
                     question_id=t.question_id,
                     question_text=t.question_text,
                     timestamp_sec=t.started_at_sec,
-                    answer_snippet=(t.answer_text.strip()[:220] or "(No answer captured)"),
-                    correctness_verdict=str(r.get("correctness_verdict", "Reviewed")),
-                    tags=[str(tag) for tag in r.get("tags", ["Reviewed"])][:3],
-                    evidence_note=str(r.get("evidence_note", f"Answered in {t.speech_metrics.duration_sec:.0f}s.")),
-                    one_fix=str(r.get("one_fix", "Add concrete implementation detail and measurable impact.")),
+                    answer_snippet=(t.answer_text.strip()[:260] or "(No answer captured)"),
+                    score=q_score,
+                    correctness_verdict=str(r.get("correctness_verdict", det["verdict"])),
+                    expected_keywords=det["expected"],
+                    matched_keywords=[str(x) for x in (r.get("matched_keywords") or det["matched"])],
+                    missing_keywords=[str(x) for x in (r.get("missing_keywords") or det["missing"])],
+                    reference_answer=str(r.get("reference_answer") or det["reference"]),
+                    tags=[str(tag) for tag in r.get("tags", det["tags"])][:3],
+                    evidence_note=str(r.get("evidence_note", det["note"])),
+                    one_fix=str(r.get("one_fix", det["fix"])),
                 )
             )
-        summary = str(parsed.get("overall_summary", "Interview completed. Review each dimension and answer verdict below."))
+        summary = str(parsed.get("overall_summary", "Interview completed. Review each dimension and keyword match below."))
     else:
         tech_dim, rel_dim, reviews, summary = _fallback_text_scores(req)
         demo_mode = True
@@ -569,8 +783,27 @@ async def build_report(req: FinishInterviewRequest) -> InterviewReport:
         "body_language": body_language,
         "relevance": rel_dim,
     }
-    scored_vals = [d.score for d in dims.values() if d.measured and d.score is not None]
-    overall = _clamp(sum(scored_vals) / len(scored_vals)) if scored_vals else None
+
+    # Weighted overall: Technical 35%, Relevance 25%, Confidence 20%, Body Language 20%
+    weights = {"technical_depth": 0.35, "relevance": 0.25, "confidence": 0.20, "body_language": 0.20}
+    w_sum = 0.0
+    w_total = 0.0
+    for key, w in weights.items():
+        d = dims[key]
+        if d.measured and d.score is not None:
+            w_sum += d.score * w
+            w_total += w
+
+    overall = _clamp(w_sum / w_total) if w_total > 0 else None
+
+    # Critical fairness cap: strong camera posture/pace alone can NEVER give a passing 55+ when content answers failed!
+    content_scores = [dims[k].score for k in ("technical_depth", "relevance") if dims[k].measured and dims[k].score is not None]
+    if overall is not None and content_scores:
+        content_avg = sum(content_scores) / len(content_scores)
+        if content_avg < 25:
+            overall = min(overall, _clamp(content_avg + 8))
+        elif content_avg < 40:
+            overall = min(overall, _clamp(content_avg + 14))
 
     return InterviewReport(
         session_id=req.session_id,
@@ -586,4 +819,6 @@ async def build_report(req: FinishInterviewRequest) -> InterviewReport:
         dimensions=dims,
         key_moments=key_moments,
         question_reviews=reviews,
+        integrity_events=req.integrity_events,
+        integrity_summary=integrity_summary,
     )

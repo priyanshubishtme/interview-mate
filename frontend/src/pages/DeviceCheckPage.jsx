@@ -35,7 +35,10 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   const [micPeak, setMicPeak] = useState(0);
   const [testingMicClip, setTestingMicClip] = useState(false);
   const [micClipUrl, setMicClipUrl] = useState(null);
-  const [recordingMode, setRecordingMode] = useState('screen'); // 'screen' (captures screen+cam PiP+mic) | 'off'
+  const [recordingMode, setRecordingMode] = useState('screen'); // 'screen' | 'off'
+  const [recordingQuality, setRecordingQuality] = useState(
+    (setupData?.config?.length_minutes || 10) >= 20 ? 'compact' : 'standard',
+  );
   const [permissionError, setPermissionError] = useState('');
 
   useEffect(() => {
@@ -248,35 +251,55 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
     handedOffRef.current = true;
     const handoffStream = streamRef.current;
     streamRef.current = null;
-    onStartRoom(recordingMode, handoffStream);
+    onStartRoom(recordingMode, handoffStream, recordingQuality);
   };
 
   return (
     <main
-      className="min-h-screen px-5 pb-20 pt-24 text-white"
+      className="min-h-screen px-5 pb-12 pt-20 text-white"
       style={{
         background:
           'radial-gradient(ellipse 65% 45% at 50% 0%, rgba(203,166,232,0.10) 0%, transparent 65%), #000000',
       }}
     >
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
-              Step 2 of 2 · Pre-Flight Device & Audio Check
+              Step 2 of 2 · Pre-Flight Device & Proctoring Check
             </span>
-            <h1 className="mt-3 text-[clamp(30px,4vw,44px)] font-normal leading-[1.08] tracking-[-0.03em]">
-              <span className="block text-white">Verify camera, mic & audio.</span>
-              <span className="block text-[#A8A4B3]">Camera and mic must pass before entering.</span>
+            <h1 className="mt-2 text-[clamp(24px,3vw,34px)] font-normal leading-[1.1] tracking-[-0.03em]">
+              <span className="text-white">Verify camera, mic & audio.</span>{' '}
+              <span className="text-[#A8A4B3]">Cam & mic must pass to start.</span>
             </h1>
           </div>
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#161618] px-3.5 py-2 text-[13px] text-white hover:bg-[#232327]"
-          >
-            <ArrowLeft size={14} /> Edit Setup
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#161618] px-3.5 py-2 text-[12.5px] text-white hover:bg-[#232327]"
+            >
+              <ArrowLeft size={14} /> Edit Setup
+            </button>
+            <button
+              type="button"
+              disabled={!canStart}
+              onClick={handleEnterRoom}
+              className={`inline-flex items-center gap-2 rounded-[10px] px-5 py-2.5 text-[13px] font-medium transition ${
+                canStart
+                  ? 'bg-[#E1F534] text-[#111114] hover:brightness-95 active:scale-[0.99]'
+                  : 'cursor-not-allowed bg-[#1e1e22] text-[#A8A4B3]'
+              }`}
+            >
+              {canStart ? (
+                <>
+                  Enter Full-Screen Interview <ArrowRight size={15} />
+                </>
+              ) : (
+                'Camera & Mic Required'
+              )}
+            </button>
+          </div>
         </div>
 
         {permissionError && (
@@ -438,19 +461,19 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
               </button>
             </div>
 
-            <div className="dark-card p-4">
+            <div className="dark-card space-y-3 p-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-[13px] font-medium text-white">Local Session Recording</p>
                   <p className="mt-0.5 text-[11px] text-[#A8A4B3]">
-                    Captures AI Interviewer + Your Camera + Audio in one local `.webm` without leaving fullscreen.
+                    Saves AI interviewer + camera + audio to browser IndexedDB (never uploaded).
                   </p>
                 </div>
                 <div className="flex rounded-[8px] bg-[#0b0b0e] p-0.5 text-[12px]">
                   <button
                     type="button"
                     onClick={() => setRecordingMode('screen')}
-                    className={`rounded-[6px] px-3 py-1.5 transition ${
+                    className={`rounded-[6px] px-3 py-1 transition ${
                       recordingMode === 'screen' ? 'bg-[#E1F534] font-medium text-[#111114]' : 'text-[#A8A4B3]'
                     }`}
                   >
@@ -459,7 +482,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                   <button
                     type="button"
                     onClick={() => setRecordingMode('off')}
-                    className={`rounded-[6px] px-3 py-1.5 transition ${
+                    className={`rounded-[6px] px-3 py-1 transition ${
                       recordingMode === 'off' ? 'bg-[#3A383F] text-white' : 'text-[#A8A4B3]'
                     }`}
                   >
@@ -467,6 +490,39 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                   </button>
                 </div>
               </div>
+
+              {recordingMode === 'screen' && (
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setRecordingQuality('standard')}
+                    className={`rounded-[9px] border px-2.5 py-2 text-left transition ${
+                      recordingQuality === 'standard'
+                        ? 'border-[#CBA6E8] bg-[#CBA6E8]/15 text-white'
+                        : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3]'
+                    }`}
+                  >
+                    <p className="font-medium text-white">Standard · 720p</p>
+                    <p className="text-[10px] opacity-80">~950 kbps (~7 MB/min)</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRecordingQuality('compact')}
+                    className={`rounded-[9px] border px-2.5 py-2 text-left transition ${
+                      recordingQuality === 'compact'
+                        ? 'border-[#5FD6A8] bg-[#5FD6A8]/12 text-white'
+                        : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3]'
+                    }`}
+                  >
+                    <p className="font-medium text-white">Compact · 540p</p>
+                    <p className="text-[10px] opacity-80">~480 kbps (~3.5 MB/min · 20m+)</p>
+                  </button>
+                </div>
+              )}
+
+              <p className="rounded-[8px] border border-amber-400/20 bg-amber-500/5 px-3 py-2 text-[11px] leading-snug text-amber-200">
+                <strong>Proctored Mode:</strong> Interview runs fullscreen. Pressing <strong>F11</strong> exits &amp; locks the session immediately; tab switches, focus loss, and copy/paste are logged in your report.
+              </p>
             </div>
 
             <button

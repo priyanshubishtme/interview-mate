@@ -13,6 +13,7 @@ export default function App() {
   const [status, setStatus] = useState('ready');
   const [interviewMeta, setInterviewMeta] = useState(null);
   const [recordingMode, setRecordingMode] = useState('screen');
+  const [recordingQuality, setRecordingQuality] = useState('standard');
   const [liveMediaStream, setLiveMediaStream] = useState(null);
   const [justFinished, setJustFinished] = useState(false);
   const [savedWithVideo, setSavedWithVideo] = useState(false);
@@ -77,8 +78,9 @@ export default function App() {
           setupData={setupData}
           onStatusChange={setStatus}
           onBack={() => navigate('setup')}
-          onStartRoom={(mode, stream) => {
+          onStartRoom={(mode, stream, quality) => {
             setRecordingMode(mode || 'screen');
+            setRecordingQuality(quality || 'standard');
             setLiveMediaStream(stream || null);
             navigate('interview');
           }}
@@ -90,6 +92,7 @@ export default function App() {
           setupData={setupData}
           initialStream={liveMediaStream}
           recordingMode={recordingMode}
+          recordingQuality={recordingQuality}
           onStatusChange={setStatus}
           onMetaChange={setInterviewMeta}
           onExit={() => navigate('setup')}

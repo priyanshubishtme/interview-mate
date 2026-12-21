@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  Database,
   Download,
   Eye,
   FileJson,
   HardDrive,
   Mic,
   Play,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
   Video,
@@ -33,10 +35,17 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
   const [selected, setSelected] = useState(null);
   const [videoUrl, setVideoUrl] = useState(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [quota, setQuota] = useState(null);
 
   useEffect(() => {
     if (onStatusChange) onStatusChange('ready');
     refresh();
+    if (navigator.storage?.estimate) {
+      navigator.storage
+        .estimate()
+        .then((est) => setQuota(est))
+        .catch(() => {});
+    }
   }, [onStatusChange]);
 
   useEffect(() => {
@@ -106,9 +115,15 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
   };
 
   const totalBytes = sessions.reduce((sum, s) => sum + (s.video_size_bytes || 0), 0);
+  const videoCount = sessions.filter((s) => s.has_video).length;
+  const quotaFreeLabel =
+    quota && quota.quota && quota.usage !== undefined
+      ? formatBytes(Math.max(0, quota.quota - quota.usage))
+      : 'Browser-managed';
   const selectedDims = Object.entries(selected?.report?.dimensions || {});
   const confSignals = selected?.report?.dimensions?.confidence?.signals || {};
   const bodySignals = selected?.report?.dimensions?.body_language?.signals || {};
+  const integritySummary = selected?.report?.integrity_summary || {};
 
   return (
     <main
@@ -119,21 +134,22 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
       }}
     >
       <div className="mx-auto max-w-6xl">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
+        {/* Crisp Properly Styled Header */}
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
-              <HardDrive size={12} className="text-[#5FD6A8]" /> Browser IndexedDB Vault
+              <HardDrive size={12} className="text-[#5FD6A8]" /> On-Device IndexedDB Vault
             </span>
-            <h1 className="mt-3 text-[clamp(30px,4vw,44px)] font-normal leading-[1.08] tracking-[-0.03em]">
-              <span className="block text-white">Local recordings & telemetry.</span>
-              <span className="block text-[#A8A4B3]">
-                {sessions.length} session(s) · {formatBytes(totalBytes)} stored privately on this device
-              </span>
+            <h1 className="mt-3 text-[clamp(28px,3.6vw,40px)] font-normal leading-[1.12] tracking-[-0.03em] text-white">
+              Local Recordings &amp; History
             </h1>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#A8A4B3]">
+              Videos, transcripts, and proctoring logs are saved strictly inside your browser&apos;s local IndexedDB database — never sent to any server.
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#161618] px-3 py-2 text-[12px] text-[#5FD6A8]">
+            <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#5FD6A8]/25 bg-[#5FD6A8]/10 px-3 py-2 text-[12px] text-[#5FD6A8]">
               <ShieldCheck size={14} /> 0 bytes uploaded
             </span>
             {sessions.length > 0 && !confirmClear && (
@@ -164,7 +180,33 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
               </div>
             )}
           </div>
-        </div>
+        </header>
+
+        {/* Browser Storage & Quality Overview Strip */}
+        <section className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="dark-card p-4">
+            <p className="text-[10.5px] uppercase tracking-[0.14em] text-[#9CA3AF]">Saved Sessions</p>
+            <p className="mt-1 text-[22px] font-normal tabular-nums text-white">{sessions.length}</p>
+            <p className="text-[11px] text-[#A8A4B3]">{videoCount} with video · max 3 retained</p>
+          </div>
+          <div className="dark-card p-4">
+            <p className="text-[10.5px] uppercase tracking-[0.14em] text-[#9CA3AF]">Vault Disk Usage</p>
+            <p className="mt-1 text-[22px] font-normal tabular-nums text-[#E1F534]">{formatBytes(totalBytes)}</p>
+            <p className="text-[11px] text-[#A8A4B3]">Free browser quota: {quotaFreeLabel}</p>
+          </div>
+          <div className="dark-card p-4">
+            <p className="text-[10.5px] uppercase tracking-[0.14em] text-[#9CA3AF]">Recording Quality</p>
+            <p className="mt-1 text-[16px] font-medium text-white">720p Std / 540p Compact</p>
+            <p className="text-[11px] text-[#A8A4B3]">~7 MB/min or ~3.5 MB/min (20m+)</p>
+          </div>
+          <div className="dark-card p-4">
+            <p className="flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.14em] text-[#9CA3AF]">
+              <Database size={11} className="text-[#CBA6E8]" /> Storage Location
+            </p>
+            <p className="mt-1 text-[15px] font-medium text-white">IndexedDB · Local Only</p>
+            <p className="text-[11px] text-[#A8A4B3]">Clearing browser site data wipes vault</p>
+          </div>
+        </section>
 
         {loading ? (
           <p className="text-[14px] text-[#A8A4B3]">Loading local vault...</p>
@@ -174,7 +216,7 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
             <p className="mt-4 text-[18px] text-white">No saved sessions yet</p>
             <p className="mt-1 max-w-md text-[13px] text-[#A8A4B3]">
               Complete a mock interview with recording enabled. Up to 3 recent recordings, full transcripts,
-              and live AI detection logs are stored privately inside your browser.
+              and live proctoring logs are stored privately inside your browser.
             </p>
             <button
               type="button"
@@ -207,14 +249,16 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
                           {new Date(s.created_at).toLocaleString()} · {fmtTime(s.duration_sec)}
                         </p>
                       </div>
-                      <span className="tabular-nums text-[15px] text-[#E1F534]">
-                        {s.report?.overall_score ?? '—'}
+                      <span className="tabular-nums text-[15px] font-medium text-[#E1F534]">
+                        {s.report?.overall_score !== null && s.report?.overall_score !== undefined
+                          ? s.report.overall_score
+                          : '—'}
                       </span>
                     </div>
                     <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#A8A4B3]">
                       <span>
                         {s.has_video
-                          ? `Studio Video · ${formatBytes(s.video_size_bytes)}`
+                          ? `${s.recording_quality || 'Studio Video'} · ${formatBytes(s.video_size_bytes)}`
                           : 'Transcript & report only'}
                       </span>
                       <button
@@ -254,11 +298,31 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
                   )}
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[12px] text-[#A8A4B3]">
-                      Duration: <span className="tabular-nums text-white">{fmtTime(selected.duration_sec)}</span> · Voice:{' '}
-                      <span className="text-white">{selected.tts_voice || 'default'}</span> · LLM:{' '}
-                      <span className="text-white">{selected.report?.provider || 'offline'}</span>
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#A8A4B3]">
+                      <span>
+                        Duration: <span className="tabular-nums text-white">{fmtTime(selected.duration_sec)}</span>
+                      </span>
+                      <span>·</span>
+                      <span>
+                        Quality: <span className="text-white">{selected.recording_quality || '720p Standard'}</span>
+                      </span>
+                      <span>·</span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] ${
+                          (integritySummary.total_violations || 0) > 0
+                            ? 'bg-amber-500/15 text-amber-200'
+                            : 'bg-[#5FD6A8]/12 text-[#5FD6A8]'
+                        }`}
+                      >
+                        {(integritySummary.total_violations || 0) > 0 ? (
+                          <ShieldAlert size={11} />
+                        ) : (
+                          <ShieldCheck size={11} />
+                        )}
+                        {integritySummary.status || 'Proctored'}
+                      </span>
+                    </div>
+
                     <div className="flex flex-wrap gap-2">
                       {selected.video_blob && (
                         <button
@@ -386,23 +450,28 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
 
                   <div className="dark-card max-h-[340px] space-y-2 overflow-y-auto p-4">
                     <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.08em] text-[#A8A4B3]">
-                      <Activity size={13} className="text-[#5FD6A8]" /> Detection & Event Log (
+                      <Activity size={13} className="text-[#5FD6A8]" /> Detection &amp; Proctoring Log (
                       {selected.detection_log?.length || 0})
                     </p>
                     {(selected.detection_log || []).length === 0 ? (
                       <p className="text-[12px] text-[#A8A4B3]">No events recorded for this session.</p>
                     ) : (
-                      selected.detection_log.map((ev, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-start justify-between gap-2 rounded-[8px] bg-[#0b0b0e] px-3 py-2 text-[11px]"
-                        >
-                          <span className="text-white/90">{ev.detail}</span>
-                          <span className="shrink-0 tabular-nums text-[#CBA6E8]">
-                            {fmtTime(ev.time_sec)}
-                          </span>
-                        </div>
-                      ))
+                      selected.detection_log.map((ev, idx) => {
+                        const isViolation = ['f11_violation', 'fullscreen_exit', 'tab_hidden', 'window_blur', 'copy_blocked', 'paste_blocked', 'shortcut_blocked'].includes(ev.type);
+                        return (
+                          <div
+                            key={idx}
+                            className={`flex items-start justify-between gap-2 rounded-[8px] px-3 py-2 text-[11px] ${
+                              isViolation ? 'border border-rose-400/20 bg-rose-950/25' : 'bg-[#0b0b0e]'
+                            }`}
+                          >
+                            <span className={isViolation ? 'text-rose-200' : 'text-white/90'}>{ev.detail}</span>
+                            <span className="shrink-0 tabular-nums text-[#CBA6E8]">
+                              {fmtTime(ev.time_sec)}
+                            </span>
+                          </div>
+                        );
+                      })
                     )}
                   </div>
                 </div>

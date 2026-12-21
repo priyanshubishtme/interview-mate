@@ -1,35 +1,33 @@
 # InterviewMate
 
-An AI mock interview website built to feel like a calm, real video interview — featuring **Female & Male 3D depth-grid particle interviewers** (`/models/interviewer-bust-female.jpg` & `/models/interviewer-bust-male.jpg` sampled onto a Three.js pixel lattice), Edge neural lip-synced voices, strict resume-grounded questions, **local composite WebM recording stored privately in browser `IndexedDB`**, and evidence-backed factual scoring.
+An AI mock interview website built to feel like a calm, real video interview — featuring **Female & Male 3D depth-grid particle interviewers** (`/models/interviewer-bust-female.jpg` & `/models/interviewer-bust-male.jpg` sampled onto a Three.js pixel lattice), Edge neural lip-synced voices, strict resume-grounded questions with **expected keyword rubrics**, **proctored fullscreen / F11 lockdown**, **adaptive local WebM recording stored privately in browser `IndexedDB`**, and zero-base factual scoring.
 
 ---
 
 ## Minimal API Keys Required
 
-We engineered InterviewMate to use the **smallest possible number of keys**:
-
 | Service | API Key Needed? | Free Limit / Details |
 |---|---|---|
-| **Interview LLM & Audio STT Fallback** | **`1` key recommended (`GEMINI_API_KEY`)** | Free tier from [Google AI Studio](https://aistudio.google.com/apikey) — powers grounded questions, follow-ups, scoring, **and native audio STT fallback** if browser captions are blocked. *Still boots in offline demo mode with `0` keys.* |
+| **Interview LLM & Audio STT Fallback** | **`1` key recommended (`GEMINI_API_KEY`)** | Free tier from [Google AI Studio](https://aistudio.google.com/apikey) — powers grounded questions, follow-ups, semantic scoring, **and native audio STT fallback** if browser captions are blocked. *Still runs with strict offline keyword scoring at `0` keys.* |
 | **Neural TTS (`edge-tts`)** | **0 keys** | 6 selectable free neural voices (`Aria`, `Sonia`, `Neerja`, `Andrew`, `Guy`, `Ryan`) paired with Female & Male 3D pixel portraits. |
 | **Browser Live Captions (Web Speech API)** | **0 keys** | Built into Chrome & Edge. |
 | **3D Particle Portraits** | **0 keys** | Stored locally in `frontend/public/models/interviewer-bust-female.jpg` and `interviewer-bust-male.jpg`. |
 | **Face, Gaze & Posture Tracking (`MediaPipe`)** | **0 keys** | Apache-2.0, runs 100% inside your browser. |
-| **Screen / Camera Recording & History Vault** | **0 keys** | Stored 100% locally in browser **`IndexedDB`** — view, download, or delete anytime. |
-| *Optional backups (`GROQ_API_KEY`, `OPENROUTER_API_KEY`)* | *0 required* | Only add if you want automatic backup LLMs or Whisper fallback STT. |
+| **Screen / Camera Recording & History Vault** | **0 keys** | Stored 100% locally in browser **`IndexedDB`** (`720p Standard` or `540p Compact` for 20-min+ sessions). |
+| *Optional backups (`GROQ_API_KEY`, `OPENROUTER_API_KEY`)* | *0 required* | Automatic backup LLMs or Whisper fallback STT. |
 
-Copy [backend/.env.example](backend/.env.example) → `backend/.env` (**never commit `.env`**).
+Copy [backend/.env.example](backend/.env.example) → `backend/.env` and [frontend/.env.example](frontend/.env.example) → `frontend/.env.local` for production API testing (**never commit `.env` files**).
 
 ---
 
 ## What's Inside
 
-1. **Zero-Reflow 60fps Scroll-Linked Landing** — Smooth damped scroll choreography opening with Hero -> **How It Works (4 Steps)** right at the top -> Showcase floating panels -> Resume AI -> Observable Scoring, followed by a transparent **Zero Video Upload Data-Flow Breakdown + Interactive FAQs** and an architectural studio footer.
-2. **Strict Resume-Grounded Setup** — Guided 3-step configuration: Role & optional JD, length (`5/10/20 min`), difficulty, focus (`Balanced`, `Project Deep Dive`, `Technical`, `Behavioral`), **female/male interviewer character**, and 6 previewable neural voices. Resume upload (`PDF`/`DOCX` or pasted text) keeps questions strictly grounded with `"Try sample"` and live question preview.
-3. **Device Check Gate** — Camera mirror + framing oval, live mic level meter, speaker chime, lighting & MediaPipe face check, backend latency check, and **Local Recording Mode** (`Studio Video + Mic`, `Screen + Mic`, or `Off`). Start stays blocked until Camera & Mic pass.
-4. **Spontaneous Full-Screen Interview Room** — Centered expressive particle interviewer (live lip-sync when speaking, attentive mic-driven lean & glow while listening), `"You"` PiP, live captions, `● REC Local` composite studio recording, fullscreen guard, silence nudges, and API fallback (no distracting text editor popups during live conversation).
-5. **Local Recordings & Telemetry Vault (`History` tab)** — Retains up to **3 recent seekable `.webm` videos** privately in browser **`IndexedDB`** alongside vocal signals (`WPM`, fillers, pauses), MediaPipe body-language signals, 4-dimension scores, transcript, and AI detection logs.
-6. **Decoded Coaching Report** — Executive score ring + readiness band, inline decoded observable telemetry per competency card, honest `"Unmeasured"` flags when cameras/mics lack signal, `why_it_mattered` impact notes, and per-question **`correctness_verdict`** audits (`Correct`, `Partially Correct`, `Off-topic / Incorrect`) that strictly penalize wrong or nonsense answers.
+1. **3D Scroll-Linked Landing** — Smooth damped scroll choreography opening with Hero -> **How It Works (4 Steps)** -> 3D tilted Showcase floating panels -> Resume AI -> Observable Scoring, followed by a transparent **Zero Video Upload Data-Flow Breakdown**, smooth aligned **FAQ Accordion**, and clean studio footer.
+2. **Guided 3-Step Setup** — Role & optional JD, length (`5/10/20 min`), difficulty, focus, **female/male interviewer character**, 6 previewable neural voices, PDF/DOCX upload or pasted resume, `"Try sample"` helper, and live **Question Preview** showing source resume evidence and expected grading keywords.
+3. **Above-the-Fold Device & Proctoring Gate** — Live webcam mirror + framing oval, mic oscilloscope + 3s loopback playback, speaker chime, lighting & MediaPipe face check, backend latency check, **recording quality toggle** (`720p Standard ~7 MB/min` / `540p Compact ~3.5 MB/min`), and prominent `Enter Full-Screen Interview` button.
+4. **Proctored Full-Screen Interview Room** — Expressive 3D pixel interviewer (lip-sync, blinks, brow lift, attentive mic-driven lean), airy floating glass voice ribbon, live `● REC` byte meter, **strict F11 immediate exit & session lockdown**, fullscreen-exit pause guard, tab-switch / focus-loss / copy-paste integrity tracking, and emergency text fallback only when browser STT is unavailable.
+5. **Local Recordings & Telemetry Vault (`History` tab)** — Clean header + live **`navigator.storage.estimate()` disk quota strip**, retains up to **3 recent seekable `.webm` videos** privately in browser **`IndexedDB`** alongside quality badge, proctoring status, vocal/vision signals, 4-dimension scores, full transcript, and violation log.
+6. **Zero-Base Coaching Report** — Every question starts at **0/100** and earns marks strictly by matching expected concepts, reasoning, and concrete proof (empty/non-answers earn `0–4`, off-topic earns `0–18`, and good posture alone cannot inflate failed content scores). Shows inline **rubric formula weight tables**, **matched vs. missing keyword pills**, **reference strong answer outline**, per-question `/100` score, and **Proctoring & Integrity Status**.
 
 ---
 
@@ -54,7 +52,12 @@ npm.cmd run dev
 
 Open **`http://localhost:5173`** in Chrome or Edge.
 
-## Credits & Docs
+---
 
-- Portrait assets: local monochrome studio portraits (`/models/interviewer-bust-female.jpg`, `/models/interviewer-bust-male.jpg`) sampled into a 3D Three.js square-pixel relief grid.
-- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) · [docs/RESEARCH.md](docs/RESEARCH.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SCORING_RUBRIC.md](docs/SCORING_RUBRIC.md) · [docs/PRIVACY_AND_LIMITS.md](docs/PRIVACY_AND_LIMITS.md) · [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md)
+## Deployment & Docs
+
+Ready to deploy for free on **Render** (backend Docker via [render.yaml](render.yaml) + [backend/Dockerfile](backend/Dockerfile)) and **Vercel** (frontend via [frontend/vercel.json](frontend/vercel.json)).
+
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Step-by-step free Render + Vercel deployment guide
+- [docs/SCORING_RUBRIC.md](docs/SCORING_RUBRIC.md) — Zero-base keyword rubric & exact weights
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) · [docs/RESEARCH.md](docs/RESEARCH.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/PRIVACY_AND_LIMITS.md](docs/PRIVACY_AND_LIMITS.md) · [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md)

@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: interviewmate-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: EDGE_TTS_VOICE
+        value: en-US-AriaNeural
+      - key: CORS_ORIGINS
+        value: https://your-frontend.vercel.app,http://localhost:5173

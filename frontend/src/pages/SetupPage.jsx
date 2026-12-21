@@ -666,11 +666,23 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                       </p>
                       {previewQuestions.map((q) => (
                         <div key={q.id} className="rounded-[8px] border border-white/10 bg-[#141318] p-2.5">
-                          <div className="flex items-center justify-between text-[10px]">
-                            <span className="uppercase text-[#CBA6E8]">{q.category.replace('_', ' ')}</span>
-                            <span className="truncate pl-2 text-[#5FD6A8]">{q.source_evidence}</span>
+                          <div className="flex items-center justify-between gap-2 text-[10px]">
+                            <span className="shrink-0 uppercase text-[#CBA6E8]">{q.category.replace('_', ' ')}</span>
+                            <span className="truncate text-[#5FD6A8]">{q.source_evidence}</span>
                           </div>
                           <p className="mt-1 text-white/95">{q.text}</p>
+                          {Array.isArray(q.expected_keywords) && q.expected_keywords.length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap gap-1">
+                              {q.expected_keywords.slice(0, 6).map((kw) => (
+                                <span
+                                  key={kw}
+                                  className="rounded bg-white/6 px-1.5 py-0.5 text-[9.5px] text-[#A8A4B3]"
+                                >
+                                  {kw}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
