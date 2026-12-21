@@ -211,7 +211,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         scrollHintRef.current.style.opacity = clamp(1 - p * 16).toFixed(3);
       }
 
-      const showcaseOp = easeOut((p - 0.21) / 0.07) * (1 - easeOut((p - 0.41) / 0.06));
+      const showcaseOp = easeOut((p - 0.17) / 0.06) * (1 - easeOut((p - 0.40) / 0.06));
       if (showcaseTitleRef.current) {
         showcaseTitleRef.current.style.opacity = showcaseOp.toFixed(3);
         showcaseTitleRef.current.style.transform = `translate3d(0, ${(1 - showcaseOp) * 14}px, 0)`;
@@ -221,27 +221,27 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
       const outOp = 1 - expand;
       const setFloat = (el, start, txMul, tyBase) => {
         if (!el) return;
-        const enter = easeOut((p - start) / 0.06);
+        const enter = easeOut((p - start) / 0.05);
         const op = enter * outOp;
         el.style.opacity = op.toFixed(3);
         el.style.transform = `translate3d(${drift * txMul}px, ${(1 - enter) * 18 + drift * tyBase}px, 0)`;
         el.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       };
 
-      setFloat(floatLeftRef.current, 0.22, -1, 0);
-      setFloat(floatTopRightRef.current, 0.25, 1, -0.35);
-      setFloat(floatChartRef.current, 0.28, 1, 0);
-      setFloat(floatToastRef.current, 0.33, 1, 0.4);
+      setFloat(floatLeftRef.current, 0.18, -1, 0);
+      setFloat(floatTopRightRef.current, 0.19, 1, -0.35);
+      setFloat(floatChartRef.current, 0.20, 1, 0);
+      setFloat(floatToastRef.current, 0.22, 1, 0.4);
 
       if (floatInputRef.current) {
-        const enter = easeOut((p - 0.31) / 0.06);
+        const enter = easeOut((p - 0.21) / 0.05);
         const op = enter * outOp;
         floatInputRef.current.style.opacity = op.toFixed(3);
         floatInputRef.current.style.transform = `translate3d(-50%, ${(1 - enter) * 18 + drift * 0.7}px, 0)`;
         floatInputRef.current.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       }
 
-      const barGrowth = easeOut((p - 0.27) / 0.11);
+      const barGrowth = easeOut((p - 0.20) / 0.09);
       const barTargets = [38, 48, 55, 62, 70, 78, 90];
       barRefs.current.forEach((bar, i) => {
         if (bar) {
@@ -421,20 +421,6 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             </div>
 
             <div
-              ref={showcaseTitleRef}
-              className="gpu-layer pointer-events-none absolute inset-x-0 top-[25%] flex flex-col items-center text-center"
-              style={{ opacity: 0 }}
-            >
-              <span className="rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
-                Studio Flow
-              </span>
-              <h2 className="mt-2.5 text-[clamp(24px,2.7vw,36px)] font-normal leading-[1.12] tracking-[-0.03em]">
-                <span className="block text-white">Everything you need for</span>
-                <span className="block text-[#A8A4B3]">calm, focused interview reps.</span>
-              </h2>
-            </div>
-
-            <div
               ref={featureARef}
               className="gpu-layer absolute right-[6%] top-1/2 flex w-[41%] max-w-[490px] flex-col gap-4"
               style={{ opacity: 0, pointerEvents: 'none' }}
@@ -577,6 +563,18 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             className="pointer-events-none absolute border border-[#CBA6E8]/25"
             style={{ opacity: 0 }}
           />
+
+          {/* Showcase Title cleanly positioned ABOVE the rounded 57%x55% black card (never overlaps face!) */}
+          <div
+            ref={showcaseTitleRef}
+            className="gpu-layer pointer-events-none absolute inset-x-0 top-[10.5%] flex flex-col items-center text-center"
+            style={{ opacity: 0 }}
+          >
+            <h2 className="text-[clamp(22px,2.4vw,32px)] font-normal leading-[1.12] tracking-[-0.03em]">
+              <span className="text-white">Everything you need for </span>
+              <span className="text-[#A8A4B3]">calm, focused interview reps.</span>
+            </h2>
+          </div>
 
           <div
             ref={floatLeftRef}

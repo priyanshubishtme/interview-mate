@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import EdgeCaseBanner from '../components/EdgeCaseBanner';
 import ParticleBust from '../components/ParticleBust';
-import { finishInterview, startInterview, submitTurn, transcribeFallbackAudio } from '../lib/api';
+import { checkHealth, finishInterview, startInterview, submitTurn, transcribeFallbackAudio } from '../lib/api';
 import { createSpeechTurnTracker } from '../lib/audioMetrics';
 import { createSpeaker, isSpeechRecognitionSupported } from '../lib/speech';
 import { saveReport } from '../lib/storage';
@@ -22,6 +22,7 @@ import { analyzeFrame, createVisionTurnAggregator, loadVisionModels } from '../l
 
 export default function InterviewRoomPage({
   setupData,
+  initialStream = null,
   recordingMode = 'screen',
   onFinished,
   onExit,
@@ -53,6 +54,8 @@ export default function InterviewRoomPage({
   const sttDisabledRef = useRef(!isSpeechRecognitionSupported());
   const setupRef = useRef(setupData);
   setupRef.current = setupData;
+  const initialStreamRef = useRef(initialStream);
+  const sttFallbackEnabledRef = useRef(false);
 
   const [phase, setPhase] = useState('initializing'); // initializing | speaking | listening | thinking | finishing | error
   phaseRef.current = phase;
@@ -294,27 +297,60 @@ export default function InterviewRoomPage({
     let visionTimer = null;
     let micRaf = null;
     let audioCtx = null;
+    let openedFreshStream = false;
 
     const boot = async () => {
-      // Fire question generation immediately in parallel with camera/mic setup so AI starts faster!
+      // Fire question generation + health check in parallel with camera/mic setup
       const interviewPromise = startInterview(setupRef.current.config, setupRef.current.resume);
+      checkHealth()
+        .then((h) => {
+          sttFallbackEnabledRef.current = Boolean(h?.stt_fallback_enabled);
+        })
+        .catch(() => {});
 
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
+      let stream = null;
+      const handedStream = initialStreamRef.current;
+      if (handedStream && handedStream.getTracks().some((t) => t.readyState === 'live')) {
+        stream = handedStream;
+      } else {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+              audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+            });
+            openedFreshStream = true;
+            break;
+          } catch (err) {
+            if (attempt === 0 && (err.name === 'NotReadableError' || err.name === 'AbortError')) {
+              await new Promise((r) => setTimeout(r, 300));
+              continue;
+            }
+            if (!cancelled) {
+              setCameraError(
+                err.name === 'NotAllowedError'
+                  ? 'Camera/mic blocked — you can type your responses below.'
+                  : 'Camera unavailable — body language metrics will be marked Not measured.',
+              );
+              setSttUnavailable(true);
+            }
+          }
         }
+      }
+
+      if (cancelled) {
+        if (openedFreshStream && stream) stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
+      if (stream) {
         streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
         }
 
-        // Local Recording: captures Screen + Camera PiP + Mixed Audio (or gracefully Camera+Mic fallback)
+        // Local Recording: Screen + Camera PiP + Mic (or Camera+Mic fallback)
         if (recordingMode !== 'off' && window.MediaRecorder) {
           try {
             let recordStream = stream;
@@ -332,7 +368,6 @@ export default function InterviewRoomPage({
                 ]);
                 recTag = 'screen+cam+mic';
               } catch {
-                // Screen prompt declined — smoothly capture Camera + Mic so recording isn't lost
                 recTag = 'cam+mic';
               }
             }
@@ -357,48 +392,45 @@ export default function InterviewRoomPage({
         }
 
         // Real-time Web Audio analyzer + 10-band visualizer
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const src = audioCtx.createMediaStreamSource(stream);
-        const analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 256;
-        src.connect(analyser);
-        const timeBuf = new Uint8Array(analyser.fftSize);
-        const freqBuf = new Uint8Array(analyser.frequencyBinCount);
+        try {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const src = audioCtx.createMediaStreamSource(stream);
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          const timeBuf = new Uint8Array(analyser.fftSize);
+          const freqBuf = new Uint8Array(analyser.frequencyBinCount);
 
-        let lastBarUpdate = 0;
-        const tickMic = (now) => {
-          if (cancelled) return;
-          analyser.getByteTimeDomainData(timeBuf);
-          let sumSq = 0;
-          for (let i = 0; i < timeBuf.length; i++) {
-            const v = (timeBuf[i] - 128) / 128;
-            sumSq += v * v;
-          }
-          const rms = Math.sqrt(sumSq / timeBuf.length);
-          const idleSec = speechTrackerRef.current.pushLevel(rms);
-          if (phaseRef.current === 'listening') {
-            setSilenceSec(Math.floor(idleSec));
-            if (now - lastBarUpdate > 75) {
-              lastBarUpdate = now;
-              analyser.getByteFrequencyData(freqBuf);
-              const bars = [];
-              for (let b = 0; b < 10; b++) {
-                const raw = freqBuf[b * 3 + 1] || 0;
-                bars.push(Math.max(14, Math.min(100, Math.round((raw / 170) * 100))));
-              }
-              setMicBars(bars);
+          let lastBarUpdate = 0;
+          const tickMic = (now) => {
+            if (cancelled) return;
+            analyser.getByteTimeDomainData(timeBuf);
+            let sumSq = 0;
+            for (let i = 0; i < timeBuf.length; i++) {
+              const v = (timeBuf[i] - 128) / 128;
+              sumSq += v * v;
             }
-          }
+            const rms = Math.sqrt(sumSq / timeBuf.length);
+            const idleSec = speechTrackerRef.current.pushLevel(rms);
+            if (phaseRef.current === 'listening') {
+              setSilenceSec(Math.floor(idleSec));
+              if (now - lastBarUpdate > 75) {
+                lastBarUpdate = now;
+                analyser.getByteFrequencyData(freqBuf);
+                const bars = [];
+                for (let b = 0; b < 10; b++) {
+                  const raw = freqBuf[b * 3 + 1] || 0;
+                  bars.push(Math.max(14, Math.min(100, Math.round((raw / 170) * 100))));
+                }
+                setMicBars(bars);
+              }
+            }
+            micRaf = requestAnimationFrame(tickMic);
+          };
           micRaf = requestAnimationFrame(tickMic);
-        };
-        micRaf = requestAnimationFrame(tickMic);
-      } catch (err) {
-        setCameraError(
-          err.name === 'NotAllowedError'
-            ? 'Camera/mic blocked — you can type your responses below.'
-            : 'Camera unavailable — body language metrics will be marked Not measured.',
-        );
-        setSttUnavailable(true);
+        } catch {
+          // continue cleanly without visualizer if AudioContext fails
+        }
       }
 
       loadVisionModels()
@@ -480,7 +512,7 @@ export default function InterviewRoomPage({
         screenStreamRef.current.getTracks().forEach((t) => t.stop());
         screenStreamRef.current = null;
       }
-      if (streamRef.current) {
+      if (openedFreshStream && streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
       }
@@ -575,7 +607,7 @@ export default function InterviewRoomPage({
         ? manualOverride
         : `${finalTranscriptRef.current} ${interimText}`.trim() || typedDraft.trim();
 
-    if (!answerText && turnAudioChunksRef.current.length > 0) {
+    if (!answerText && turnAudioChunksRef.current.length > 0 && sttFallbackEnabledRef.current) {
       try {
         if (recorder && recorder.state !== 'inactive') {
           await new Promise((r) => setTimeout(r, 150));
@@ -586,7 +618,7 @@ export default function InterviewRoomPage({
           answerText = sttRes.text || '';
         }
       } catch {
-        // fallback whisper not configured
+        // fallback STT error
       }
     }
 

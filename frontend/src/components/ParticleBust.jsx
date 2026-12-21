@@ -46,14 +46,13 @@ const VERTEX_SHADER = `
       p.z += breath * 0.55 * shoulderMask;
     }
 
-    // Smooth organic Gaussian mouth/jaw articulation (ZERO hard box edges or holes!)
+    // Smooth organic Gaussian mouth/jaw articulation (continuous ramp, zero seam!)
     if (uMouthOpen > 0.002) {
-      float jawDrop = uMouthOpen * 0.055;
+      float jawDrop = uMouthOpen * 0.030;
       p.y -= aMouthWeight * jawDrop;
-      p.z += aMouthWeight * (uMouthOpen * 0.014);
-      p.y += aUpperLip * (uMouthOpen * 0.012);
-      // Warm soft highlight along speaking lips instead of black void
-      col = mix(col, vec3(0.96, 0.99, 0.65), (aMouthWeight + aUpperLip) * uMouthOpen * 0.22);
+      p.z += aMouthWeight * (uMouthOpen * 0.016);
+      p.y += aUpperLip * (uMouthOpen * 0.010);
+      col = mix(col, vec3(0.96, 0.99, 0.65), (aMouthWeight + aUpperLip) * uMouthOpen * 0.20);
     }
 
     // Smooth eye-blink dimming
@@ -198,13 +197,11 @@ function buildPortraitPointsFromImage(img, isLowPower) {
       const reliefZ = Math.pow(lum, 0.9) * 0.32;
       const z = wrapZ + reliefZ - 0.18;
 
-      // Smooth Gaussian weights — NO rectangular seams or voids!
-      // Mouth line sits near v ≈ 0.41; jaw spans smoothly down to v ≈ 0.32
+      // Smooth continuous Gaussian weights — zero discontinuities!
+      const belowLip = 1 - smoothstep(0.398, 0.422, v);
       const jawWeight =
-        v < 0.418
-          ? Math.exp(-Math.pow(x / 0.18, 2) - Math.pow((v - 0.388) / 0.042, 2))
-          : 0.0;
-      const uLip = Math.exp(-Math.pow(x / 0.14, 2) - Math.pow((v - 0.422) / 0.016, 2));
+        belowLip * Math.exp(-Math.pow(x / 0.19, 2) - Math.pow((v - 0.378) / 0.048, 2));
+      const uLip = Math.exp(-Math.pow(x / 0.14, 2) - Math.pow((v - 0.424) / 0.016, 2));
       const eyeL = Math.exp(-Math.pow((x + 0.165) / 0.075, 2) - Math.pow((v - 0.558) / 0.025, 2));
       const eyeR = Math.exp(-Math.pow((x - 0.165) / 0.075, 2) - Math.pow((v - 0.558) / 0.025, 2));
 

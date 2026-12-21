@@ -10,8 +10,8 @@ We engineered InterviewMate to use the **smallest possible number of keys**:
 
 | Service | API Key Needed? | Free Limit / Details |
 |---|---|---|
-| **Interview LLM** (questions, follow-ups, scoring) | **`1` key recommended (`GEMINI_API_KEY`)** | Free tier (no credit card) from [Google AI Studio](https://aistudio.google.com/apikey). *Even with `0` keys, the app still runs in labeled offline demo mode.* |
-| **Neural TTS (`edge-tts`)** | **0 keys** | 4 selectable free neural voices (`Aria`, `Andrew`, `Sonia`, `Neerja`) + exact `WordBoundary` lip-sync timestamps. |
+| **Interview LLM & Audio STT Fallback** | **`1` key recommended (`GEMINI_API_KEY`)** | Free tier from [Google AI Studio](https://aistudio.google.com/apikey) — powers grounded questions, follow-ups, scoring, **and native audio STT fallback** if browser captions are blocked. *Still boots in offline demo mode with `0` keys.* |
+| **Neural TTS (`edge-tts`)** | **0 keys** | 6 selectable free neural voices (`Aria`, `Sonia`, `Neerja`, `Andrew`, `Guy`, `Ryan`) paired with Female & Male 3D pixel portraits. |
 | **Browser Live Captions (Web Speech API)** | **0 keys** | Built into Chrome & Edge. |
 | **3D Particle Bust (`interviewer-bust.jpg`)** | **0 keys** | Stored locally in `frontend/public/models/interviewer-bust.jpg` (zero-reflow 208×208 3D grid shader). |
 | **Face, Gaze & Posture Tracking (`MediaPipe`)** | **0 keys** | Apache-2.0, runs 100% inside your browser. |

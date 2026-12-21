@@ -1,3 +1,4 @@
+import base64
 import httpx
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
@@ -26,10 +27,10 @@ async def tts_endpoint(payload: TTSRequest) -> dict:
 
 @router.post("/stt")
 async def stt_fallback(file: UploadFile = File(...)) -> dict:
-    if not settings.GROQ_API_KEY:
+    if not settings.GROQ_API_KEY and not settings.GEMINI_API_KEY:
         raise HTTPException(
             status_code=503,
-            detail="GROQ_API_KEY not configured for Whisper fallback. Use browser live captions or typed input.",
+            detail="No GEMINI_API_KEY or GROQ_API_KEY configured for audio transcription fallback.",
         )
     audio_bytes = await file.read()
     if not audio_bytes:
@@ -37,16 +38,48 @@ async def stt_fallback(file: UploadFile = File(...)) -> dict:
     if len(audio_bytes) > 15 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Audio clip exceeds 15 MB limit.")
 
-    try:
-        async with httpx.AsyncClient(timeout=25.0) as client:
-            resp = await client.post(
-                "https://api.groq.com/openai/v1/audio/transcriptions",
-                headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
-                data={"model": settings.GROQ_WHISPER_MODEL, "response_format": "json"},
-                files={"file": (file.filename or "answer.webm", audio_bytes, file.content_type or "audio/webm")},
+    mime = file.content_type or "audio/webm"
+
+    # Prefer Groq Whisper if configured (ultra fast), otherwise use user's single GEMINI_API_KEY!
+    if settings.GROQ_API_KEY:
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                resp = await client.post(
+                    "https://api.groq.com/openai/v1/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
+                    data={"model": settings.GROQ_WHISPER_MODEL, "response_format": "json"},
+                    files={"file": (file.filename or "answer.webm", audio_bytes, mime)},
+                )
+                resp.raise_for_status()
+                return {"text": resp.json().get("text", "").strip(), "provider": "groq_whisper"}
+        except Exception:
+            if not settings.GEMINI_API_KEY:
+                raise HTTPException(status_code=502, detail="Groq Whisper fallback failed.")
+
+    if settings.GEMINI_API_KEY:
+        try:
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{settings.GEMINI_MODEL}:generateContent"
             )
-            resp.raise_for_status()
-            data = resp.json()
-            return {"text": data.get("text", "").strip(), "provider": "groq_whisper"}
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Fallback STT failed: {type(exc).__name__}") from exc
+            payload = {
+                "contents": [
+                    {
+                        "role": "user",
+                        "parts": [
+                            {"text": "Transcribe the exact spoken words in this interview answer audio verbatim. Return ONLY the plain transcript text, nothing else."},
+                            {"inlineData": {"mimeType": mime.split(";")[0], "data": base64.b64encode(audio_bytes).decode("ascii")}},
+                        ],
+                    }
+                ],
+                "generationConfig": {"temperature": 0.0},
+            }
+            async with httpx.AsyncClient(timeout=22.0) as client:
+                resp = await client.post(url, params={"key": settings.GEMINI_API_KEY}, json=payload)
+                resp.raise_for_status()
+                text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+                return {"text": text, "provider": "gemini_audio"}
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Audio transcription failed: {type(exc).__name__}") from exc
+
+    raise HTTPException(status_code=503, detail="No STT fallback provider succeeded.")

@@ -47,14 +47,33 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile) -> list[
     )
 
     if resume.projects:
-        proj = resume.projects[0]
+        for idx, proj in enumerate(resume.projects[:2]):
+            q_num = len(items) + 1
+            tech_str = f" (using {', '.join(proj.tech[:3])})" if proj.tech else ""
+            prompt_text = (
+                f"On your resume you list {proj.name}{tech_str}. What was the toughest technical problem you solved in {proj.name}, and why did you choose that approach?"
+                if idx == 0
+                else f"Looking at your second project, {proj.name}: how did you test, optimize, or handle edge cases in it?"
+            )
+            items.append(
+                QuestionPlanItem(
+                    id=f"q{q_num}",
+                    order=q_num,
+                    category="resume_project",
+                    text=prompt_text,
+                    source_evidence=f"Resume project: {proj.name}",
+                    max_followups=1,
+                )
+            )
+    elif resume.experience_lines:
+        exp = resume.experience_lines[0]
         items.append(
             QuestionPlanItem(
                 id="q2",
                 order=2,
                 category="resume_project",
-                text=f"I noticed {proj.name} on your resume. What was the hardest technical problem you ran into there, and how did you solve it?",
-                source_evidence=f"Resume project: {proj.name}",
+                text=f"From your experience line: \"{exp[:90]}\" — can you walk me through what you built and the measurable impact?",
+                source_evidence=f"Resume experience: {exp[:90]}",
                 max_followups=1,
             )
         )
@@ -65,7 +84,7 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile) -> list[
                 id="q2",
                 order=2,
                 category="resume_project",
-                text=f"You list {skill} on your resume. Can you describe something concrete you built or fixed using {skill}?",
+                text=f"You list {skill} on your resume. Can you describe something concrete you built or debugged using {skill}?",
                 source_evidence=f"Resume skill: {skill}",
                 max_followups=1,
             )

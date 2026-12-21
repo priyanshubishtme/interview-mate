@@ -46,7 +46,10 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
     };
   }, [onStatusChange, micClipUrl]);
 
+  const handedOffRef = useRef(false);
+
   const stopStream = () => {
+    if (handedOffRef.current) return;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -146,33 +149,38 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
 
   useEffect(() => {
     let cleanupMic = null;
+    let alive = true;
     requestDevices().then((fn) => {
       cleanupMic = fn;
+      if (alive) {
+        loadVisionModels()
+          .then((models) => {
+            if (alive) modelsRef.current = models;
+          })
+          .catch(() => {
+            if (alive) setFaceState({ ok: false, label: 'Tracker unavailable (lighting check active)' });
+          });
+      }
     });
 
     checkHealth()
       .then((res) => {
+        if (!alive) return;
         setNetState({
           ok: true,
           label: `Connected · ${res.latencyMs}ms${res.demo_mode ? ' (offline demo LLM)' : ''}`,
         });
       })
       .catch(() => {
+        if (!alive) return;
         setNetState({
           ok: false,
           label: 'Backend unreachable — start FastAPI on :8000',
         });
       });
 
-    loadVisionModels()
-      .then((models) => {
-        modelsRef.current = models;
-      })
-      .catch(() => {
-        setFaceState({ ok: false, label: 'Tracker unavailable (lighting check active)' });
-      });
-
     return () => {
+      alive = false;
       if (cleanupMic) cleanupMic();
       stopStream();
     };
@@ -234,10 +242,13 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
 
   const handleEnterRoom = () => {
     if (!canStart) return;
-    // Synchronous user-gesture fullscreen request! (Fixes Chrome rejecting async useEffect fullscreen)
+    // Synchronous user-gesture fullscreen request
     document.documentElement.requestFullscreen?.().catch(() => {});
-    stopStream();
-    onStartRoom(recordingMode);
+    // Hand off the active MediaStream directly so Windows/Edge never hits webcam re-open locks!
+    handedOffRef.current = true;
+    const handoffStream = streamRef.current;
+    streamRef.current = null;
+    onStartRoom(recordingMode, handoffStream);
   };
 
   return (

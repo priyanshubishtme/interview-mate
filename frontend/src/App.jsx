@@ -13,6 +13,7 @@ export default function App() {
   const [status, setStatus] = useState('ready');
   const [interviewMeta, setInterviewMeta] = useState(null);
   const [recordingMode, setRecordingMode] = useState('screen');
+  const [liveMediaStream, setLiveMediaStream] = useState(null);
   const [justFinished, setJustFinished] = useState(false);
   const [savedWithVideo, setSavedWithVideo] = useState(false);
 
@@ -35,6 +36,10 @@ export default function App() {
   const [activeReport, setActiveReport] = useState(null);
 
   const navigate = (nextRoute) => {
+    if (nextRoute !== 'interview' && nextRoute !== 'check' && liveMediaStream) {
+      liveMediaStream.getTracks().forEach((t) => t.stop());
+      setLiveMediaStream(null);
+    }
     setRoute(nextRoute);
     if (nextRoute !== 'interview') setInterviewMeta(null);
     if (nextRoute !== 'report') setJustFinished(false);
@@ -70,8 +75,9 @@ export default function App() {
           setupData={setupData}
           onStatusChange={setStatus}
           onBack={() => navigate('setup')}
-          onStartRoom={(mode) => {
+          onStartRoom={(mode, stream) => {
             setRecordingMode(mode || 'screen');
+            setLiveMediaStream(stream || null);
             navigate('interview');
           }}
         />
@@ -80,11 +86,13 @@ export default function App() {
       {route === 'interview' && (
         <InterviewRoomPage
           setupData={setupData}
+          initialStream={liveMediaStream}
           recordingMode={recordingMode}
           onStatusChange={setStatus}
           onMetaChange={setInterviewMeta}
           onExit={() => navigate('setup')}
           onFinished={(report, hasVideo) => {
+            setLiveMediaStream(null);
             setActiveReport(report);
             setSavedWithVideo(Boolean(hasVideo));
             setJustFinished(true);

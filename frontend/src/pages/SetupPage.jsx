@@ -10,7 +10,7 @@ import {
   UserCheck,
   Volume2,
 } from 'lucide-react';
-import { parseResumeFile, parseResumeText } from '../lib/api';
+import { parseResumeFile, parseResumeText, startInterview } from '../lib/api';
 import { playVoicePreview } from '../lib/speech';
 import { loadSetupDraft, saveSetupDraft } from '../lib/storage';
 
@@ -107,6 +107,8 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
   const [pasteText, setPasteText] = useState(saved.current?.resume?.raw_text || '');
   const [parsing, setParsing] = useState(false);
   const [previewingVoice, setPreviewingVoice] = useState(false);
+  const [previewQuestions, setPreviewQuestions] = useState(null);
+  const [loadingPreviewQ, setLoadingPreviewQ] = useState(false);
   const [parseError, setParseError] = useState('');
   const [dragOver, setDragOver] = useState(false);
 
@@ -188,6 +190,32 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
     }
   };
 
+  const handlePreviewQuestions = async () => {
+    if (!canProceed || loadingPreviewQ) return;
+    setLoadingPreviewQ(true);
+    setParseError('');
+    try {
+      const res = await startInterview(
+        {
+          role: role.trim(),
+          job_description: jobDescription.trim(),
+          length_minutes: Number(lengthMinutes),
+          difficulty,
+          focus,
+          persona,
+          voice,
+          resume_only: resumeOnly,
+        },
+        resume,
+      );
+      setPreviewQuestions(res.questions || []);
+    } catch (err) {
+      setParseError(err.message || 'Could not generate preview questions.');
+    } finally {
+      setLoadingPreviewQ(false);
+    }
+  };
+
   const handleContinue = (e) => {
     e.preventDefault();
     if (!canProceed) {
@@ -220,35 +248,14 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
       }}
     >
       <div className="mx-auto max-w-6xl">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
-              <Sparkles size={12} className="text-[#E1F534]" /> Step 1 of 2 · Configure Session
-            </span>
-            <h1 className="mt-3 text-[clamp(30px,4vw,44px)] font-normal leading-[1.08] tracking-[-0.03em]">
-              <span className="block text-white">Set your role, character & resume.</span>
-              <span className="block text-[#A8A4B3]">Every question is tailored directly to you.</span>
-            </h1>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleContinue}
-            disabled={!canProceed}
-            className={`hidden items-center gap-2 rounded-[10px] px-5 py-2.5 text-[13px] font-medium transition sm:inline-flex ${
-              canProceed
-                ? 'bg-[#E1F534] text-[#111114] hover:brightness-95'
-                : 'cursor-not-allowed bg-[#1e1e22] text-[#A8A4B3]'
-            }`}
-          >
-            {canProceed ? (
-              <>
-                Continue to Device Check <ArrowRight size={15} />
-              </>
-            ) : (
-              'Add Resume to Continue'
-            )}
-          </button>
+        <div className="mb-8">
+          <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
+            <Sparkles size={12} className="text-[#E1F534]" /> Step 1 of 2 · Configure Session
+          </span>
+          <h1 className="mt-3 text-[clamp(30px,4vw,44px)] font-normal leading-[1.08] tracking-[-0.03em]">
+            <span className="block text-white">Set your role, character & resume.</span>
+            <span className="block text-[#A8A4B3]">Every question is tailored directly to you.</span>
+          </h1>
         </div>
 
         <form onSubmit={handleContinue} className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
@@ -622,6 +629,37 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                   className="h-4 w-4 accent-[#E1F534]"
                 />
               </label>
+
+              {canProceed && (
+                <div className="space-y-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={handlePreviewQuestions}
+                    disabled={loadingPreviewQ}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] border border-[#CBA6E8]/35 bg-[#191622] px-4 py-2 text-[12px] font-medium text-[#E4CCF7] transition hover:bg-[#221d30]"
+                  >
+                    {loadingPreviewQ && <Loader2 size={13} className="animate-spin" />}
+                    {previewQuestions ? 'Refresh Question List Preview' : 'Preview Questions From This Resume'}
+                  </button>
+
+                  {previewQuestions && (
+                    <div className="max-h-56 space-y-2 overflow-y-auto rounded-[12px] bg-[#0b0b0e] p-3.5 text-[12px]">
+                      <p className="text-[10px] uppercase tracking-[0.08em] text-[#A8A4B3]">
+                        Planned Interview Questions ({previewQuestions.length})
+                      </p>
+                      {previewQuestions.map((q) => (
+                        <div key={q.id} className="rounded-[8px] border border-white/10 bg-[#141318] p-2.5">
+                          <div className="flex items-center justify-between text-[10px]">
+                            <span className="uppercase text-[#CBA6E8]">{q.category.replace('_', ' ')}</span>
+                            <span className="truncate pl-2 text-[#5FD6A8]">{q.source_evidence}</span>
+                          </div>
+                          <p className="mt-1 text-white/95">{q.text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
           </div>
         </form>
