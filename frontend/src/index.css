@@ -1,0 +1,116 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-black: #000000;
+  --bg-card: #161618;
+  --bg-card-elev: #1e1e22;
+  --bg-glass: rgba(58, 56, 63, 0.85);
+  --bg-offwhite: #e8e4ee;
+  --accent-lavender: #cba6e8;
+  --accent-lime: #e1f534;
+  --status-mint: #5fd6a8;
+  --ink-white: #ffffff;
+  --ink-grey: #a19daa;
+  --ink-dark: #111114;
+  --ease-crisp: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-reveal: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #000000;
+  color: #ffffff;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  overflow-x: hidden;
+  background-color: #000000;
+}
+
+/* Stair-stepped pixel-edge display greeting inspired by the video spec */
+.pixel-greeting {
+  font-family: 'Silkscreen', 'Inter', monospace;
+  letter-spacing: -0.04em;
+  line-height: 0.92;
+  text-rendering: geometricPrecision;
+  image-rendering: pixelated;
+}
+
+/* Crisp glass surface */
+.glass-pill {
+  background: rgba(58, 56, 63, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dark-card {
+  background: #161618;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Subtle caption mask slide (inspired by Leon Vasari) */
+@keyframes maskSlideUp {
+  from {
+    transform: translateY(105%);
+  }
+  to {
+    transform: translateY(0%);
+  }
+}
+
+.caption-slide {
+  animation: maskSlideUp 0.5s var(--ease-crisp) both;
+}
+
+@keyframes pulseSoft {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.92); }
+}
+
+.status-dot-pulse {
+  animation: pulseSoft 2s ease-in-out infinite;
+}
+
+/* Subtle grain overlay for depth */
+.film-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.14'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thin custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0a0c;
+}
+::-webkit-scrollbar-thumb {
+  background: #2f2e34;
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .caption-slide,
+  .status-dot-pulse {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
