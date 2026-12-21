@@ -167,6 +167,43 @@ class InterviewMateApiTests(unittest.TestCase):
         self.assertIn("technical_depth", report["dimensions"])
         self.assertIn("integrity_summary", report)
 
+    def test_llm_cooldown_fast_fallback(self) -> None:
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+        from app.config import request_byok_keys
+        from app.services import llm_client
+
+        llm_client._COOLDOWN_UNTIL.clear()
+        token = request_byok_keys.set({"gemini": "BAD_KEY_1234", "groq": "GOOD_KEY_5678"})
+        try:
+            with (
+                patch.object(
+                    llm_client,
+                    "_call_gemini",
+                    new=AsyncMock(side_effect=RuntimeError("429 quota exceeded")),
+                ) as mock_gem,
+                patch.object(
+                    llm_client,
+                    "_call_openai_compat",
+                    new=AsyncMock(return_value='{"ok": true}'),
+                ) as mock_groq,
+            ):
+                # First call hits gemini (fails 429 -> cooldown) then falls back to groq
+                parsed1, prov1, _ = asyncio.run(llm_client.generate_json("sys", "usr"))
+                self.assertEqual(parsed1, {"ok": True})
+                self.assertEqual(prov1, "groq")
+                self.assertEqual(mock_gem.call_count, 1)
+
+                # Second call skips cooling gemini and goes straight to groq!
+                parsed2, prov2, _ = asyncio.run(llm_client.generate_json("sys", "usr"))
+                self.assertEqual(parsed2, {"ok": True})
+                self.assertEqual(prov2, "groq")
+                self.assertEqual(mock_gem.call_count, 1)
+                self.assertEqual(mock_groq.call_count, 2)
+        finally:
+            request_byok_keys.reset(token)
+            llm_client._COOLDOWN_UNTIL.clear()
+
 
 if __name__ == "__main__":
     unittest.main()

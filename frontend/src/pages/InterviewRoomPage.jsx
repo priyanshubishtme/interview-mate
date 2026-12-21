@@ -1351,13 +1351,41 @@ export default function InterviewRoomPage({
               kind={bannerError.kind}
               title={bannerError.title}
               message={bannerError.message}
-              actionLabel={phase === 'error' ? 'Back to Setup' : undefined}
+              actionLabel={phase === 'error' ? 'Retry Start' : undefined}
               onAction={() => {
-                if (phase === 'error') onExit();
-                else setBannerError(null);
+                if (phase === 'error') {
+                  setBannerError(null);
+                  setPhase('initializing');
+                  startInterview(
+                    setupRef.current.config,
+                    setupRef.current.resume,
+                    setupRef.current?.approvedQuestions || null,
+                  )
+                    .then(async (res) => {
+                      setSession(res);
+                      setQIndex(0);
+                      setFollowupsUsed(0);
+                      setIsFollowup(false);
+                      const firstText =
+                        `${res.opening_message} ${res.questions[0]?.text || ''}`.trim();
+                      await speakQuestionRef.current(firstText);
+                    })
+                    .catch((err) => {
+                      setBannerError({
+                        kind: 'error',
+                        title: 'Could not start interview',
+                        message: err.message || 'Check your connection and retry.',
+                      });
+                      setPhase('error');
+                    });
+                } else {
+                  setBannerError(null);
+                }
               }}
-              secondaryLabel={history.length > 0 ? 'End & Score' : undefined}
-              onSecondary={() => handleFinishSession(history)}
+              secondaryLabel={
+                phase === 'error' ? 'Back to Setup' : history.length > 0 ? 'End & Score' : undefined
+              }
+              onSecondary={() => (phase === 'error' ? onExit() : handleFinishSession(history))}
             />
           )}
           {cameraError && <EdgeCaseBanner kind="permission" message={cameraError} />}

@@ -210,6 +210,7 @@ export async function previewQuestions(config, resume) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ config, resume }),
+    timeoutMs: 38000,
   });
 }
 
@@ -223,6 +224,7 @@ export async function startInterview(config, resume, customQuestions = null) {
       custom_questions:
         Array.isArray(customQuestions) && customQuestions.length > 0 ? customQuestions : null,
     }),
+    timeoutMs: 38000,
   });
 }
 
@@ -231,6 +233,7 @@ export async function submitTurn(payload) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+    timeoutMs: 38000,
   });
 }
 
@@ -239,7 +242,7 @@ export async function finishInterview(payload) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    timeoutMs: 30000,
+    timeoutMs: 42000,
   });
 }
 
