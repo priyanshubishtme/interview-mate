@@ -22,6 +22,7 @@ export default function App() {
           length_minutes: 10,
           difficulty: 'mid',
           focus: 'balanced',
+          persona: 'female',
           voice: 'en-US-AriaNeural',
           resume_only: true,
         },

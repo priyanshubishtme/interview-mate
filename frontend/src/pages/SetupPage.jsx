@@ -5,9 +5,9 @@ import {
   CheckCircle2,
   FileText,
   Loader2,
-  ShieldCheck,
   Sparkles,
   Upload,
+  UserCheck,
   Volume2,
 } from 'lucide-react';
 import { parseResumeFile, parseResumeText } from '../lib/api';
@@ -21,27 +21,44 @@ const ROLE_PRESETS = [
   'Data Analyst',
   'ML Intern',
   'Product Manager',
+  'DevOps Engineer',
 ];
 
 const LENGTH_OPTIONS = [
-  { mins: 5, label: '5 min', desc: '4 focused questions' },
-  { mins: 10, label: '10 min', desc: '6 balanced questions' },
-  { mins: 20, label: '20 min', desc: '9 full-loop questions' },
+  { mins: 5, label: '5 min', desc: '4 questions' },
+  { mins: 10, label: '10 min', desc: '6 questions' },
+  { mins: 20, label: '20 min', desc: '9 questions' },
 ];
 
 const FOCUS_OPTIONS = [
   { id: 'balanced', label: 'Balanced' },
-  { id: 'project_deep_dive', label: 'Project Deep Dive' },
+  { id: 'project_deep_dive', label: 'Resume Projects' },
   { id: 'technical', label: 'Technical' },
   { id: 'behavioral', label: 'Behavioral' },
 ];
 
-const VOICE_OPTIONS = [
-  { id: 'en-US-AriaNeural', label: 'Aria (US)', hint: 'Warm & crisp' },
-  { id: 'en-US-AndrewNeural', label: 'Andrew (US)', hint: 'Calm & steady' },
-  { id: 'en-GB-SoniaNeural', label: 'Sonia (UK)', hint: 'Clear & structured' },
-  { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN)', hint: 'Natural & friendly' },
-];
+const CHARACTER_VOICES = {
+  female: {
+    label: 'Female Interviewer',
+    subtitle: 'Female 3D Particle Character',
+    image: '/models/interviewer-bust-female.jpg',
+    voices: [
+      { id: 'en-US-AriaNeural', label: 'Aria (US) · Warm & crisp' },
+      { id: 'en-GB-SoniaNeural', label: 'Sonia (UK) · Clear & structured' },
+      { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN) · Friendly & calm' },
+    ],
+  },
+  male: {
+    label: 'Male Interviewer',
+    subtitle: 'Male 3D Particle Character',
+    image: '/models/interviewer-bust-male.jpg',
+    voices: [
+      { id: 'en-US-AndrewNeural', label: 'Andrew (US) · Steady & warm' },
+      { id: 'en-US-GuyNeural', label: 'Guy (US) · Direct & clear' },
+      { id: 'en-GB-RyanNeural', label: 'Ryan (UK) · Crisp & measured' },
+    ],
+  },
+};
 
 const SAMPLE_RESUME = `Aarav Sharma
 Skills: Python, FastAPI, React, PostgreSQL, Docker, REST API, Git
@@ -60,7 +77,10 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
   const [lengthMinutes, setLengthMinutes] = useState(saved.current?.config?.length_minutes || 10);
   const [difficulty, setDifficulty] = useState(saved.current?.config?.difficulty || 'mid');
   const [focus, setFocus] = useState(saved.current?.config?.focus || 'balanced');
-  const [voice, setVoice] = useState(saved.current?.config?.voice || 'en-US-AriaNeural');
+  const [persona, setPersona] = useState(saved.current?.config?.persona || 'female');
+  const [voice, setVoice] = useState(
+    saved.current?.config?.voice || CHARACTER_VOICES[saved.current?.config?.persona || 'female'].voices[0].id,
+  );
   const [resumeOnly, setResumeOnly] = useState(
     saved.current?.config?.resume_only !== undefined ? saved.current.config.resume_only : true,
   );
@@ -99,12 +119,21 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
         length_minutes: lengthMinutes,
         difficulty,
         focus,
+        persona,
         voice,
         resume_only: resumeOnly,
       },
       resume,
     });
-  }, [role, jobDescription, lengthMinutes, difficulty, focus, voice, resumeOnly, resume]);
+  }, [role, jobDescription, lengthMinutes, difficulty, focus, persona, voice, resumeOnly, resume]);
+
+  const switchPersona = (nextPersona) => {
+    setPersona(nextPersona);
+    const available = CHARACTER_VOICES[nextPersona].voices;
+    if (!available.some((v) => v.id === voice)) {
+      setVoice(available[0].id);
+    }
+  };
 
   const handleFile = async (file) => {
     if (!file) return;
@@ -139,16 +168,13 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
     }
   };
 
-  const handleLoadSample = async () => {
-    setPasteMode(true);
-    setPasteText(SAMPLE_RESUME);
-    await handleParsePaste(SAMPLE_RESUME);
-  };
-
   const handlePreviewVoice = async () => {
     setPreviewingVoice(true);
     try {
-      await playVoicePreview(voice);
+      await playVoicePreview(
+        voice,
+        `Hi, I am your ${persona} AI interviewer. Let's walk through your experience calmly.`,
+      );
     } catch {
       // fallback silently
     } finally {
@@ -159,7 +185,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
   const handleContinue = (e) => {
     e.preventDefault();
     if (!canProceed) {
-      setParseError('Upload or paste your resume first, or toggle off Resume-Only mode below.');
+      setParseError('Upload or paste your resume first, or disable Resume-Only mode.');
       return;
     }
     onComplete({
@@ -169,12 +195,15 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
         length_minutes: Number(lengthMinutes),
         difficulty,
         focus,
+        persona,
         voice,
         resume_only: resumeOnly,
       },
       resume,
     });
   };
+
+  const activeVoices = CHARACTER_VOICES[persona].voices;
 
   return (
     <main
@@ -184,119 +213,112 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
           'radial-gradient(ellipse 65% 45% at 50% 0%, rgba(203,166,232,0.10) 0%, transparent 65%), #000000',
       }}
     >
-      <div className="mx-auto max-w-5xl">
-        {/* Clean Header */}
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/85 px-2.5 py-1 text-[11px] font-medium text-white">
-              <Sparkles size={12} className="text-[#E1F534]" /> Step 1 of 2 · Configure Interview
-            </span>
-            <h1 className="mt-4 text-[clamp(30px,4.2vw,46px)] font-normal leading-[1.08] tracking-[-0.03em]">
-              <span className="block text-white">Your role, your voice, your resume.</span>
-              <span className="block text-[#A19DAA]">No resume uploaded, no invented questions.</span>
-            </h1>
-          </div>
-          <p className="flex items-center gap-1.5 text-[12px] text-[#A19DAA]">
-            <ShieldCheck size={14} className="text-[#5FD6A8]" />
-            Only 1 free API key needed (`GEMINI_API_KEY`)
-          </p>
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-8">
+          <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
+            <Sparkles size={12} className="text-[#E1F534]" /> Step 1 of 2 · Configure Session
+          </span>
+          <h1 className="mt-3 text-[clamp(30px,4vw,44px)] font-normal leading-[1.08] tracking-[-0.03em]">
+            <span className="block text-white">Configure your mock interview.</span>
+            <span className="block text-[#A8A4B3]">Pick role, character & voice, and upload your resume.</span>
+          </h1>
         </div>
 
         <form onSubmit={handleContinue} className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-          {/* Left Column: Role, Focus, Length, Difficulty, Voice */}
-          <div className="dark-card space-y-6 p-6">
-            <div>
-              <label htmlFor="role-input" className="block text-[11px] uppercase tracking-[0.09em] text-[#A19DAA]">
-                Target Job Role
-              </label>
-              <input
-                id="role-input"
-                type="text"
-                required
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                placeholder="e.g. Junior Frontend Developer"
-                className="mt-2 w-full rounded-[10px] border border-white/10 bg-[#0b0b0e] px-4 py-3 text-[15px] text-white outline-none transition focus:border-[#CBA6E8]"
-              />
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {ROLE_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setRole(preset)}
-                    className={`rounded-[8px] px-2.5 py-1 text-[12px] transition ${
-                      role === preset
-                        ? 'bg-[#E1F534] font-medium text-[#111114]'
-                        : 'bg-[#3A383F]/60 text-white/90 hover:bg-[#3A383F]'
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid gap-5 sm:grid-cols-2">
+          {/* LEFT: Cleanly separated Role + Character/Voice cards */}
+          <div className="space-y-6">
+            {/* Block 1: Role & Session Parameters */}
+            <section className="dark-card space-y-5 p-6">
               <div>
-                <p className="text-[11px] uppercase tracking-[0.09em] text-[#A19DAA]">Length</p>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {LENGTH_OPTIONS.map((opt) => (
+                <label htmlFor="role-input" className="block text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">
+                  1. Target Job Role (pick or type any custom role)
+                </label>
+                <input
+                  id="role-input"
+                  type="text"
+                  required
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  placeholder="Type any role, e.g. Android Developer, Quant Analyst, UX Researcher..."
+                  className="mt-2 w-full rounded-[10px] border border-white/10 bg-[#0b0b0e] px-4 py-3 text-[15px] text-white outline-none transition focus:border-[#CBA6E8]"
+                />
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {ROLE_PRESETS.map((preset) => (
                     <button
-                      key={opt.mins}
+                      key={preset}
                       type="button"
-                      onClick={() => setLengthMinutes(opt.mins)}
-                      className={`rounded-[10px] border p-2.5 text-left transition ${
-                        lengthMinutes === opt.mins
-                          ? 'border-[#E1F534] bg-[#E1F534]/10 text-white'
-                          : 'border-white/10 bg-[#0b0b0e] text-[#A19DAA] hover:border-white/25'
+                      onClick={() => setRole(preset)}
+                      className={`rounded-[8px] px-2.5 py-1 text-[12px] transition ${
+                        role === preset
+                          ? 'bg-[#E1F534] font-medium text-[#111114]'
+                          : 'bg-[#3A383F]/60 text-white/90 hover:bg-[#3A383F]'
                       }`}
                     >
-                      <p className="text-[14px] font-medium tabular-nums text-white">{opt.label}</p>
-                      <p className="mt-0.5 text-[10px]">{opt.desc}</p>
+                      {preset}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.09em] text-[#A19DAA]">Difficulty</p>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {[
-                    ['junior', 'Junior'],
-                    ['mid', 'Mid'],
-                    ['senior', 'Senior'],
-                  ].map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setDifficulty(val)}
-                      className={`rounded-[10px] border px-3 py-3 text-center text-[13px] transition ${
-                        difficulty === val
-                          ? 'border-[#CBA6E8] bg-[#CBA6E8]/15 text-white'
-                          : 'border-white/10 bg-[#0b0b0e] text-[#A19DAA] hover:border-white/25'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Length</p>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    {LENGTH_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.mins}
+                        type="button"
+                        onClick={() => setLengthMinutes(opt.mins)}
+                        className={`rounded-[10px] border p-2.5 text-left transition ${
+                          lengthMinutes === opt.mins
+                            ? 'border-[#E1F534] bg-[#E1F534]/10 text-white'
+                            : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3] hover:border-white/25'
+                        }`}
+                      >
+                        <p className="text-[14px] font-medium tabular-nums text-white">{opt.label}</p>
+                        <p className="mt-0.5 text-[10px]">{opt.desc}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Difficulty</p>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    {[
+                      ['junior', 'Junior'],
+                      ['mid', 'Mid'],
+                      ['senior', 'Senior'],
+                    ].map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setDifficulty(val)}
+                        className={`rounded-[10px] border px-3 py-3 text-center text-[13px] transition ${
+                          difficulty === val
+                            ? 'border-[#CBA6E8] bg-[#CBA6E8]/15 text-white'
+                            : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3] hover:border-white/25'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Focus & Voice */}
-            <div className="grid gap-5 sm:grid-cols-2">
               <div>
-                <p className="text-[11px] uppercase tracking-[0.09em] text-[#A19DAA]">Interview Focus</p>
+                <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Focus</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {FOCUS_OPTIONS.map((f) => (
                     <button
                       key={f.id}
                       type="button"
                       onClick={() => setFocus(f.id)}
-                      className={`rounded-[8px] border px-2.5 py-1.5 text-[12px] transition ${
+                      className={`rounded-[8px] border px-3 py-1.5 text-[12px] transition ${
                         focus === f.id
                           ? 'border-[#CBA6E8] bg-[#CBA6E8]/15 text-white'
-                          : 'border-white/10 bg-[#0b0b0e] text-[#A19DAA] hover:border-white/25'
+                          : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3] hover:border-white/25'
                       }`}
                     >
                       {f.label}
@@ -306,69 +328,114 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
               </div>
 
               <div>
-                <div className="flex items-center justify-between">
-                  <p className="text-[11px] uppercase tracking-[0.09em] text-[#A19DAA]">
-                    Interviewer Voice <span className="normal-case">(free)</span>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handlePreviewVoice}
-                    disabled={previewingVoice}
-                    className="inline-flex items-center gap-1 text-[11px] text-[#E1F534] hover:underline"
-                  >
-                    <Volume2 size={12} /> {previewingVoice ? 'Playing...' : 'Preview'}
-                  </button>
-                </div>
-                <select
-                  value={voice}
-                  onChange={(e) => setVoice(e.target.value)}
-                  className="mt-2 w-full rounded-[10px] border border-white/10 bg-[#0b0b0e] px-3 py-2.5 text-[13px] text-white outline-none focus:border-[#CBA6E8]"
-                >
-                  {VOICE_OPTIONS.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.label} — {v.hint}
-                    </option>
-                  ))}
-                </select>
+                <label htmlFor="jd-input" className="block text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">
+                  Job Description <span className="normal-case">(optional)</span>
+                </label>
+                <textarea
+                  id="jd-input"
+                  rows={2}
+                  value={jobDescription}
+                  onChange={(e) => setJobDescription(e.target.value)}
+                  placeholder="Paste key responsibilities or tech stack from a real job post..."
+                  className="mt-2 w-full resize-none rounded-[10px] border border-white/10 bg-[#0b0b0e] px-4 py-2.5 text-[13px] text-white outline-none transition focus:border-[#CBA6E8]"
+                />
               </div>
-            </div>
+            </section>
 
-            <div>
-              <label htmlFor="jd-input" className="block text-[11px] uppercase tracking-[0.09em] text-[#A19DAA]">
-                Job Description <span className="normal-case">(optional)</span>
-              </label>
-              <textarea
-                id="jd-input"
-                rows={3}
-                value={jobDescription}
-                onChange={(e) => setJobDescription(e.target.value)}
-                placeholder="Paste the job posting to align follow-up questions with real role requirements..."
-                className="mt-2 w-full resize-none rounded-[10px] border border-white/10 bg-[#0b0b0e] px-4 py-3 text-[13px] text-white outline-none transition focus:border-[#CBA6E8]"
-              />
-            </div>
+            {/* Block 2: Paired Character & Neural Voice */}
+            <section className="dark-card space-y-4 p-6">
+              <div className="flex items-center justify-between">
+                <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">
+                  <UserCheck size={14} className="text-[#CBA6E8]" /> 2. AI Interviewer Character & Voice
+                </p>
+                <button
+                  type="button"
+                  onClick={handlePreviewVoice}
+                  disabled={previewingVoice}
+                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-3 py-1 text-[11px] font-medium text-[#E1F534] hover:bg-[#3A383F]"
+                >
+                  <Volume2 size={12} /> {previewingVoice ? 'Speaking...' : 'Preview Voice'}
+                </button>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(['female', 'male']).map((key) => {
+                  const item = CHARACTER_VOICES[key];
+                  const active = persona === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => switchPersona(key)}
+                      className={`flex items-center gap-3 rounded-[12px] border p-3 text-left transition ${
+                        active
+                          ? 'border-[#E1F534] bg-[#E1F534]/8'
+                          : 'border-white/10 bg-[#0b0b0e] hover:border-white/25'
+                      }`}
+                    >
+                      <img
+                        src={item.image}
+                        alt={item.label}
+                        className="h-14 w-14 shrink-0 rounded-[10px] border border-white/10 object-cover"
+                      />
+                      <div>
+                        <p className="text-[14px] font-medium text-white">{item.label}</p>
+                        <p className="mt-0.5 text-[11px] text-[#A8A4B3]">{item.subtitle}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">
+                  Voice Accent & Tone ({persona === 'female' ? 'Female' : 'Male'} · Free `edge-tts`)
+                </p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                  {activeVoices.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => setVoice(v.id)}
+                      className={`rounded-[10px] border px-3 py-2 text-left text-[12px] transition ${
+                        voice === v.id
+                          ? 'border-[#CBA6E8] bg-[#CBA6E8]/15 text-white'
+                          : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3] hover:border-white/25'
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
           </div>
 
-          {/* Right Column: Resume Upload (Required by Default!) */}
+          {/* RIGHT: Cleanly Separated Resume Upload & Verification Card */}
           <div className="flex flex-col gap-5">
-            <div className="dark-card flex-1 space-y-4 p-6">
+            <section className="dark-card flex-1 space-y-4 p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] uppercase tracking-[0.09em] text-[#A19DAA]">
-                  Resume {resumeOnly && <span className="text-[#E1F534]">· Required</span>}
+                <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">
+                  3. Resume Grounding {resumeOnly && <span className="text-[#E1F534]">· Required</span>}
                 </p>
-                <div className="flex items-center gap-3 text-[12px]">
+                <div className="flex rounded-[8px] bg-[#0b0b0e] p-0.5 text-[11px]">
                   <button
                     type="button"
-                    onClick={handleLoadSample}
-                    className="text-[#A19DAA] hover:text-white"
+                    onClick={() => setPasteMode(false)}
+                    className={`rounded-[6px] px-2.5 py-1 transition ${
+                      !pasteMode ? 'bg-[#3A383F] text-white' : 'text-[#A8A4B3]'
+                    }`}
                   >
-                    Try sample
+                    Upload File
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPasteMode((v) => !v)}
-                    className="text-[#CBA6E8] hover:underline"
+                    onClick={() => setPasteMode(true)}
+                    className={`rounded-[6px] px-2.5 py-1 transition ${
+                      pasteMode ? 'bg-[#3A383F] text-white' : 'text-[#A8A4B3]'
+                    }`}
                   >
-                    {pasteMode ? 'Upload file' : 'Paste text'}
+                    Paste Text
                   </button>
                 </div>
               </div>
@@ -386,7 +453,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                     handleFile(e.dataTransfer.files?.[0]);
                   }}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`flex cursor-pointer flex-col items-center justify-center rounded-[14px] border border-dashed px-4 py-8 text-center transition ${
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-[14px] border border-dashed px-4 py-9 text-center transition ${
                     dragOver
                       ? 'border-[#E1F534] bg-[#E1F534]/5'
                       : hasValidResume
@@ -415,27 +482,44 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                         ? `Loaded: ${resume.filename}`
                         : 'Drop PDF or DOCX resume here'}
                   </p>
-                  <p className="mt-1 text-[12px] text-[#A19DAA]">
-                    Parsed in memory · Never saved to our server
+                  <p className="mt-1 text-[12px] text-[#A8A4B3]">
+                    Parsed in memory · Never stored on our server
                   </p>
                 </div>
               ) : (
                 <div className="space-y-2.5">
                   <textarea
-                    rows={6}
+                    rows={7}
                     value={pasteText}
                     onChange={(e) => setPasteText(e.target.value)}
-                    placeholder="Paste your resume (skills, projects, experience)..."
+                    placeholder="Paste your resume text (skills, projects, work experience)..."
                     className="w-full rounded-[10px] border border-white/10 bg-[#0b0b0e] p-3 text-[13px] text-white outline-none focus:border-[#CBA6E8]"
                   />
                   <button
                     type="button"
                     onClick={() => handleParsePaste()}
                     disabled={parsing}
-                    className="inline-flex items-center gap-2 rounded-[8px] bg-[#3A383F] px-3.5 py-2 text-[12px] font-medium text-white hover:bg-[#4c4952]"
+                    className="inline-flex items-center gap-2 rounded-[8px] bg-[#E1F534] px-3.5 py-2 text-[12px] font-medium text-[#111114]"
                   >
                     {parsing && <Loader2 size={13} className="animate-spin" />}
-                    Extract Facts
+                    Extract Resume Facts
+                  </button>
+                </div>
+              )}
+
+              {!hasValidResume && (
+                <div className="flex items-center justify-between rounded-[10px] bg-[#0b0b0e] px-3.5 py-2.5 text-[12px]">
+                  <span className="text-[#A8A4B3]">Don&apos;t have a PDF handy?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPasteMode(true);
+                      setPasteText(SAMPLE_RESUME);
+                      handleParsePaste(SAMPLE_RESUME);
+                    }}
+                    className="text-[#CBA6E8] hover:underline"
+                  >
+                    Load Sample Resume
                   </button>
                 </div>
               )}
@@ -474,9 +558,9 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                           warning: null,
                         })
                       }
-                      className="text-[11px] text-[#A19DAA] hover:text-rose-300"
+                      className="text-[11px] text-[#A8A4B3] hover:text-rose-300"
                     >
-                      Remove
+                      Clear
                     </button>
                   </div>
 
@@ -506,9 +590,8 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                 </div>
               )}
 
-              {/* Explicit toggle for Resume-Only vs Role-Only */}
               <label className="flex cursor-pointer items-center justify-between gap-3 rounded-[10px] bg-[#0b0b0e] px-3.5 py-2.5 text-[12px]">
-                <span className="text-[#D4D0DC]">Strict resume-grounded questions only</span>
+                <span className="text-[#D4D0DC]">Only ask questions grounded in my resume</span>
                 <input
                   type="checkbox"
                   checked={resumeOnly}
@@ -516,7 +599,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                   className="h-4 w-4 accent-[#E1F534]"
                 />
               </label>
-            </div>
+            </section>
 
             <button
               type="submit"
@@ -524,7 +607,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
               className={`flex w-full items-center justify-center gap-2 rounded-[10px] px-6 py-3.5 text-[14px] font-medium transition ${
                 canProceed
                   ? 'bg-[#E1F534] text-[#111114] hover:brightness-95 active:scale-[0.99]'
-                  : 'cursor-not-allowed bg-[#1e1e22] text-[#A19DAA]'
+                  : 'cursor-not-allowed bg-[#1e1e22] text-[#A8A4B3]'
               }`}
             >
               {canProceed ? (
@@ -532,7 +615,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                   Continue to Device Check <ArrowRight size={16} />
                 </>
               ) : (
-                'Upload Resume to Continue'
+                'Upload or Paste Resume to Continue'
               )}
             </button>
           </div>

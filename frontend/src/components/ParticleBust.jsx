@@ -3,16 +3,15 @@ import * as THREE from 'three';
 
 /**
  * 3D Depth-Grid Human Portrait Particle Bust
- * Samples /models/interviewer-bust.jpg on a regular pixel lattice so up close
- * the points form a crisp grid of tiny glowing squares, extruded into smooth 3D
- * anatomical depth (head curvature + facial luminance relief + shoulders).
- *
- * Reads optional mutable `scrollStateRef` directly in WebGL rAF for zero React re-renders.
+ * - Supports `persona`: 'female' | 'male' matched to interviewer voice gender
+ * - Crisp square pixel lattice up close with subtle gap so individual pixels read cleanly
+ * - Supports `scrollStateRef`: { zoomProgress, shiftX, dissolve, reform }
+ *   where `dissolve` breaks apart Feature A and `reform` coalesces pixels cleanly onto Feature B.
  */
 
 const VERTEX_SHADER = `
   attribute float aSeed;
-  attribute float aRegion; // 0 = base, 1 = jaw/lower lip, 2 = upper lip, 3 = eyelids
+  attribute float aRegion; // 0 = base, 1 = lower lip/jaw, 2 = upper lip, 3 = eyes
   attribute float aDepth;
 
   uniform float uTime;
@@ -22,6 +21,7 @@ const VERTEX_SHADER = `
   uniform float uSpeakPulse;
   uniform float uThinkWave;
   uniform float uDissolve;
+  uniform float uReform;
   uniform float uHoverActive;
   uniform vec2 uMouse;
   uniform float uReducedMotion;
@@ -34,60 +34,65 @@ const VERTEX_SHADER = `
     vec3 col = color;
     float alpha = 1.0;
 
-    // Gentle, natural breathing on chest & shoulders
+    // Gentle living breath
     if (uReducedMotion < 0.5) {
-      float breath = sin(uTime * 1.3) * 0.011;
+      float breath = sin(uTime * 1.25) * 0.011;
       float shoulderMask = smoothstep(-0.28, -0.82, p.y);
       p.y += breath * shoulderMask;
       p.z += breath * 0.55 * shoulderMask;
     }
 
-    // Subtle speaking mouth & jaw articulation
+    // Expressive speaking jaw & lip articulation
     if (aRegion > 0.5 && aRegion < 1.5) {
-      p.y -= uMouthOpen * 0.052;
-      p.z += uMouthOpen * 0.014;
+      p.y -= uMouthOpen * 0.075;
+      p.z += uMouthOpen * 0.022;
     } else if (aRegion > 1.5 && aRegion < 2.5) {
-      p.y += uMouthOpen * 0.015;
+      p.y += uMouthOpen * 0.020;
+      p.z += uMouthOpen * 0.008;
     }
 
-    // Subtle eye-blink dimming
+    // Eye blink
     if (aRegion > 2.5 && uBlink > 0.01) {
-      col *= (1.0 - uBlink * 0.52);
+      col *= (1.0 - uBlink * 0.58);
     }
 
-    // Soft voice luminance pulse along face contour while AI speaks
+    // Soft voice luminance pulse along face while speaking
     if (uSpeakPulse > 0.01 && uReducedMotion < 0.5) {
-      float wave = sin(p.y * 8.0 - uTime * 7.0) * 0.5 + 0.5;
-      col = mix(col, vec3(0.95, 0.99, 0.68), uSpeakPulse * 0.14 * wave * aDepth);
+      float wave = sin(p.y * 8.0 - uTime * 7.5) * 0.5 + 0.5;
+      col = mix(col, vec3(0.95, 0.99, 0.65), uSpeakPulse * 0.16 * wave * aDepth);
     }
 
-    // Quiet contemplative lavender wave while thinking
+    // Quiet lavender thinking shimmer
     if (uThinkWave > 0.01 && uReducedMotion < 0.5) {
-      float shimmer = sin(p.x * 5.0 + uTime * 3.2) * 0.5 + 0.5;
-      col = mix(col, vec3(0.84, 0.72, 0.98), uThinkWave * 0.24 * shimmer);
+      float shimmer = sin(p.x * 4.5 + uTime * 3.0) * 0.5 + 0.5;
+      col = mix(col, vec3(0.84, 0.72, 0.98), uThinkWave * 0.25 * shimmer);
     }
 
-    // Controlled Transition 3 particle dissolve
-    if (uDissolve > 0.001 && uReducedMotion < 0.5) {
-      float d = smoothstep(0.0, 1.0, uDissolve);
-      p.x += (aSeed - 0.5) * 1.9 * d;
-      p.y -= (aSeed * 0.85 + 0.15) * d - sin(uTime * 1.6 + aSeed * 12.0) * 0.08 * d;
-      p.z += (fract(aSeed * 9.7) - 0.5) * 1.2 * d;
-      alpha *= (1.0 - smoothstep(0.45, 1.0, d) * 0.78);
+    // Pixel dissolve (Feature A exit) AND pixel reformation (Feature B entrance)
+    float scatter = max(uDissolve, uReform);
+    if (scatter > 0.001 && uReducedMotion < 0.5) {
+      float stagger = clamp((scatter - aSeed * 0.28) / 0.72, 0.0, 1.0);
+      float s = stagger * stagger * (3.0 - 2.0 * stagger);
+      float dir = uReform > uDissolve ? 1.0 : -1.0;
+      p.x += (aSeed - 0.5) * 2.2 * s * dir;
+      p.y += (fract(aSeed * 5.3) - 0.42) * 1.45 * s + sin(uTime * 1.8 + aSeed * 14.0) * 0.08 * s;
+      p.z += (fract(aSeed * 11.7) - 0.5) * 1.5 * s;
+      col = mix(col, vec3(0.88, 0.96, 0.25), s * 0.35);
+      alpha *= (1.0 - smoothstep(0.55, 1.0, s) * 0.75);
     }
 
     vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
     vec4 clipPos = projectionMatrix * mvPos;
 
-    // Tiny velvet hover shimmer only (zero harsh scatter displacement!)
+    // Gentle normal shimmer near pointer on landing (zero chaotic scattering)
     if (uHoverActive > 0.01 && uReducedMotion < 0.5) {
       vec2 ndc = clipPos.xy / max(0.001, clipPos.w);
       float dist = distance(ndc, uMouse);
-      float glow = smoothstep(0.26, 0.0, dist) * uHoverActive;
-      p.z += glow * 0.028;
+      float glow = smoothstep(0.24, 0.0, dist) * uHoverActive;
+      p.z += glow * 0.025;
       mvPos = modelViewMatrix * vec4(p, 1.0);
       clipPos = projectionMatrix * mvPos;
-      col = mix(col, vec3(0.92, 0.99, 0.45), glow * 0.28);
+      col = mix(col, vec3(0.92, 0.99, 0.45), glow * 0.26);
     }
 
     gl_Position = clipPos;
@@ -103,17 +108,17 @@ const FRAGMENT_SHADER = `
   varying float vAlpha;
 
   void main() {
-    // Crisp micro-square grid pixels with clean anti-aliased edge
+    // Razor-crisp micro-square pixel grid with delicate border gap
     vec2 uv = abs(gl_PointCoord - 0.5) * 2.0;
     float box = max(uv.x, uv.y);
-    if (box > 1.0) discard;
-    float core = 1.0 - smoothstep(0.55, 1.0, box);
+    if (box > 0.92) discard;
+    float core = 1.0 - smoothstep(0.68, 0.92, box);
     gl_FragColor = vec4(vColor, core * 0.95 * vAlpha);
   }
 `;
 
 function buildAmbientDust() {
-  const count = 90;
+  const count = 80;
   const pos = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     pos[i * 3] = (Math.random() - 0.5) * 10;
@@ -126,8 +131,8 @@ function buildAmbientDust() {
 }
 
 function buildPortraitPointsFromImage(img, isLowPower) {
-  const cols = isLowPower ? 128 : 208;
-  const rows = isLowPower ? 128 : 208;
+  const cols = isLowPower ? 124 : 204;
+  const rows = isLowPower ? 124 : 204;
 
   const canvas = document.createElement('canvas');
   canvas.width = cols;
@@ -154,7 +159,7 @@ function buildPortraitPointsFromImage(img, isLowPower) {
   };
 
   for (let iy = 0; iy < rows; iy++) {
-    const v = 1 - iy / (rows - 1); // 1 top -> 0 bottom
+    const v = 1 - iy / (rows - 1);
     const y = (v - 0.5) * 2.55;
 
     for (let ix = 0; ix < cols; ix++) {
@@ -164,30 +169,24 @@ function buildPortraitPointsFromImage(img, isLowPower) {
       const idx = (iy * cols + ix) * 4;
       const lum = (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
 
-      // Also detect human bust region (shoulders are darker charcoal in photo)
       const inShoulderBox = v < 0.36 && Math.abs(x) < 1.18;
       const minThreshold = inShoulderBox ? 0.032 : 0.055;
       if (lum < minThreshold) continue;
 
-      // True 3D sculptural relief: smooth cylindrical head/shoulder wrap + facial luminance relief
       const headCurve = Math.max(0, 1 - Math.pow(x / 0.68, 2));
       const shoulderWrap = Math.max(0, 1 - Math.pow(x / 1.15, 2));
       const isFace = smoothstep(0.32, 0.45, v);
       const wrapZ = headCurve * 0.46 * isFace + shoulderWrap * 0.32 * (1 - isFace);
-
-      // Subtle nose/cheek/lip protrusion from studio lighting luminance
       const reliefZ = Math.pow(lum, 0.9) * 0.32;
       const z = wrapZ + reliefZ - 0.18;
 
-      // Region tagging for natural subtle animation (aligned to interviewer-bust.jpg)
       let region = 0;
-      if (Math.abs(x) < 0.20 && v >= 0.35 && v <= 0.44) {
-        region = v < 0.405 ? 1 : 2; // 1 = lower lip/chin jaw, 2 = upper lip
-      } else if (v >= 0.53 && v <= 0.59 && (Math.abs(x - 0.16) < 0.095 || Math.abs(x + 0.16) < 0.095)) {
-        region = 3; // eyes
+      if (Math.abs(x) < 0.20 && v >= 0.35 && v <= 0.445) {
+        region = v < 0.405 ? 1 : 2;
+      } else if (v >= 0.525 && v <= 0.59 && (Math.abs(x - 0.16) < 0.095 || Math.abs(x + 0.16) < 0.095)) {
+        region = 3;
       }
 
-      // Color gradient: lavender -> crisp white on face, fading smoothly to lime across shoulders
       const lit = smoothstep(0.05, 0.92, lum);
       const shoulderLime = 1 - smoothstep(0.18, 0.34, v);
       const neckFade = 1 - smoothstep(0.28, 0.42, v);
@@ -195,14 +194,12 @@ function buildPortraitPointsFromImage(img, isLowPower) {
       tmp.copy(cDeep).lerp(cLavender, Math.min(1, 0.35 + Math.pow(lit, 0.7) * 0.75));
       tmp.lerp(cWhite, Math.pow(lit, 1.8) * 0.88 * (1 - shoulderLime * 0.82));
 
-      // Boost dark crew-neck shoulder silhouette luminance into glowing lime (#E1F534)
       if (neckFade > 0.02) {
         const boostedShoulder = Math.pow(lum, 0.46);
         const limeTarget = cLime.clone().multiplyScalar(0.58 + boostedShoulder * 0.75);
         tmp.lerp(limeTarget, shoulderLime * 0.90 + (neckFade - shoulderLime) * 0.38);
       }
 
-      // Soft bottom vignette edge
       const bottomEdge = smoothstep(0.03, 0.16, v);
       tmp.multiplyScalar(0.45 + 0.55 * bottomEdge);
 
@@ -225,10 +222,11 @@ function buildPortraitPointsFromImage(img, isLowPower) {
 
 export default function ParticleBust({
   className = '',
+  persona = 'female', // 'female' | 'male'
   mode = 'landing', // 'landing' | 'interview'
   state = 'ready', // 'ready' | 'listening' | 'thinking' | 'speaking'
   mouthOpenRef = null,
-  scrollStateRef = null, // { zoomProgress, shiftX, dissolve } updated at 60fps without React re-renders
+  scrollStateRef = null,
 }) {
   const containerRef = useRef(null);
   const propsRef = useRef({ mode, state });
@@ -275,7 +273,7 @@ export default function ParticleBust({
       color: 0xcba6e8,
       size: 0.022,
       transparent: true,
-      opacity: 0.25,
+      opacity: 0.24,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
@@ -290,6 +288,7 @@ export default function ParticleBust({
       uSpeakPulse: { value: 0 },
       uThinkWave: { value: 0 },
       uDissolve: { value: 0 },
+      uReform: { value: 0 },
       uHoverActive: { value: mode === 'interview' ? 0 : 1 },
       uMouse: { value: new THREE.Vector2(99, 99) },
       uReducedMotion: { value: prefersReduced ? 1 : 0 },
@@ -317,7 +316,7 @@ export default function ParticleBust({
       portraitPoints = new THREE.Points(portraitGeo, material);
       scene.add(portraitPoints);
     };
-    img.src = '/models/interviewer-bust.jpg';
+    img.src = persona === 'male' ? '/models/interviewer-bust-male.jpg' : '/models/interviewer-bust-female.jpg';
 
     const mouseTarget = new THREE.Vector2(99, 99);
     const gazeTarget = { x: 0, y: 0 };
@@ -357,9 +356,10 @@ export default function ParticleBust({
     let smoothZoom = 0;
     let smoothShiftX = 0;
     let smoothDissolve = 0;
+    let smoothReform = 0;
     let smoothYaw = 0;
     let smoothPitch = 0;
-    let nextBlinkAt = 2.8;
+    let nextBlinkAt = 2.6;
 
     const animate = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -367,19 +367,17 @@ export default function ParticleBust({
       uniforms.uTime.value += dt;
       const t = uniforms.uTime.value;
 
-      // Natural blinking cycle
       if (!prefersReduced) {
-        if (t > nextBlinkAt + 0.18) {
-          nextBlinkAt = t + 3.2 + Math.random() * 2.8;
+        if (t > nextBlinkAt + 0.17) {
+          nextBlinkAt = t + 3.0 + Math.random() * 2.6;
           uniforms.uBlink.value = 0;
         } else if (t >= nextBlinkAt) {
-          const p = (t - nextBlinkAt) / 0.18;
-          uniforms.uBlink.value = Math.sin(p * Math.PI);
+          uniforms.uBlink.value = Math.sin(((t - nextBlinkAt) / 0.17) * Math.PI);
         }
       }
 
       const cur = propsRef.current;
-      const sState = scrollStateRef?.current || { zoomProgress: 0, shiftX: 0, dissolve: 0 };
+      const sState = scrollStateRef?.current || { zoomProgress: 0, shiftX: 0, dissolve: 0, reform: 0 };
 
       const targetMouth = mouthOpenRef ? mouthOpenRef.current || 0 : 0;
       smoothMouth += (targetMouth - smoothMouth) * Math.min(1, dt * 16);
@@ -393,33 +391,34 @@ export default function ParticleBust({
       const damp = 1 - Math.pow(1 - 0.14, dt * 60);
       smoothZoom += (sState.zoomProgress - smoothZoom) * damp;
       smoothShiftX += (sState.shiftX - smoothShiftX) * damp;
-      smoothDissolve += (sState.dissolve - smoothDissolve) * damp;
+      smoothDissolve += ((sState.dissolve || 0) - smoothDissolve) * damp;
+      smoothReform += ((sState.reform || 0) - smoothReform) * damp;
       uniforms.uDissolve.value = smoothDissolve;
-      uniforms.uHoverActive.value = cur.mode === 'interview' ? 0 : 1 - smoothDissolve * 0.6;
+      uniforms.uReform.value = smoothReform;
+      uniforms.uHoverActive.value = cur.mode === 'interview' ? 0 : 1 - Math.max(smoothDissolve, smoothReform) * 0.6;
 
       uniforms.uMouse.value.lerp(mouseTarget, Math.min(1, dt * 7));
 
-      // Smooth camera zoom into face
-      const camZ = 4.35 - smoothZoom * 1.95;
-      const camY = 0.04 + smoothZoom * 0.24;
+      const camZ = 4.35 - smoothZoom * 1.85;
+      const camY = 0.04 + smoothZoom * 0.22;
       camera.position.set(0, camY, camZ);
-      uniforms.uPointSize.value = (isLowPower ? 3.2 : 2.9) + smoothZoom * 1.45;
+      uniforms.uPointSize.value = (isLowPower ? 3.2 : 2.95) + smoothZoom * 1.55;
 
       if (portraitPoints) {
-        portraitPoints.position.x = smoothShiftX * (1.12 - smoothZoom * 0.22);
+        portraitPoints.position.x = smoothShiftX * (1.22 - smoothZoom * 0.15);
         portraitPoints.position.y = -0.02 + smoothZoom * 0.05;
 
         if (!prefersReduced) {
           if (cur.mode === 'interview') {
             const calmYaw = Math.sin(t * 0.32) * 0.045;
-            const speakNod = cur.state === 'speaking' ? Math.sin(t * 2.4) * 0.018 : 0;
+            const speakNod = cur.state === 'speaking' ? Math.sin(t * 2.5) * 0.022 : 0;
             smoothYaw += (calmYaw - smoothYaw) * Math.min(1, dt * 3);
             smoothPitch += (speakNod - smoothPitch) * Math.min(1, dt * 4);
           } else {
-            const idleYaw = Math.sin(t * 0.28) * 0.14;
-            const sideAngle = smoothShiftX * -0.18;
-            const targetYaw = idleYaw + sideAngle + gazeTarget.x * 0.12;
-            const targetPitch = -gazeTarget.y * 0.07;
+            const idleYaw = Math.sin(t * 0.26) * 0.13;
+            const sideAngle = smoothShiftX * -0.16;
+            const targetYaw = idleYaw + sideAngle + gazeTarget.x * 0.11;
+            const targetPitch = -gazeTarget.y * 0.06;
             smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 3.5);
             smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 3.5);
           }
@@ -453,11 +452,10 @@ export default function ParticleBust({
         el.removeChild(renderer.domElement);
       }
     };
-  }, [mode, mouthOpenRef, scrollStateRef]);
+  }, [persona, mode, mouthOpenRef, scrollStateRef]);
 
   return (
     <div className={`relative overflow-hidden ${className}`}>
-      {/* Deep quiet studio halo behind portrait */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{

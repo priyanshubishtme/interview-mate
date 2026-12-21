@@ -132,35 +132,59 @@ export function createSpeaker() {
       }
 
       return await new Promise((resolve) => {
+        let finished = false;
+        const finishOnce = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(safetyTimer);
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          if (onMouthUpdate) onMouthUpdate(0);
+          if (onEnd) onEnd();
+          resolve();
+        };
+
         const utter = new SpeechSynthesisUtterance(text);
         utter.rate = 1.0;
         utter.pitch = 1.0;
+        if (voice && window.speechSynthesis.getVoices) {
+          const voices = window.speechSynthesis.getVoices();
+          const wantFemale = /Aria|Sonia|Neerja/i.test(voice);
+          const match = voices.find((v) =>
+            wantFemale
+              ? /female|aria|zira|samantha|sonia|neerja|google us english/i.test(v.name)
+              : /male|andrew|guy|david|ryan|daniel/i.test(v.name),
+          );
+          if (match) utter.voice = match;
+        }
 
         let pulsePhase = 0;
         const animateMouth = () => {
-          if (cancelled) return;
-          pulsePhase += 0.22;
-          const val = 0.2 + Math.abs(Math.sin(pulsePhase)) * 0.55;
+          if (cancelled || finished) return;
+          pulsePhase += 0.24;
+          const val = 0.22 + Math.abs(Math.sin(pulsePhase)) * 0.58;
           if (onMouthUpdate) onMouthUpdate(val);
           rafId = requestAnimationFrame(animateMouth);
         };
 
+        // Safety timer guards against Chrome speechSynthesis hung onend bug
+        const estMs = Math.max(3500, Math.min(22000, text.split(/\s+/).length * 460 + 2500));
+        const safetyTimer = setTimeout(finishOnce, estMs);
+
         utter.onstart = () => {
-          if (!cancelled) rafId = requestAnimationFrame(animateMouth);
+          if (!cancelled && !finished) rafId = requestAnimationFrame(animateMouth);
         };
-        utter.onend = () => {
-          if (rafId) cancelAnimationFrame(rafId);
-          if (onMouthUpdate) onMouthUpdate(0);
-          if (onEnd) onEnd();
-          resolve();
-        };
-        utter.onerror = () => {
-          if (rafId) cancelAnimationFrame(rafId);
-          if (onMouthUpdate) onMouthUpdate(0);
-          if (onEnd) onEnd();
-          resolve();
-        };
-        window.speechSynthesis.speak(utter);
+        utter.onend = finishOnce;
+        utter.onerror = finishOnce;
+
+        try {
+          if (!finished && !rafId) rafId = requestAnimationFrame(animateMouth);
+          window.speechSynthesis.speak(utter);
+        } catch {
+          finishOnce();
+        }
       });
     }
   }

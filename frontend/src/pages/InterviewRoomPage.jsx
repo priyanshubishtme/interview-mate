@@ -26,6 +26,14 @@ function fmtTimer(sec) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+function isWindowFullscreen() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return false;
+  return (
+    Boolean(document.fullscreenElement) ||
+    window.innerHeight >= window.screen.height - 8
+  );
+}
+
 export default function InterviewRoomPage({
   setupData,
   recordingMode = 'camera',
@@ -39,8 +47,8 @@ export default function InterviewRoomPage({
   const streamRef = useRef(null);
   const modelsRef = useRef(null);
   const recognitionRef = useRef(null);
-  const mediaRecorderRef = useRef(null);
-  const audioChunksRef = useRef([]);
+  const turnRecorderRef = useRef(null);
+  const turnAudioChunksRef = useRef([]);
   const sessionRecorderRef = useRef(null);
   const sessionChunksRef = useRef([]);
   const screenStreamRef = useRef(null);
@@ -55,10 +63,16 @@ export default function InterviewRoomPage({
   const turnStartSecRef = useRef(0);
   const finishingRef = useRef(false);
   const phaseRef = useRef('initializing');
+  const finalTranscriptRef = useRef('');
+  const sttDisabledRef = useRef(!isSpeechRecognitionSupported());
+  const wasFullscreenRef = useRef(isWindowFullscreen());
+  const setupRef = useRef(setupData);
+  setupRef.current = setupData;
 
   const [phase, setPhase] = useState('initializing'); // initializing | speaking | listening | thinking | finishing | error
   phaseRef.current = phase;
-  const [session, setSession] = useState(null); // { session_id, questions, provider, demo_mode, notice }
+
+  const [session, setSession] = useState(null);
   const [qIndex, setQIndex] = useState(0);
   const [followupsUsed, setFollowupsUsed] = useState(0);
   const [isFollowup, setIsFollowup] = useState(false);
@@ -70,17 +84,21 @@ export default function InterviewRoomPage({
   const [showTypedBox, setShowTypedBox] = useState(false);
   const [showCaptions, setShowCaptions] = useState(true);
   const [micMuted, setMicMuted] = useState(false);
+  const [micBars, setMicBars] = useState(() => new Array(10).fill(12));
   const [history, setHistory] = useState([]);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [ttsProvider, setTtsProvider] = useState('');
-  const [isFullscreen, setIsFullscreen] = useState(true);
+  const [sttNotice, setSttNotice] = useState('');
+  const [fullscreenExitedWarning, setFullscreenExitedWarning] = useState(false);
   const [noFaceWarning, setNoFaceWarning] = useState(false);
   const [silenceSec, setSilenceSec] = useState(0);
   const [faceLiveOk, setFaceLiveOk] = useState(false);
   const [bannerError, setBannerError] = useState(null);
   const [cameraError, setCameraError] = useState('');
   const [isRecordingLocal, setIsRecordingLocal] = useState(false);
-  const [usingFallbackStt, setUsingFallbackStt] = useState(!isSpeechRecognitionSupported());
+
+  const totalQ = session?.questions?.length || 6;
+  const persona = setupData?.config?.persona || (/Andrew|Guy|Ryan/i.test(setupData?.config?.voice || '') ? 'male' : 'female');
 
   const logEvent = useCallback((type, detail) => {
     detectionLogRef.current.push({
@@ -90,9 +108,6 @@ export default function InterviewRoomPage({
     });
   }, []);
 
-  const totalQ = session?.questions?.length || 6;
-
-  // Sync status & top nav pill meta
   useEffect(() => {
     const mapped =
       phase === 'speaking'
@@ -121,23 +136,29 @@ export default function InterviewRoomPage({
     return () => clearInterval(id);
   }, []);
 
-  // Fullscreen listener
+  // Truthful Fullscreen tracking (zero false alarms on F11 or non-gesture entry!)
   useEffect(() => {
-    const onFs = () => {
-      const active = Boolean(document.fullscreenElement);
-      setIsFullscreen(active);
-      if (!active) logEvent('fullscreen_exit', 'Exited fullscreen mode');
+    const checkFs = () => {
+      const active = isWindowFullscreen();
+      if (active) {
+        wasFullscreenRef.current = true;
+        setFullscreenExitedWarning(false);
+      } else if (wasFullscreenRef.current) {
+        setFullscreenExitedWarning(true);
+        logEvent('fullscreen_exit', 'Exited fullscreen mode');
+      }
     };
-    document.addEventListener('fullscreenchange', onFs);
-    document.documentElement.requestFullscreen?.().catch(() => setIsFullscreen(false));
+    document.addEventListener('fullscreenchange', checkFs);
+    window.addEventListener('resize', checkFs);
     return () => {
-      document.removeEventListener('fullscreenchange', onFs);
+      document.removeEventListener('fullscreenchange', checkFs);
+      window.removeEventListener('resize', checkFs);
       if (document.fullscreenElement) {
         document.exitFullscreen?.().catch(() => {});
       }
       if (onMetaChange) onMetaChange(null);
     };
-  }, [onMetaChange]);
+  }, [logEvent, onMetaChange]);
 
   const stopListening = useCallback(() => {
     if (recognitionRef.current) {
@@ -151,9 +172,9 @@ export default function InterviewRoomPage({
       }
       recognitionRef.current = null;
     }
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+    if (turnRecorderRef.current && turnRecorderRef.current.state !== 'inactive') {
       try {
-        mediaRecorderRef.current.stop();
+        turnRecorderRef.current.stop();
       } catch {
         // ignore
       }
@@ -161,85 +182,101 @@ export default function InterviewRoomPage({
   }, []);
 
   const startListening = useCallback(() => {
+    stopListening();
     setBannerError(null);
+    finalTranscriptRef.current = '';
     setFinalAnswer('');
     setInterimText('');
     setSilenceSec(0);
     turnStartSecRef.current = (Date.now() - startClockRef.current) / 1000;
     speechTrackerRef.current.start();
     visionTrackerRef.current.reset();
+    phaseRef.current = 'listening';
     setPhase('listening');
 
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRec && !usingFallbackStt) {
+    // Always capture crisp per-turn audio clip on a cloned track for STT fallback
+    if (streamRef.current && window.MediaRecorder && streamRef.current.getAudioTracks().length > 0) {
       try {
-        const rec = new SpeechRec();
-        rec.continuous = true;
-        rec.interimResults = true;
-        rec.lang = 'en-US';
+        const clonedAudio = new MediaStream(streamRef.current.getAudioTracks().map((t) => t.clone()));
+        turnAudioChunksRef.current = [];
+        const mr = new MediaRecorder(clonedAudio);
+        mr.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) turnAudioChunksRef.current.push(ev.data);
+        };
+        mr.onstop = () => clonedAudio.getTracks().forEach((t) => t.stop());
+        mr.start(500);
+        turnRecorderRef.current = mr;
+      } catch {
+        // continue with live SpeechRecognition / typed box
+      }
+    }
 
-        let accumulated = '';
-        rec.onresult = (event) => {
-          let interim = '';
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            const transcript = event.results[i][0].transcript;
-            if (event.results[i].isFinal) {
-              accumulated += `${transcript} `;
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRec && !sttDisabledRef.current) {
+      try {
+        const launchRecognizer = () => {
+          if (phaseRef.current !== 'listening') return;
+          const rec = new SpeechRec();
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.lang = 'en-US';
+
+          rec.onresult = (event) => {
+            let newFinals = '';
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const text = event.results[i][0]?.transcript || '';
+              if (event.results[i].isFinal) {
+                newFinals += `${text} `;
+              } else {
+                interim += text;
+              }
+            }
+            if (newFinals) {
+              finalTranscriptRef.current = `${finalTranscriptRef.current} ${newFinals}`.trim();
+              setFinalAnswer(finalTranscriptRef.current);
+            }
+            setInterimText(interim.trim());
+            setSilenceSec(0);
+          };
+
+          rec.onerror = (ev) => {
+            if (ev.error === 'no-speech' || ev.error === 'aborted') return;
+            if (ev.error === 'not-allowed') {
+              setBannerError({
+                kind: 'permission',
+                title: 'Microphone permission needed',
+                message: 'Enable microphone access in Chrome/Edge or use the typed answer box below.',
+              });
+              setShowTypedBox(true);
             } else {
-              interim += transcript;
+              // e.g., network / service-not-allowed in Brave or restricted environments
+              sttDisabledRef.current = true;
+              setSttNotice('Browser live-caption service unavailable here — audio is still processed and Whisper/text fallback is ready.');
+              setShowTypedBox(true);
             }
-          }
-          setFinalAnswer(accumulated.trim());
-          setInterimText(interim.trim());
-          setSilenceSec(0);
-        };
-        rec.onerror = (ev) => {
-          if (ev.error === 'not-allowed') {
-            setBannerError({
-              kind: 'permission',
-              title: 'Microphone blocked',
-              message: 'Allow microphone access in browser settings or type your answer below.',
-            });
-          } else if (ev.error === 'network' || ev.error === 'service-not-allowed') {
-            setUsingFallbackStt(true);
-            setShowTypedBox(true);
-          }
-        };
-        rec.onend = () => {
-          // Keep live listening active until user clicks Done Speaking
-          if (recognitionRef.current === rec) {
-            try {
-              rec.start();
-            } catch {
-              // ignore
+          };
+
+          rec.onend = () => {
+            if (recognitionRef.current === rec && phaseRef.current === 'listening' && !sttDisabledRef.current) {
+              setTimeout(launchRecognizer, 150);
             }
-          }
+          };
+
+          recognitionRef.current = rec;
+          rec.start();
         };
-        recognitionRef.current = rec;
-        rec.start();
+
+        launchRecognizer();
         return;
       } catch {
-        setUsingFallbackStt(true);
+        sttDisabledRef.current = true;
       }
     }
 
-    // Fallback MediaRecorder for non-Chromium browsers
-    if (streamRef.current && window.MediaRecorder) {
-      try {
-        audioChunksRef.current = [];
-        const mr = new MediaRecorder(streamRef.current);
-        mr.ondataavailable = (ev) => {
-          if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
-        };
-        mr.start();
-        mediaRecorderRef.current = mr;
-      } catch {
-        setShowTypedBox(true);
-      }
-    } else {
-      setShowTypedBox(true);
-    }
-  }, [usingFallbackStt]);
+    // No SpeechRecognition support -> keep typed box handy + Whisper fallback if Groq key exists
+    setShowTypedBox(true);
+  }, [stopListening]);
 
   const speakQuestion = useCallback(
     async (text) => {
@@ -247,12 +284,13 @@ export default function InterviewRoomPage({
       setCurrentQuestion(text);
       setCaptionText(text);
       setInterimText('');
+      phaseRef.current = 'speaking';
       setPhase('speaking');
 
       if (!speakerRef.current) speakerRef.current = createSpeaker();
       logEvent('interviewer_speaking', `Interviewer speaking: "${text.slice(0, 56)}${text.length > 56 ? '...' : ''}"`);
       await speakerRef.current.speak(text, {
-        voice: setupData?.config?.voice || 'en-US-AriaNeural',
+        voice: setupRef.current?.config?.voice || 'en-US-AriaNeural',
         onProvider: (p) => setTtsProvider(p),
         onMouthUpdate: (val) => {
           mouthOpenRef.current = val;
@@ -265,10 +303,15 @@ export default function InterviewRoomPage({
         },
       });
     },
-    [logEvent, setupData?.config?.voice, startListening, stopListening],
+    [logEvent, startListening, stopListening],
   );
 
-  // Initialize camera, MediaPipe, mic analyser, and question plan
+  // Store latest callbacks in refs so main boot effect runs EXACTLY ONCE!
+  const speakQuestionRef = useRef(speakQuestion);
+  speakQuestionRef.current = speakQuestion;
+  const stopListeningRef = useRef(stopListening);
+  stopListeningRef.current = stopListening;
+
   useEffect(() => {
     let cancelled = false;
     let visionTimer = null;
@@ -276,11 +319,10 @@ export default function InterviewRoomPage({
     let audioCtx = null;
 
     const boot = async () => {
-      // 1. Camera + Mic stream
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
-          audio: { echoCancellation: true, noiseSuppression: true },
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         });
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
@@ -292,7 +334,7 @@ export default function InterviewRoomPage({
           await videoRef.current.play().catch(() => {});
         }
 
-        // Start optional local recording (100% browser memory -> IndexedDB, never uploaded!)
+        // Local WebM session recording (at most 1 video kept locally in IndexedDB)
         if (recordingMode !== 'off' && window.MediaRecorder) {
           try {
             let recordStream = stream;
@@ -302,11 +344,10 @@ export default function InterviewRoomPage({
                 audio: true,
               });
               screenStreamRef.current = displayStream;
-              const combinedTracks = [
+              recordStream = new MediaStream([
                 ...displayStream.getVideoTracks(),
                 ...stream.getAudioTracks(),
-              ];
-              recordStream = new MediaStream(combinedTracks);
+              ]);
             }
             const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
               ? 'video/webm;codecs=vp9,opus'
@@ -323,29 +364,42 @@ export default function InterviewRoomPage({
             setIsRecordingLocal(true);
             logEvent('recording_started', `Local ${recordingMode} recording started`);
           } catch {
-            logEvent('recording_skipped', 'Local recording permission declined; continuing without video capture');
+            logEvent('recording_skipped', 'Local recording skipped; audio/transcript metrics still saved');
           }
         }
 
-        // Local RMS analyser for pause & voice steadiness signals
+        // Real-time Web Audio RMS + 10-band visualizer
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const src = audioCtx.createMediaStreamSource(stream);
         const analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 512;
+        analyser.fftSize = 256;
         src.connect(analyser);
-        const buf = new Uint8Array(analyser.fftSize);
-        const tickMic = () => {
+        const timeBuf = new Uint8Array(analyser.fftSize);
+        const freqBuf = new Uint8Array(analyser.frequencyBinCount);
+
+        let lastBarUpdate = 0;
+        const tickMic = (now) => {
           if (cancelled) return;
-          analyser.getByteTimeDomainData(buf);
+          analyser.getByteTimeDomainData(timeBuf);
           let sumSq = 0;
-          for (let i = 0; i < buf.length; i++) {
-            const v = (buf[i] - 128) / 128;
+          for (let i = 0; i < timeBuf.length; i++) {
+            const v = (timeBuf[i] - 128) / 128;
             sumSq += v * v;
           }
-          const rms = Math.sqrt(sumSq / buf.length);
+          const rms = Math.sqrt(sumSq / timeBuf.length);
           const idleSec = speechTrackerRef.current.pushLevel(rms);
           if (phaseRef.current === 'listening') {
             setSilenceSec(Math.floor(idleSec));
+            if (now - lastBarUpdate > 75) {
+              lastBarUpdate = now;
+              analyser.getByteFrequencyData(freqBuf);
+              const bars = [];
+              for (let b = 0; b < 10; b++) {
+                const raw = freqBuf[b * 3 + 1] || 0;
+                bars.push(Math.max(12, Math.min(100, Math.round((raw / 180) * 100))));
+              }
+              setMicBars(bars);
+            }
           }
           micRaf = requestAnimationFrame(tickMic);
         };
@@ -353,12 +407,11 @@ export default function InterviewRoomPage({
       } catch (err) {
         setCameraError(
           err.name === 'NotAllowedError'
-            ? 'Camera/microphone permission was denied. You can still complete the interview with text answers.'
+            ? 'Camera/microphone permission was denied. You can still reply via text below.'
             : 'Camera unavailable — body language metrics will be marked Not measured.',
         );
       }
 
-      // 2. Load MediaPipe locally (non-blocking)
       loadVisionModels()
         .then((models) => {
           modelsRef.current = models;
@@ -377,15 +430,13 @@ export default function InterviewRoomPage({
         visionTrackerRef.current.push(sample);
         if (sample.brightness !== null && sample.brightness < 45 && !prevDimRef.current) {
           prevDimRef.current = true;
-          logEvent('dim_lighting', `Dim lighting detected (${sample.brightness}/255)`);
+          logEvent('dim_lighting', `Dim lighting (${sample.brightness}/255)`);
         } else if (sample.brightness !== null && sample.brightness >= 55 && prevDimRef.current) {
           prevDimRef.current = false;
           logEvent('lighting_ok', `Lighting recovered (${sample.brightness}/255)`);
         }
         if (sample.faceDetected) {
-          if (noFaceSinceRef.current) {
-            logEvent('face_recovered', 'Candidate face back in frame');
-          }
+          if (noFaceSinceRef.current) logEvent('face_recovered', 'Face centered in frame');
           noFaceSinceRef.current = null;
           setNoFaceWarning(false);
           setFaceLiveOk(sample.framingOk);
@@ -393,30 +444,27 @@ export default function InterviewRoomPage({
           setFaceLiveOk(false);
           if (!noFaceSinceRef.current) noFaceSinceRef.current = Date.now();
           if (Date.now() - noFaceSinceRef.current > 2500) {
-            if (!noFaceWarning) {
-              logEvent('face_lost', 'Face left webcam frame (>2.5s)');
-            }
+            if (!noFaceWarning) logEvent('face_lost', 'Face left frame (>2.5s)');
             setNoFaceWarning(true);
           }
         }
       }, 450);
 
-      // 3. Generate grounded question plan
       try {
-        const res = await startInterview(setupData.config, setupData.resume);
+        const res = await startInterview(setupRef.current.config, setupRef.current.resume);
         if (cancelled) return;
         setSession(res);
         setQIndex(0);
         setFollowupsUsed(0);
         setIsFollowup(false);
         const firstText = `${res.opening_message} ${res.questions[0]?.text || ''}`.trim();
-        await speakQuestion(firstText);
+        await speakQuestionRef.current(firstText);
       } catch (err) {
         if (cancelled) return;
         setBannerError({
           kind: 'error',
-          title: 'Could not reach backend',
-          message: err.message || 'Check that FastAPI is running on port 8000.',
+          title: 'Could not start interview',
+          message: err.message || 'Check that FastAPI is running on port 8000 and your resume is uploaded.',
         });
         setPhase('error');
       }
@@ -427,7 +475,7 @@ export default function InterviewRoomPage({
     return () => {
       cancelled = true;
       finishingRef.current = true;
-      stopListening();
+      stopListeningRef.current();
       if (speakerRef.current) speakerRef.current.stop(() => { mouthOpenRef.current = 0; });
       if (visionTimer) clearInterval(visionTimer);
       if (micRaf) cancelAnimationFrame(micRaf);
@@ -448,17 +496,17 @@ export default function InterviewRoomPage({
         streamRef.current = null;
       }
     };
-  }, [setupData, speakQuestion, stopListening]);
+  }, [logEvent, recordingMode]);
 
   const handleFinishSession = useCallback(
     async (turnsToScore) => {
       finishingRef.current = true;
       stopListening();
       if (speakerRef.current) speakerRef.current.stop(() => { mouthOpenRef.current = 0; });
+      phaseRef.current = 'finishing';
       setPhase('finishing');
-      setCaptionText('Saving local recording & scoring interview...');
+      setCaptionText('Saving single local recording & scoring interview...');
 
-      // Gracefully finalize local .webm recording blob
       let videoBlob = null;
       if (sessionRecorderRef.current && sessionRecorderRef.current.state !== 'inactive') {
         videoBlob = await new Promise((resolve) => {
@@ -486,60 +534,72 @@ export default function InterviewRoomPage({
         const totalDurationSec = (Date.now() - startClockRef.current) / 1000;
         const report = await finishInterview({
           session_id: session?.session_id || 'local-session',
-          config: setupData.config,
-          resume: setupData.resume,
+          config: setupRef.current.config,
+          resume: setupRef.current.resume,
           turns: turnsToScore,
           total_duration_sec: totalDurationSec,
         });
         saveReport(report);
-        // Save full recording + transcript + detection log into local IndexedDB vault
         try {
-          await saveSessionRecord({
-            session_id: report.session_id,
-            role: report.role,
-            difficulty: report.difficulty,
-            length_minutes: report.length_minutes,
-            duration_sec: totalDurationSec,
-            recording_type: videoBlob ? recordingMode : 'none',
-            video_blob: videoBlob,
-            tts_voice: setupData?.config?.voice || ttsProvider || 'default',
-            turns: turnsToScore,
-            detection_log: detectionLogRef.current,
-            report,
-          });
+          await saveSessionRecord(
+            {
+              session_id: report.session_id,
+              role: report.role,
+              difficulty: report.difficulty,
+              length_minutes: report.length_minutes,
+              duration_sec: totalDurationSec,
+              recording_type: videoBlob ? recordingMode : 'none',
+              video_blob: videoBlob,
+              tts_voice: setupRef.current?.config?.voice || ttsProvider || 'default',
+              turns: turnsToScore,
+              detection_log: detectionLogRef.current,
+              report,
+            },
+            { keepSingleVideo: true },
+          );
         } catch {
-          // non-blocking if IndexedDB is blocked in private mode
+          // non-blocking
         }
         onFinished(report);
       } catch (err) {
         setBannerError({
           kind: 'error',
-          title: 'Scoring request failed',
-          message: err.message || 'Your answers are safe here — click Retry to generate your report.',
+          title: 'Scoring failed',
+          message: err.message || 'Your transcript is preserved — click Retry.',
         });
         setPhase('error');
       }
     },
-    [onFinished, session, setupData, stopListening],
+    [onFinished, recordingMode, session, stopListening, ttsProvider],
   );
 
   const handleSubmitAnswer = async (manualOverride = null) => {
     if (!session) return;
+
+    // Wait briefly for final audio chunk if turnRecorder is active
+    const recorder = turnRecorderRef.current;
     stopListening();
+    phaseRef.current = 'thinking';
     setPhase('thinking');
     setBannerError(null);
 
     let answerText =
-      manualOverride !== null ? manualOverride : `${finalAnswer} ${interimText}`.trim();
+      manualOverride !== null
+        ? manualOverride
+        : `${finalTranscriptRef.current} ${interimText}`.trim() || typedDraft.trim();
 
-    // Try backend Whisper fallback if browser STT produced nothing and we recorded audio
-    if (!answerText && audioChunksRef.current.length > 0 && usingFallbackStt) {
+    if (!answerText && turnAudioChunksRef.current.length > 0) {
       try {
-        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const sttRes = await transcribeFallbackAudio(blob);
-        answerText = sttRes.text || '';
+        if (recorder && recorder.state !== 'inactive') {
+          await new Promise((r) => setTimeout(r, 150));
+        }
+        const blob = new Blob(turnAudioChunksRef.current, { type: 'audio/webm' });
+        if (blob.size > 1200) {
+          const sttRes = await transcribeFallbackAudio(blob);
+          answerText = sttRes.text || '';
+        }
       } catch {
-        // user can still type
+        // fallback whisper unavailable -> keep blank or typed draft
       }
     }
 
@@ -562,6 +622,7 @@ export default function InterviewRoomPage({
 
     const nextHistory = [...history, newTurn];
     setHistory(nextHistory);
+    finalTranscriptRef.current = '';
     setFinalAnswer('');
     setInterimText('');
     setTypedDraft('');
@@ -569,8 +630,8 @@ export default function InterviewRoomPage({
     try {
       const decision = await submitTurn({
         session_id: session.session_id,
-        config: setupData.config,
-        resume: setupData.resume,
+        config: setupRef.current.config,
+        resume: setupRef.current.resume,
         plan: session.questions,
         current_question_index: qIndex,
         followups_used_on_current: followupsUsed,
@@ -596,9 +657,9 @@ export default function InterviewRoomPage({
       setBannerError({
         kind: 'error',
         title: 'API turn error',
-        message: `${err.message}. Your transcript is preserved — retry or end to view your report.`,
+        message: `${err.message}. Your transcript is preserved.`,
       });
-      setPhase('listening');
+      startListening();
     }
   };
 
@@ -610,32 +671,34 @@ export default function InterviewRoomPage({
     });
   };
 
-  const activeLiveCaption =
-    phase === 'listening'
-      ? `${finalAnswer} ${interimText}`.trim() || 'Listening — speak your answer naturally...'
-      : captionText;
+  const liveSpoken = `${finalAnswer} ${interimText}`.trim();
 
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-black text-white">
-      {/* Subtle film grain */}
       <div className="film-grain absolute inset-0" />
 
-      {/* Center calm Particle Bust (NO scroll effects, NO mouse scatter!) */}
       <div className="relative flex-1">
         <ParticleBust
+          persona={persona}
           mode="interview"
-          state={phase === 'speaking' ? 'speaking' : phase === 'thinking' || phase === 'finishing' ? 'thinking' : 'listening'}
+          state={
+            phase === 'speaking'
+              ? 'speaking'
+              : phase === 'thinking' || phase === 'finishing'
+                ? 'thinking'
+                : 'listening'
+          }
           mouthOpenRef={mouthOpenRef}
           className="h-full w-full"
         />
 
-        {/* Top contextual banners (only shown on real edge cases) */}
+        {/* Contextual banners (never false fullscreen alarm!) */}
         <div className="pointer-events-auto absolute inset-x-0 top-20 z-30 mx-auto flex max-w-2xl flex-col gap-2 px-4">
-          {!isFullscreen && (
+          {fullscreenExitedWarning && (
             <EdgeCaseBanner
               kind="fullscreen"
               title="Fullscreen exited"
-              message="Stay in fullscreen for a distraction-free mock interview."
+              message="Return to fullscreen for a distraction-free mock interview."
               actionLabel="Re-enter Fullscreen"
               onAction={() => document.documentElement.requestFullscreen?.().catch(() => {})}
             />
@@ -645,53 +708,46 @@ export default function InterviewRoomPage({
               kind={bannerError.kind}
               title={bannerError.title}
               message={bannerError.message}
-              actionLabel={phase === 'finishing' || phase === 'error' ? 'Retry' : undefined}
+              actionLabel={phase === 'error' ? 'Back to Setup' : undefined}
               onAction={() => {
-                if (history.length > 0 && phase === 'error') {
-                  handleFinishSession(history);
-                } else {
-                  setBannerError(null);
-                  startListening();
-                }
+                if (phase === 'error') onExit();
+                else setBannerError(null);
               }}
-              secondaryLabel="End & Report"
+              secondaryLabel={history.length > 0 ? 'End & Report' : undefined}
               onSecondary={() => handleFinishSession(history)}
             />
           )}
-          {cameraError && (
-            <EdgeCaseBanner kind="permission" message={cameraError} />
+          {cameraError && <EdgeCaseBanner kind="permission" message={cameraError} />}
+          {sttNotice && (
+            <div className="rounded-[10px] border border-[#CBA6E8]/30 bg-[#17131e]/90 px-3 py-1.5 text-center text-[11px] text-[#E4CCF7]">
+              {sttNotice}
+            </div>
           )}
-          {phase === 'listening' && silenceSec >= 10 && !finalAnswer && !interimText && (
+          {phase === 'listening' && silenceSec >= 10 && !liveSpoken && !typedDraft && (
             <EdgeCaseBanner
               kind="silence"
               title="Need a moment?"
-              message="Would you like me to repeat the question, or click Done Speaking to move on?"
-              actionLabel="Repeat question"
+              message="Click Repeat Question if you want to hear it again, or type/speak when ready."
+              actionLabel="Repeat Question"
               onAction={() => speakQuestion(currentQuestion)}
             />
           )}
           {session?.demo_mode && phase === 'listening' && history.length === 0 && (
             <div className="rounded-[10px] bg-[#3A383F]/65 px-3 py-1.5 text-center text-[11px] text-[#E4CCF7] backdrop-blur-md">
-              Offline demo mode — add a free <code className="text-[#E1F534]">GEMINI_API_KEY</code> in{' '}
-              <code>backend/.env</code> for live LLM follow-ups & deep grading.
+              Offline demo mode — add <code className="text-[#E1F534]">GEMINI_API_KEY</code> in{' '}
+              <code>backend/.env</code> for live follow-ups & grading.
             </div>
           )}
         </div>
 
-        {/* Bottom-right small rounded "You" camera card */}
+        {/* Bottom-right rounded "You" camera card */}
         <div className="absolute bottom-24 right-5 z-20 w-[180px] overflow-hidden rounded-[16px] border border-white/15 bg-[#111114] shadow-2xl sm:w-[220px]">
           <div className="relative aspect-[4/3] w-full bg-[#09090b]">
-            <video
-              ref={videoRef}
-              muted
-              playsInline
-              autoPlay
-              className="h-full w-full -scale-x-100 object-cover"
-            />
+            <video ref={videoRef} muted playsInline autoPlay className="h-full w-full -scale-x-100 object-cover" />
             <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-[6px] bg-black/70 px-2 py-0.5 text-[11px] backdrop-blur-sm">
               <span
                 className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: noFaceWarning ? '#F5B942' : faceLiveOk ? '#5FD6A8' : '#A19DAA' }}
+                style={{ backgroundColor: noFaceWarning ? '#F5B942' : faceLiveOk ? '#5FD6A8' : '#A8A4B3' }}
               />
               <span>You</span>
             </div>
@@ -703,55 +759,67 @@ export default function InterviewRoomPage({
           </div>
         </div>
 
-        {/* Bottom-center Live Captions */}
+        {/* Bottom-center Live Captions + Live Audio Waveform Bars */}
         {showCaptions && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-4 sm:pr-[240px] sm:pl-[240px]">
-            <div className="max-w-2xl overflow-hidden rounded-[14px] bg-black/75 px-5 py-3 text-center backdrop-blur-md">
-              <div className="mb-1 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.12em] text-[#A19DAA]">
-                <span>{phase === 'listening' ? 'Your Answer (Live)' : 'AI Interviewer'}</span>
+          <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-4 sm:px-[240px]">
+            <div className="max-w-2xl overflow-hidden rounded-[14px] border border-white/10 bg-black/78 px-5 py-3 text-center backdrop-blur-md">
+              <div className="mb-1 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.12em] text-[#A8A4B3]">
+                <span>{phase === 'listening' ? 'Listening (Live Voice)' : 'AI Interviewer'}</span>
                 {isFollowup && phase !== 'listening' && (
                   <span className="rounded bg-[#CBA6E8]/20 px-1.5 py-0.5 text-[#CBA6E8]">Follow-up</span>
                 )}
+                {phase === 'listening' && !micMuted && (
+                  <span className="inline-flex h-3 items-end gap-[2px]">
+                    {micBars.map((h, i) => (
+                      <span
+                        key={i}
+                        className="w-[2.5px] rounded-full bg-[#5FD6A8] transition-all duration-75"
+                        style={{ height: `${Math.max(20, h)}%` }}
+                      />
+                    ))}
+                  </span>
+                )}
               </div>
               <p key={`${phase}-${currentQuestion.slice(0, 12)}`} className="caption-slide text-[14px] leading-relaxed text-white sm:text-[15px]">
-                {activeLiveCaption}
+                {phase === 'listening'
+                  ? liveSpoken || typedDraft || 'Listening — speak naturally (or click Keyboard to type/edit)...'
+                  : captionText}
               </p>
-              {phase === 'listening' && silenceSec >= 5 && silenceSec < 10 && !finalAnswer && (
-                <p className="mt-1 text-[11px] text-[#F5B942]">Take your time — click Done when ready.</p>
+              {phase === 'listening' && silenceSec >= 5 && silenceSec < 10 && !liveSpoken && (
+                <p className="mt-1 text-[11px] text-[#F5B942]">Take your time — click Done Speaking when finished.</p>
               )}
             </div>
           </div>
         )}
 
-        {/* Emergency typed-answer drawer */}
+        {/* Inline Typed / Edit Transcript Fallback Box */}
         {showTypedBox && phase === 'listening' && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              handleSubmitAnswer(typedDraft.trim() || `${finalAnswer} ${interimText}`.trim());
+              handleSubmitAnswer(typedDraft.trim() || liveSpoken);
             }}
-            className="absolute bottom-44 left-1/2 z-30 flex w-[min(520px,92vw)] -translate-x-1/2 gap-2 rounded-[12px] border border-white/15 bg-[#161618] p-2"
+            className="absolute bottom-44 left-1/2 z-30 flex w-[min(540px,92vw)] -translate-x-1/2 gap-2 rounded-[12px] border border-white/15 bg-[#161618]/95 p-2 backdrop-blur-md"
           >
             <input
               type="text"
               value={typedDraft}
               onChange={(e) => setTypedDraft(e.target.value)}
-              placeholder="Type your answer if mic captions aren't working..."
+              placeholder={liveSpoken ? `Add or override: "${liveSpoken.slice(0, 36)}..."` : 'Type your answer here...'}
               className="flex-1 bg-transparent px-2 text-[13px] text-white outline-none"
             />
             <button
               type="submit"
               className="inline-flex items-center gap-1 rounded-[8px] bg-[#E1F534] px-3 py-1.5 text-[12px] font-medium text-[#111114]"
             >
-              <Send size={13} /> Send
+              <Send size={13} /> Submit
             </button>
           </form>
         )}
       </div>
 
-      {/* Bottom Studio Control Bar */}
-      <div className="z-30 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0a0a0c]/95 px-5 py-3.5 backdrop-blur-md">
-        {/* Progress dots */}
+      {/* Bottom Studio Controls */}
+      <div className="z-30 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#08080a]/95 px-5 py-3.5 backdrop-blur-md">
         <div className="hidden items-center gap-2 sm:flex">
           {(session?.questions || []).map((q, idx) => (
             <span
@@ -769,17 +837,16 @@ export default function InterviewRoomPage({
           {isRecordingLocal && (
             <span className="ml-2 inline-flex items-center gap-1.5 rounded-[6px] bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] text-rose-300">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" />
-              REC Local ({recordingMode})
+              REC ({recordingMode})
             </span>
           )}
           {ttsProvider && (
-            <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-[#A19DAA]">
+            <span className="ml-1 inline-flex items-center gap-1 text-[11px] text-[#A8A4B3]">
               <Volume2 size={12} /> {ttsProvider}
             </span>
           )}
         </div>
 
-        {/* Center primary action */}
         <div className="mx-auto flex items-center gap-2">
           <button
             type="button"
@@ -796,7 +863,7 @@ export default function InterviewRoomPage({
             type="button"
             onClick={() => speakQuestion(currentQuestion)}
             disabled={!currentQuestion || phase === 'thinking' || phase === 'finishing'}
-            title="Replay current question"
+            title="Replay question"
             className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#1e1e22] text-white transition hover:bg-[#2a2a30] disabled:opacity-40"
           >
             <RotateCcw size={16} />
@@ -805,9 +872,9 @@ export default function InterviewRoomPage({
           <button
             type="button"
             onClick={() => setShowCaptions((v) => !v)}
-            title="Toggle live captions"
+            title="Toggle captions"
             className={`flex h-10 w-10 items-center justify-center rounded-[10px] transition ${
-              showCaptions ? 'bg-[#CBA6E8]/20 text-[#CBA6E8]' : 'bg-[#1e1e22] text-[#A19DAA]'
+              showCaptions ? 'bg-[#CBA6E8]/20 text-[#CBA6E8]' : 'bg-[#1e1e22] text-[#A8A4B3]'
             }`}
           >
             <Captions size={17} />
@@ -816,9 +883,9 @@ export default function InterviewRoomPage({
           <button
             type="button"
             onClick={() => setShowTypedBox((v) => !v)}
-            title="Type answer fallback"
+            title="Type or edit answer"
             className={`flex h-10 w-10 items-center justify-center rounded-[10px] transition ${
-              showTypedBox ? 'bg-[#CBA6E8]/20 text-[#CBA6E8]' : 'bg-[#1e1e22] text-[#A19DAA]'
+              showTypedBox ? 'bg-[#CBA6E8]/20 text-[#CBA6E8]' : 'bg-[#1e1e22] text-[#A8A4B3]'
             }`}
           >
             <Keyboard size={17} />
@@ -833,31 +900,30 @@ export default function InterviewRoomPage({
               <Check size={16} /> Done Speaking
             </button>
           ) : (
-            <div className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#1e1e22] px-4 text-[13px] text-[#A19DAA]">
+            <div className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#1e1e22] px-4 text-[13px] text-[#A8A4B3]">
               {(phase === 'initializing' || phase === 'thinking' || phase === 'finishing') && (
                 <Loader2 size={14} className="animate-spin text-[#E1F534]" />
               )}
               <span>
                 {phase === 'initializing'
-                  ? 'Preparing questions...'
+                  ? 'Preparing grounded questions...'
                   : phase === 'speaking'
                     ? 'Interviewer speaking...'
                     : phase === 'thinking'
-                      ? 'Thinking of next step...'
+                      ? 'Evaluating & preparing next...'
                       : phase === 'finishing'
-                        ? 'Scoring interview...'
+                        ? 'Generating report...'
                         : 'Ready'}
               </span>
             </div>
           )}
         </div>
 
-        {/* Right: fullscreen & end call */}
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => {
-              if (document.fullscreenElement) document.exitFullscreen?.();
+              if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
               else document.documentElement.requestFullscreen?.().catch(() => {});
             }}
             aria-label="Toggle fullscreen"

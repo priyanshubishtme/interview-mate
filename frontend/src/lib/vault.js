@@ -22,8 +22,32 @@ function openDb() {
   });
 }
 
-export async function saveSessionRecord(record) {
+export async function saveSessionRecord(record, { keepSingleVideo = true } = {}) {
   const db = await openDb();
+
+  // Keep at most ONE heavy video blob stored locally by stripping older video blobs cleanly
+  if (keepSingleVideo && record.video_blob && record.video_blob.size > 0) {
+    await new Promise((resolve) => {
+      const cleanupTx = db.transaction(STORE_NAME, 'readwrite');
+      const cleanupStore = cleanupTx.objectStore(STORE_NAME);
+      const getAllReq = cleanupStore.getAll();
+      getAllReq.onsuccess = () => {
+        for (const old of getAllReq.result || []) {
+          if (old.session_id !== record.session_id && old.video_blob) {
+            cleanupStore.put({
+              ...old,
+              video_blob: null,
+              video_size_bytes: 0,
+              has_video: false,
+            });
+          }
+        }
+      };
+      cleanupTx.oncomplete = () => resolve();
+      cleanupTx.onerror = () => resolve();
+    });
+  }
+
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);

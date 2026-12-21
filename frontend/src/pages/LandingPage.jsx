@@ -57,9 +57,9 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
   const floatToastRef = useRef(null);
   const barRefs = useRef([]);
 
-  // Shared mutable state read by Three.js rAF at 60/120fps — ZERO React re-renders during scroll!
-  const scrollStateRef = useRef({ zoomProgress: 0, shiftX: 0, dissolve: 0 });
+  const scrollStateRef = useRef({ zoomProgress: 0, shiftX: 0, dissolve: 0, reform: 0 });
 
+  const [persona, setPersona] = useState('female');
   const [timeframe, setTimeframe] = useState('Week');
   const [typedText, setTypedText] = useState('');
   const [isMobile, setIsMobile] = useState(
@@ -67,7 +67,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
   );
   const [prefersReduced, setPrefersReduced] = useState(false);
 
-  // Self-typing prompt inside Showcase bottom-center input
+  // Self-typing prompt inside Showcase
   useEffect(() => {
     let pIdx = 0;
     let cIdx = 0;
@@ -124,37 +124,56 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
     if (onStatusChange) onStatusChange('ready');
   }, [onStatusChange]);
 
-  // === Zero-Reflow 60/120fps Scroll Choreography Engine ===
-  // Directly updates GPU transforms, opacity, and clip-path without calling setState!
+  // === Lenis-style Desktop Wheel Smoothing + Zero-Reflow GPU Choreography ===
   useEffect(() => {
     if (isMobile || prefersReduced) return undefined;
 
+    const isFinePointer = window.matchMedia('(pointer: fine)').matches;
+    let targetY = window.scrollY;
+    let smoothY = window.scrollY;
+    let lastWheelAt = 0;
+
+    const maxScroll = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+    const onWheel = (e) => {
+      if (!isFinePointer || e.ctrlKey) return;
+      e.preventDefault();
+      const delta = e.deltaMode === 1 ? e.deltaY * 34 : e.deltaY;
+      targetY = clamp(targetY + delta * 0.85, 0, maxScroll());
+      lastWheelAt = performance.now();
+    };
+
+    if (isFinePointer) {
+      window.addEventListener('wheel', onWheel, { passive: false });
+    }
+
     let rafId = null;
-    let smoothP = 0;
     let lastTime = performance.now();
 
     const applyFrame = (p) => {
-      const shrink = easeInOut((p - 0.08) / 0.14);
-      const expand = easeInOut((p - 0.42) / 0.14);
-      const dissolveIn = clamp((p - 0.72) / 0.075);
-      const dissolveOut = clamp((p - 0.795) / 0.075);
-      const dissolve = p < 0.795 ? dissolveIn : 1 - dissolveOut;
-      const mirror = p >= 0.795 ? easeInOut((p - 0.795) / 0.09) : 0;
+      // Unhurried 660vh keyframes:
+      // 0.00-0.12 Hero
+      // 0.12-0.24 Shrink -> 0.24-0.44 Showcase
+      // 0.44-0.56 Expand & Zoom Left -> 0.56-0.70 Feature A
+      // 0.70-0.83 Dissolve & Pixel Reform Right -> 0.83-1.00 Feature B
+      const shrink = easeInOut((p - 0.11) / 0.13);
+      const expand = easeInOut((p - 0.44) / 0.12);
+      const dissolve = p < 0.77 ? clamp((p - 0.69) / 0.08) : 0;
+      const reform = p >= 0.77 ? 1 - easeOut((p - 0.77) / 0.11) : 0;
+      const mirror = p >= 0.76 ? 1 : 0;
 
-      // Update WebGL bust uniforms directly via ref
-      scrollStateRef.current.zoomProgress = expand * 0.94;
-      scrollStateRef.current.shiftX = expand * (-0.54 + mirror * 1.08);
+      scrollStateRef.current.zoomProgress = expand * 0.92;
+      scrollStateRef.current.shiftX = expand * (-0.54 + mirror * 1.18);
       scrollStateRef.current.dissolve = dissolve;
+      scrollStateRef.current.reform = reform;
 
-      // 1. Rich cohesive studio outer background (never pale washed-out white!)
       const activeShrink = shrink * (1 - expand);
       if (stageRef.current) {
-        stageRef.current.style.backgroundColor = activeShrink > 0.05 ? '#12101A' : '#000000';
+        stageRef.current.style.backgroundColor = activeShrink > 0.04 ? '#12101A' : '#000000';
       }
 
-      // 2. Shrinking / expanding black stage via clip-path (ZERO layout reflow, ZERO WebGL resize!)
-      const insetX = activeShrink * 21.5; // 100% -> 57% wide
-      const insetY = activeShrink * 22.5; // 100% -> 55% tall
+      const insetX = activeShrink * 21.5;
+      const insetY = activeShrink * 22.5;
       const radius = activeShrink * 24;
       if (panelRef.current) {
         panelRef.current.style.clipPath = `inset(${insetY}% ${insetX}% round ${radius}px)`;
@@ -165,8 +184,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         panelRingRef.current.style.borderRadius = `${radius}px`;
       }
 
-      // 3. Hero greeting & bottom copy fade/rise cleanly
-      const heroFade = 1 - easeOut((p - 0.03) / 0.11);
+      const heroFade = 1 - easeOut((p - 0.04) / 0.10);
       if (heroTitleRef.current) {
         heroTitleRef.current.style.opacity = heroFade.toFixed(3);
         heroTitleRef.current.style.transform = `translate3d(0, ${(1 - heroFade) * -32}px, 0)`;
@@ -177,44 +195,40 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         heroCopyRef.current.style.pointerEvents = heroFade > 0.18 ? 'auto' : 'none';
       }
       if (scrollHintRef.current) {
-        scrollHintRef.current.style.opacity = clamp(1 - p * 18).toFixed(3);
+        scrollHintRef.current.style.opacity = clamp(1 - p * 16).toFixed(3);
       }
 
-      // 4. Showcase inner title
-      const showcaseOp =
-        easeOut((p - 0.18) / 0.08) * (1 - easeOut((p - 0.40) / 0.07));
+      const showcaseOp = easeOut((p - 0.21) / 0.07) * (1 - easeOut((p - 0.42) / 0.06));
       if (showcaseTitleRef.current) {
         showcaseTitleRef.current.style.opacity = showcaseOp.toFixed(3);
         showcaseTitleRef.current.style.transform = `translate3d(0, ${(1 - showcaseOp) * 14}px, 0)`;
       }
 
-      // 5. Floating Showcase Panels (staggered rise in -> drift outward on expand)
       const drift = expand * 75;
       const outOp = 1 - expand;
       const setFloat = (el, start, txMul, tyBase) => {
         if (!el) return;
-        const enter = easeOut((p - start) / 0.07);
+        const enter = easeOut((p - start) / 0.06);
         const op = enter * outOp;
         el.style.opacity = op.toFixed(3);
-        el.style.transform = `translate3d(${drift * txMul}px, ${(1 - enter) * 20 + drift * tyBase}px, 0)`;
+        el.style.transform = `translate3d(${drift * txMul}px, ${(1 - enter) * 18 + drift * tyBase}px, 0)`;
         el.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       };
 
-      setFloat(floatLeftRef.current, 0.20, -1, 0);
-      setFloat(floatTopRightRef.current, 0.24, 1, -0.35);
-      setFloat(floatChartRef.current, 0.27, 1, 0);
-      setFloat(floatToastRef.current, 0.32, 1, 0.4);
+      setFloat(floatLeftRef.current, 0.23, -1, 0);
+      setFloat(floatTopRightRef.current, 0.26, 1, -0.35);
+      setFloat(floatChartRef.current, 0.29, 1, 0);
+      setFloat(floatToastRef.current, 0.34, 1, 0.4);
 
       if (floatInputRef.current) {
-        const enter = easeOut((p - 0.30) / 0.07);
+        const enter = easeOut((p - 0.32) / 0.06);
         const op = enter * outOp;
         floatInputRef.current.style.opacity = op.toFixed(3);
         floatInputRef.current.style.transform = `translate3d(-50%, ${(1 - enter) * 18 + drift * 0.7}px, 0)`;
         floatInputRef.current.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       }
 
-      // Animated weekly bar chart growth
-      const barGrowth = easeOut((p - 0.25) / 0.12);
+      const barGrowth = easeOut((p - 0.28) / 0.11);
       const barTargets = [38, 48, 55, 62, 70, 78, 90];
       barRefs.current.forEach((bar, i) => {
         if (bar) {
@@ -222,16 +236,14 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         }
       });
 
-      // 6. Feature A & Feature B panels
-      const featAOp =
-        easeOut((p - 0.50) / 0.08) * (1 - easeOut((p - 0.70) / 0.07));
+      const featAOp = easeOut((p - 0.52) / 0.07) * (1 - easeOut((p - 0.68) / 0.06));
       if (featureARef.current) {
         featureARef.current.style.opacity = featAOp.toFixed(3);
         featureARef.current.style.transform = `translate3d(0, calc(-50% + ${(1 - featAOp) * 24}px), 0)`;
         featureARef.current.style.pointerEvents = featAOp > 0.25 ? 'auto' : 'none';
       }
 
-      const featBOp = easeOut((p - 0.82) / 0.08);
+      const featBOp = easeOut((p - 0.79) / 0.07);
       if (featureBRef.current) {
         featureBRef.current.style.opacity = featBOp.toFixed(3);
         featureBRef.current.style.transform = `translate3d(0, calc(-50% + ${(1 - featBOp) * 24}px), 0)`;
@@ -242,15 +254,28 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
     const tick = (now) => {
       const dt = Math.min(50, now - lastTime);
       lastTime = now;
+
+      if (isFinePointer) {
+        // Re-sync targetY if user dragged scrollbar / pressed PgDn / clicked anchor
+        if (now - lastWheelAt > 260 && Math.abs(window.scrollY - smoothY) > 3) {
+          targetY = window.scrollY;
+        }
+        const k = 1 - Math.pow(1 - 0.09, dt / 16.67);
+        smoothY += (targetY - smoothY) * k;
+        if (Math.abs(targetY - smoothY) < 0.4) smoothY = targetY;
+        if (Math.abs(window.scrollY - smoothY) >= 0.5) {
+          window.scrollTo(0, smoothY);
+        }
+      } else {
+        smoothY = window.scrollY;
+      }
+
       const el = trackRef.current;
       if (el) {
-        const rect = el.getBoundingClientRect();
         const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
-        const targetP = clamp(-rect.top / scrollable, 0, 1);
-        const weight = 1 - Math.pow(1 - 0.11, dt / 16.67);
-        smoothP += (targetP - smoothP) * weight;
-        if (Math.abs(targetP - smoothP) < 0.00015) smoothP = targetP;
-        applyFrame(smoothP);
+        const topOffset = el.offsetTop;
+        const p = clamp((smoothY - topOffset) / scrollable, 0, 1);
+        applyFrame(p);
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -259,19 +284,19 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
     rafId = requestAnimationFrame(tick);
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      if (isFinePointer) window.removeEventListener('wheel', onWheel);
     };
   }, [isMobile, prefersReduced]);
 
   const series = CHART_SERIES[timeframe];
 
-  // Clean stacked layout for mobile or reduced-motion preference
   if (isMobile || prefersReduced) {
     return (
       <main className="bg-black text-white">
         <section className="relative flex min-h-screen flex-col justify-between overflow-hidden px-5 pb-12 pt-24">
           <div className="pixel-greeting text-center text-[13vw] text-[#A8A4B3]/70">INTERVIEW</div>
           <div className="relative mx-auto -mt-8 h-[360px] w-full max-w-md">
-            <ParticleBust mode="interview" state="ready" className="h-full w-full" />
+            <ParticleBust persona={persona} mode="interview" state="ready" className="h-full w-full" />
           </div>
           <div className="space-y-3">
             <span className="inline-block rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium">
@@ -292,18 +317,6 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
           </div>
         </section>
 
-        <section id="showcase" className="bg-[#12101A] px-4 py-14">
-          <div className="mx-auto max-w-lg rounded-[24px] border border-white/10 bg-black p-6 text-center">
-            <span className="inline-block rounded-[8px] bg-[#3A383F]/80 px-3 py-1 text-[11px]">
-              Live Studio
-            </span>
-            <h2 className="mt-3 text-[28px] leading-tight tracking-tight">
-              <span className="block text-white">Built for real calls.</span>
-              <span className="block text-[#A8A4B3]">Not text chat boxes.</span>
-            </h2>
-          </div>
-        </section>
-
         <SiteFooter onNavigate={onNavigate} />
       </main>
     );
@@ -311,16 +324,15 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
   return (
     <div className="bg-black text-white">
-      <div ref={trackRef} className="relative" style={{ height: '480vh' }}>
+      <div ref={trackRef} className="relative" style={{ height: '660vh' }}>
         <div
           ref={stageRef}
           className="sticky top-0 h-screen w-full overflow-hidden transition-colors duration-300"
           style={{ backgroundColor: '#000000' }}
         >
-          <div id="showcase" className="pointer-events-none absolute top-[18%] h-px w-px" />
+          <div id="showcase" className="pointer-events-none absolute top-[20%] h-px w-px" />
           <div id="feature-a" className="pointer-events-none absolute top-[58%] h-px w-px" />
 
-          {/* Subtle ambient radial glow on dark Showcase surround */}
           <div
             className="pointer-events-none absolute inset-0"
             style={{
@@ -329,7 +341,6 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             }}
           />
 
-          {/* Full-screen black stage clipped via GPU clip-path (zero reflow!) */}
           <div
             ref={panelRef}
             className="gpu-layer absolute inset-0 overflow-hidden"
@@ -340,7 +351,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
           >
             <div className="film-grain absolute inset-0" />
 
-            {/* Giant stair-stepped Hero Greeting behind portrait bust */}
+            {/* Giant stair-stepped Hero Greeting behind bust */}
             <div
               ref={heroTitleRef}
               className="gpu-layer pointer-events-none absolute inset-x-0 top-[10%] flex justify-center overflow-hidden px-4"
@@ -353,6 +364,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             {/* 3D Depth-Grid Portrait Bust */}
             <div className="absolute inset-0">
               <ParticleBust
+                persona={persona}
                 mode="landing"
                 state="ready"
                 scrollStateRef={scrollStateRef}
@@ -360,16 +372,32 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               />
             </div>
 
-            {/* Hero Bottom-Left Copy */}
-            <div
-              ref={heroCopyRef}
-              className="gpu-layer absolute bottom-10 left-10 max-w-md space-y-3"
-            >
+            {/* Hero Bottom-Left Copy + quick Persona preview switch */}
+            <div ref={heroCopyRef} className="gpu-layer absolute bottom-10 left-10 max-w-md space-y-3">
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
                   <Sparkles size={12} className="text-[#E1F534]" /> AI Video Interviewer
                 </span>
-                <span className="text-[11px] text-[#A8A4B3]">v1.0 · Free-tier first</span>
+                <div className="flex rounded-[8px] bg-[#1b1a22] p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setPersona('female')}
+                    className={`rounded-[6px] px-2 py-0.5 transition ${
+                      persona === 'female' ? 'bg-[#CBA6E8] font-medium text-[#111114]' : 'text-[#A8A4B3] hover:text-white'
+                    }`}
+                  >
+                    Female
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPersona('male')}
+                    className={`rounded-[6px] px-2 py-0.5 transition ${
+                      persona === 'male' ? 'bg-[#E1F534] font-medium text-[#111114]' : 'text-[#A8A4B3] hover:text-white'
+                    }`}
+                  >
+                    Male
+                  </button>
+                </div>
               </div>
               <p className="text-[22px] font-normal leading-[1.28] tracking-[-0.02em]">
                 <span className="block text-white">Speak aloud to a real AI interviewer.</span>
@@ -476,7 +504,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               </div>
             </div>
 
-            {/* Feature B: Left column (Mirrored — portrait zoomed right) */}
+            {/* Feature B: Left column (Re-formed glowing pixel close-up sits cleanly on right half!) */}
             <div
               ref={featureBRef}
               className="gpu-layer absolute left-[6%] top-1/2 flex w-[41%] max-w-[490px] flex-col gap-4"
@@ -491,7 +519,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               </h2>
               <p className="text-[14px] leading-relaxed text-[#A8A4B3]">
                 Four rubric scores — Confidence, Technical Depth, Body Language, and Relevance — each
-                paired with quoted moments, one concrete fix, and local `.webm` replay.
+                paired with quoted moments, one concrete fix, and local replay.
               </p>
 
               <div className="dark-card p-4">
@@ -549,7 +577,6 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             </div>
           </div>
 
-          {/* Crisp luminous border around clipped Showcase card */}
           <div
             ref={panelRingRef}
             className="pointer-events-none absolute border border-[#CBA6E8]/25"
@@ -693,79 +720,95 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
 function SiteFooter({ onNavigate }) {
   return (
-    <footer className="border-t border-white/10 bg-[#07060b] px-6 py-16 text-white">
-      <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.4fr_1fr_1fr_1.1fr]">
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#E1F534]" />
-            <span className="text-[15px] font-medium tracking-tight">InterviewMate</span>
-          </div>
-          <p className="max-w-xs text-[13px] leading-relaxed text-[#A8A4B3]">
-            Realistic AI video mock interviews grounded strictly in your resume, with private
-            in-browser video analysis and local session recordings.
-          </p>
-          <p className="inline-flex items-center gap-1.5 text-[11px] text-[#5FD6A8]">
-            <ShieldCheck size={13} /> Video stays inside your browser
-          </p>
-        </div>
-
-        <div className="space-y-2.5 text-[13px]">
-          <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Interview Flow</p>
-          <div className="flex flex-col items-start gap-2">
-            <button type="button" onClick={() => onNavigate('setup')} className="text-white/85 hover:text-[#E1F534]">
-              Setup & Resume
-            </button>
-            <button type="button" onClick={() => onNavigate('check')} className="text-white/85 hover:text-[#E1F534]">
-              Device Check
-            </button>
-            <button type="button" onClick={() => onNavigate('report')} className="text-white/85 hover:text-[#E1F534]">
-              Score Report
-            </button>
-            <button type="button" onClick={() => onNavigate('history')} className="text-white/85 hover:text-[#E1F534]">
-              Recordings Vault
-            </button>
-          </div>
-        </div>
-
-        <div className="space-y-2.5 text-[13px]">
-          <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Free-Tier Stack</p>
-          <ul className="space-y-2 text-[#A8A4B3]">
-            <li>1 free key (`GEMINI_API_KEY`)</li>
-            <li>0 keys for `edge-tts` voice</li>
-            <li>0 keys for MediaPipe tracking</li>
-            <li>Local IndexedDB replay & delete</li>
-          </ul>
-        </div>
-
-        <div className="dark-card flex flex-col justify-between gap-4 p-5">
+    <footer className="relative overflow-hidden border-t border-white/10 bg-[#050508] px-6 pb-12 pt-20 text-white">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-px"
+        style={{ background: 'linear-gradient(90deg, transparent, #CBA6E8, #E1F534, transparent)' }}
+      />
+      <div className="mx-auto max-w-6xl">
+        {/* Top Hero Closing Strip */}
+        <div className="flex flex-col items-start justify-between gap-8 border-b border-white/10 pb-14 md:flex-row md:items-end">
           <div>
-            <p className="text-[14px] font-medium text-white">Ready for your next rep?</p>
-            <p className="mt-1 text-[12px] text-[#A8A4B3]">
-              Upload a PDF/DOCX resume and start in under 60 seconds.
-            </p>
+            <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/75 px-2.5 py-1 text-[11px] text-[#5FD6A8]">
+              <ShieldCheck size={13} /> Zero Subscriptions · Local Video Privacy
+            </span>
+            <h2 className="mt-4 text-[clamp(30px,4vw,46px)] font-normal leading-[1.08] tracking-[-0.03em]">
+              <span className="block text-white">Ready for your calmest rep?</span>
+              <span className="block text-[#A8A4B3]">Start free in under 60 seconds.</span>
+            </h2>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() => onNavigate('setup')}
-              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#E1F534] px-3.5 py-2 text-[12px] font-medium text-[#111114]"
+              className="inline-flex items-center gap-2 rounded-[10px] bg-[#E1F534] px-5 py-3 text-[13px] font-medium text-[#111114] transition hover:brightness-95"
             >
-              Start Session <ArrowUpRight size={14} />
+              Start Interview <ArrowUpRight size={15} />
             </button>
             <button
               type="button"
               onClick={() => onNavigate('history')}
-              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#24222c] px-3 py-2 text-[12px] text-white hover:bg-[#312e3b]"
+              className="inline-flex items-center gap-2 rounded-[10px] bg-[#161618] px-5 py-3 text-[13px] text-white transition hover:bg-[#232329]"
             >
-              <HardDrive size={13} /> Vault
+              <HardDrive size={14} /> Open Local Vault
             </button>
           </div>
         </div>
-      </div>
 
-      <div className="mx-auto mt-12 flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-[11px] text-[#A8A4B3]">
-        <span>© {new Date().getFullYear()} InterviewMate · Open-source local mock coach</span>
-        <span>Shortcuts: S Setup · C Device Check · R Report</span>
+        {/* Clean 4-column Architectural Grid */}
+        <div className="grid gap-10 py-12 sm:grid-cols-2 md:grid-cols-4">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#E1F534]" />
+              <span className="text-[15px] font-medium tracking-tight">InterviewMate</span>
+            </div>
+            <p className="text-[13px] leading-relaxed text-[#A8A4B3]">
+              Real-time AI video mock coach built with FastAPI, Three.js, MediaPipe, and free-tier
+              neural speech.
+            </p>
+          </div>
+
+          <div className="space-y-2.5 text-[13px]">
+            <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Product Flow</p>
+            <div className="flex flex-col items-start gap-2">
+              <button type="button" onClick={() => onNavigate('setup')} className="text-white/85 hover:text-[#E1F534]">
+                1. Role & Resume Setup
+              </button>
+              <button type="button" onClick={() => onNavigate('check')} className="text-white/85 hover:text-[#E1F534]">
+                2. Camera & Audio Check
+              </button>
+              <button type="button" onClick={() => onNavigate('report')} className="text-white/85 hover:text-[#E1F534]">
+                3. Evidence Report
+              </button>
+              <button type="button" onClick={() => onNavigate('history')} className="text-white/85 hover:text-[#E1F534]">
+                4. Local Recordings Vault
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 text-[13px]">
+            <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Free Tier & Keys</p>
+            <ul className="space-y-2 text-[#A8A4B3]">
+              <li>1 key needed: `GEMINI_API_KEY`</li>
+              <li>0 keys for `edge-tts` voices</li>
+              <li>0 keys for MediaPipe tracking</li>
+              <li>0 keys for local IndexedDB vault</li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5 text-[13px]">
+            <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Privacy Guarantee</p>
+            <p className="leading-relaxed text-[#A8A4B3]">
+              Video frames and `.webm` recordings stay strictly inside your browser — zero server
+              uploads, instant delete anytime.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-[11px] text-[#A8A4B3]">
+          <span>© {new Date().getFullYear()} InterviewMate · Minimal-key free-tier architecture</span>
+          <span>Keyboard: S Setup · C Device Check · R Report</span>
+        </div>
       </div>
     </footer>
   );
