@@ -43,14 +43,14 @@ class Settings:
     CORS_ORIGINS: list[str] = _parse_origins(
         os.getenv(
             "CORS_ORIGINS",
-            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173",
+            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,https://interview-matee.vercel.app",
         )
     )
 
-    # Matches only this app's Vercel production/preview URLs so preview deploys never hit CORS errors
+    # Matches this app's Vercel production/preview URLs (including interview-matee.vercel.app)
     CORS_ORIGIN_REGEX: str = os.getenv(
         "CORS_ORIGIN_REGEX",
-        r"^https://interview-?mate(-[a-z0-9-]+)?\.vercel\.app$",
+        r"^https://interview-?mate+(-[a-z0-9-]+)?\.vercel\.app$",
     ).strip()
 
     @property

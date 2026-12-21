@@ -52,21 +52,22 @@ class InterviewMateApiTests(unittest.TestCase):
         self.assertTrue(r_health_a.json()["stt_fallback_enabled"])
 
     def test_cors_preflight_allows_byok_headers(self) -> None:
-        res = self.client.options(
-            "/api/settings/keys",
-            headers={
-                "Origin": "https://interview-mate-git-main-demo.vercel.app",
-                "Access-Control-Request-Method": "GET",
-                "Access-Control-Request-Headers": "X-Gemini-Api-Key",
-            },
-        )
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(
-            res.headers.get("access-control-allow-origin"),
+        for origin in (
+            "https://interview-matee.vercel.app",
             "https://interview-mate-git-main-demo.vercel.app",
-        )
-        allowed = res.headers.get("access-control-allow-headers", "")
-        self.assertIn("X-Gemini-Api-Key", allowed)
+        ):
+            res = self.client.options(
+                "/api/settings/keys",
+                headers={
+                    "Origin": origin,
+                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Headers": "X-Gemini-Api-Key",
+                },
+            )
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.headers.get("access-control-allow-origin"), origin)
+            allowed = res.headers.get("access-control-allow-headers", "")
+            self.assertIn("X-Gemini-Api-Key", allowed)
 
     def test_resume_only_validation_guard(self) -> None:
         res = self.client.post(
