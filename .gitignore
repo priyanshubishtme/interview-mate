@@ -1,0 +1,31 @@
+# Secrets & local env
+.env
+backend/.env
+*.local
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Vite
+node_modules/
+frontend/dist/
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Never commit uploaded resumes or recordings
+*.pdf
+*.docx
+*.mp4
+*.webm
+*.wav
+*.mp3
+uploads/
