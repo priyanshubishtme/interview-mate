@@ -1,4 +1,8 @@
-const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const _RAW_API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const API_BASE =
+  _RAW_API_BASE && !/^https?:\/\//i.test(_RAW_API_BASE)
+    ? `https://${_RAW_API_BASE}`
+    : _RAW_API_BASE;
 const TIMEOUT_MS = 22000;
 const BYOK_STORAGE_KEY = 'interviewmate_byok_session_v1';
 const BYOK_LOCAL_KEY = 'interviewmate_byok_device_v1';
@@ -158,9 +162,18 @@ async function fetchJson(url, options = {}) {
     return data;
   } catch (err) {
     if (err.name === 'AbortError') {
-      throw new Error('Server request timed out. Please check your connection and try again.', {
-        cause: err,
-      });
+      throw new Error(
+        `Request timed out reaching ${API_BASE || window.location.origin}${url}. If Render free tier is waking up, wait ~30s and retry.`,
+        { cause: err },
+      );
+    }
+    if (err.name === 'TypeError' && /fetch/i.test(err.message || '')) {
+      const target = `${API_BASE || window.location.origin}${url}`;
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      throw new Error(
+        `Cannot reach backend (${target}). Check: (1) Render is Live, (2) Vercel VITE_API_URL is your exact Render https:// URL, (3) Render CORS_ORIGINS includes ${origin}.`,
+        { cause: err },
+      );
     }
     throw err;
   } finally {

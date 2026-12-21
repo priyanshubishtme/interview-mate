@@ -11,21 +11,7 @@ from app.routes import health, interview, resume, settings as settings_route, sp
 app = FastAPI(
     title="InterviewMate API",
     description="Stateless FastAPI proxy for resume parsing, grounded questions, neural TTS, and zero-base scoring.",
-    version="1.1.0",
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=[
-        "Content-Type",
-        "Authorization",
-        "X-Gemini-Api-Key",
-        "X-Groq-Api-Key",
-        "X-OpenRouter-Api-Key",
-    ],
+    version="1.2.0",
 )
 
 # Lightweight in-memory sliding-window rate limiter (protects free-tier backend from abuse)
@@ -87,6 +73,17 @@ async def security_and_byok_middleware(request: Request, call_next):
     return response
 
 
+# IMPORTANT: Add CORSMiddleware LAST so Starlette runs it OUTERMOST —
+# guaranteeing OPTIONS preflight and CORS headers are attached even on 429/400/500 responses!
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_origin_regex=settings.CORS_ORIGIN_REGEX or None,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+
 app.include_router(health.router)
 app.include_router(resume.router)
 app.include_router(interview.router)
@@ -96,4 +93,4 @@ app.include_router(settings_route.router)
 
 @app.get("/")
 async def root() -> dict:
-    return {"app": "InterviewMate API", "version": "1.1.0", "docs": "/docs", "health": "/api/health"}
+    return {"app": "InterviewMate API", "version": "1.2.0", "docs": "/docs", "health": "/api/health"}

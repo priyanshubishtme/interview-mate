@@ -15,6 +15,15 @@ def _as_bool(value: str) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _parse_origins(raw: str) -> list[str]:
+    result: list[str] = []
+    for item in raw.replace(";", ",").split(","):
+        cleaned = item.strip().strip('"').strip("'").rstrip("/")
+        if cleaned:
+            result.append(cleaned)
+    return result
+
+
 class Settings:
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
@@ -31,14 +40,18 @@ class Settings:
     # Safety guard: only loopback clients may update backend/.env unless explicitly opted in
     ALLOW_REMOTE_KEY_UPDATES: bool = _as_bool(os.getenv("ALLOW_REMOTE_KEY_UPDATES", "false"))
 
-    CORS_ORIGINS: list[str] = [
-        origin.strip()
-        for origin in os.getenv(
+    CORS_ORIGINS: list[str] = _parse_origins(
+        os.getenv(
             "CORS_ORIGINS",
             "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173",
-        ).split(",")
-        if origin.strip()
-    ]
+        )
+    )
+
+    # Matches only this app's Vercel production/preview URLs so preview deploys never hit CORS errors
+    CORS_ORIGIN_REGEX: str = os.getenv(
+        "CORS_ORIGIN_REGEX",
+        r"^https://interview-?mate(-[a-z0-9-]+)?\.vercel\.app$",
+    ).strip()
 
     @property
     def effective_gemini_key(self) -> str:

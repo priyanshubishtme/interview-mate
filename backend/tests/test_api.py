@@ -55,12 +55,16 @@ class InterviewMateApiTests(unittest.TestCase):
         res = self.client.options(
             "/api/settings/keys",
             headers={
-                "Origin": "http://localhost:5173",
+                "Origin": "https://interview-mate-git-main-demo.vercel.app",
                 "Access-Control-Request-Method": "GET",
                 "Access-Control-Request-Headers": "X-Gemini-Api-Key",
             },
         )
         self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            res.headers.get("access-control-allow-origin"),
+            "https://interview-mate-git-main-demo.vercel.app",
+        )
         allowed = res.headers.get("access-control-allow-headers", "")
         self.assertIn("X-Gemini-Api-Key", allowed)
 
