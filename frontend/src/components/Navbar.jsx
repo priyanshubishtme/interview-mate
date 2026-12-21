@@ -120,6 +120,13 @@ export default function Navbar({
           >
             History
           </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('research')}
+            className={`transition hover:text-white ${route === 'research' ? 'text-white' : 'text-[#D4D0DC]'}`}
+          >
+            Research
+          </button>
         </div>
 
         {/* Mobile menu button */}
@@ -160,6 +167,7 @@ export default function Navbar({
             ['setup', 'Setup & Resume'],
             ['report', 'Report'],
             ['history', 'History Vault'],
+            ['research', 'Research & API Guide'],
           ].map(([key, label]) => (
             <button
               key={key}

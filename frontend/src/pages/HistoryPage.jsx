@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  Brain,
   Database,
   Download,
   Eye,
@@ -11,8 +12,10 @@ import {
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  TrendingUp,
   Video,
 } from 'lucide-react';
+import { getProgressSummary, getTopWeakKeywords, loadProfile } from '../lib/profile';
 import {
   clearAllSessions,
   deleteSessionById,
@@ -116,6 +119,10 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
 
   const totalBytes = sessions.reduce((sum, s) => sum + (s.video_size_bytes || 0), 0);
   const videoCount = sessions.filter((s) => s.has_video).length;
+  const profile = loadProfile();
+  const progress = getProgressSummary(profile);
+  const weakKw = getTopWeakKeywords(profile, 6);
+  const scoredPoints = (profile.sessions || []).filter((pt) => typeof pt.overall === 'number');
   const quotaFreeLabel =
     quota && quota.quota && quota.usage !== undefined
       ? formatBytes(Math.max(0, quota.quota - quota.usage))
@@ -205,6 +212,90 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
             </p>
             <p className="mt-1 text-[15px] font-medium text-white">IndexedDB · Local Only</p>
             <p className="text-[11px] text-[#A8A4B3]">Clearing browser site data wipes vault</p>
+          </div>
+        </section>
+
+        {/* Starting-to-Latest Progress Trend Chart + AI Training Memory */}
+        <section className="mb-6 grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
+          <div className="dark-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.14em] text-[#5FD6A8]">
+                  <TrendingUp size={13} /> Interview Progress (Start → Now)
+                </p>
+                <h2 className="mt-0.5 text-[16px] font-medium text-white">
+                  {progress.first
+                    ? `Started at ${progress.first.overall}/100 · Now ${progress.latest.overall}/100`
+                    : 'Complete your first scored interview to plot your trend'}
+                </h2>
+              </div>
+              {progress.delta !== null && scoredPoints.length >= 2 && (
+                <span
+                  className={`rounded-full px-3 py-1 text-[11.5px] font-medium tabular-nums ${
+                    progress.delta >= 0
+                      ? 'bg-[#5FD6A8]/15 text-[#5FD6A8]'
+                      : 'bg-rose-500/15 text-rose-300'
+                  }`}
+                >
+                  {progress.delta >= 0 ? '+' : ''}
+                  {progress.delta} pts since start
+                </span>
+              )}
+            </div>
+
+            {scoredPoints.length === 0 ? (
+              <div className="mt-4 rounded-[10px] bg-[#0b0b0e] px-4 py-6 text-center text-[12px] text-[#9CA3AF]">
+                Your session-by-session curve (Overall, Technical, Relevance, Confidence, Body Language) will appear here as you practice.
+              </div>
+            ) : (
+              <div className="mt-4 flex h-28 items-end gap-2.5 rounded-[12px] bg-[#0b0b0e] px-4 pb-3 pt-5">
+                {scoredPoints.slice(-12).map((pt, idx) => (
+                  <div key={pt.session_id} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                    <span className="font-mono text-[10px] text-[#E5E3ED]">{pt.overall}</span>
+                    <div
+                      className="w-full max-w-[34px] rounded-t-[6px] transition-all"
+                      style={{
+                        height: `${Math.max(10, pt.overall)}%`,
+                        background:
+                          idx === scoredPoints.slice(-12).length - 1
+                            ? '#E1F534'
+                            : 'linear-gradient(180deg, #CBA6E8 0%, rgba(203,166,232,0.45) 100%)',
+                      }}
+                    />
+                    <span className="text-[9.5px] text-[#9CA3AF]">#{idx + 1}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="dark-card flex flex-col justify-between gap-3 p-5">
+            <div>
+              <p className="flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.14em] text-[#CBA6E8]">
+                <Brain size={13} /> Personal AI Memory
+              </p>
+              <p className="mt-1.5 text-[13px] text-white">
+                {profile.display_name ? `Training profile: ${profile.display_name}` : 'Local coaching profile active'}
+              </p>
+              <p className="mt-1 text-[12px] leading-relaxed text-[#A8A4B3]">
+                {profile.last_focus_note || 'InterviewMate remembers missed concepts and weakest dimensions across sessions to personalize future mocks.'}
+              </p>
+              {weakKw.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {weakKw.map((w) => (
+                    <span
+                      key={w.keyword}
+                      className="rounded border border-rose-400/25 bg-rose-500/10 px-2 py-0.5 text-[10.5px] text-rose-200"
+                    >
+                      {w.keyword} ×{w.count}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            <p className="text-[10.5px] text-[#7F7B8E]">
+              Stored in browser localStorage · Editable inside the Research tab.
+            </p>
           </div>
         </section>
 

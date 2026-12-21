@@ -28,6 +28,7 @@ class InterviewConfig(BaseModel):
     persona: Literal["female", "male"] = "female"
     voice: str = "en-US-AriaNeural"
     resume_only: bool = True
+    coaching_memory: Optional[dict[str, Any]] = None
 
 
 class QuestionPlanItem(BaseModel):

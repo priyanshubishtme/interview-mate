@@ -6,6 +6,8 @@ import DeviceCheckPage from './pages/DeviceCheckPage';
 import InterviewRoomPage from './pages/InterviewRoomPage';
 import ReportPage from './pages/ReportPage';
 import HistoryPage from './pages/HistoryPage';
+import ResearchPage from './pages/ResearchPage';
+import { recordSessionMemory } from './lib/profile';
 import { loadSetupDraft } from './lib/storage';
 
 export default function App() {
@@ -98,6 +100,7 @@ export default function App() {
           onExit={() => navigate('setup')}
           onFinished={(report, hasVideo) => {
             setLiveMediaStream(null);
+            recordSessionMemory(report);
             setActiveReport(report);
             setSavedWithVideo(Boolean(hasVideo));
             setJustFinished(true);
@@ -132,6 +135,10 @@ export default function App() {
           onStartNew={() => navigate('setup')}
           onStatusChange={setStatus}
         />
+      )}
+
+      {route === 'research' && (
+        <ResearchPage onNavigate={navigate} onStatusChange={setStatus} />
       )}
     </div>
   );

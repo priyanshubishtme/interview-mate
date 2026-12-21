@@ -335,7 +335,7 @@ export default function ParticleBust({
 
     const uniforms = {
       uTime: { value: 0 },
-      uPointSize: { value: isLowPower ? 3.2 : 2.95 },
+      uPointSize: { value: isLowPower ? 2.05 : 2.95 },
       uMouthOpen: { value: 0 },
       uBlink: { value: 0 },
       uSpeakPulse: { value: 0 },
@@ -498,7 +498,7 @@ export default function ParticleBust({
       const camZ = 4.35 - smoothZoom * 1.85 - listenZ;
       const camY = 0.04 + smoothZoom * 0.22;
       camera.position.set(0, camY, camZ);
-      uniforms.uPointSize.value = (isLowPower ? 3.2 : 2.95) + smoothZoom * 1.65;
+      uniforms.uPointSize.value = (isLowPower ? 2.05 : 2.95) + smoothZoom * (isLowPower ? 0.9 : 1.65);
 
       if (portraitPoints) {
         portraitPoints.position.x = smoothShiftX * (1.22 - smoothZoom * 0.15);

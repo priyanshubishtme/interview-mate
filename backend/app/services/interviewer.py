@@ -98,8 +98,13 @@ async def decide_next_turn(req: NextTurnRequest) -> NextTurnResponse:
         {"q": t.question_text, "a": t.answer_text[:500]}
         for t in req.history[-4:]
     ]
+    mem = req.config.coaching_memory or {}
+    mem_hint = ""
+    if mem.get("weak_keywords") or mem.get("lowest_dimension"):
+        mem_hint = f"Personal Memory (drill gently if relevant): weak_keywords={mem.get('weak_keywords', [])}, lowest_dim={mem.get('lowest_dimension')}\n"
     user_prompt = (
         f"Role: {req.config.role} ({req.config.difficulty})\n"
+        f"{mem_hint}"
         f"Current question ({current.category if current else 'done'}): {current.text if current else 'None'}\n"
         f"Expected concepts on current question: {current.expected_keywords if current else []}\n"
         f"Can ask follow-up: {can_followup}\n"

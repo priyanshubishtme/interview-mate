@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { parseResumeFile, parseResumeText, previewQuestions as apiPreviewQuestions } from '../lib/api';
+import { getCoachingMemoryPayload, getTopWeakKeywords, loadProfile } from '../lib/profile';
 import { playVoicePreview } from '../lib/speech';
 import { downloadJson, loadSetupDraft, saveSetupDraft } from '../lib/storage';
 
@@ -146,6 +147,8 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
 
   const hasValidResume = resume.char_count >= 80;
   const canGeneratePlan = Boolean(role.trim()) && (!resumeOnly || hasValidResume);
+  const memoryPayload = getCoachingMemoryPayload();
+  const weakMemTags = getTopWeakKeywords(loadProfile(), 4);
   const currentConfig = {
     role: role.trim(),
     job_description: jobDescription.trim(),
@@ -155,6 +158,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
     persona,
     voice,
     resume_only: resumeOnly,
+    coaching_memory: memoryPayload,
   };
 
   useEffect(() => {
@@ -397,6 +401,21 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
           <div className="mb-6 flex items-start gap-2 rounded-[12px] border border-rose-400/30 bg-rose-950/30 p-3.5 text-[12.5px] text-rose-200">
             <AlertTriangle size={15} className="mt-0.5 shrink-0" />
             <span>{parseError}</span>
+          </div>
+        )}
+
+        {memoryPayload && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#CBA6E8]/25 bg-[#171320] px-4 py-2.5 text-[12px] text-[#E4CCF7]">
+            <span>
+              <strong>AI Training Memory active</strong>
+              {memoryPayload.display_name ? ` for ${memoryPayload.display_name}` : ''}
+              {weakMemTags.length > 0
+                ? ` — drilling recurring gaps: ${weakMemTags.map((x) => x.keyword).join(', ')}`
+                : memoryPayload.goals
+                  ? ` — goal: ${memoryPayload.goals}`
+                  : ''}
+            </span>
+            <span className="text-[11px] text-[#A8A4B3]">Editable in Research tab</span>
           </div>
         )}
 

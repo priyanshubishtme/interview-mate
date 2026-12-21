@@ -451,13 +451,31 @@ async def create_question_plan(
     resume: ResumeProfile,
 ) -> tuple[list[QuestionPlanItem], str, str, bool, str | None]:
     target = QUESTION_COUNT_BY_LENGTH.get(config.length_minutes, 6)
+    mem = config.coaching_memory or {}
+    mem_line = ""
+    if mem:
+        parts = []
+        if mem.get("display_name"):
+            parts.append(f"Candidate Name: {mem['display_name']}")
+        if mem.get("session_count"):
+            parts.append(f"Past Sessions: {mem['session_count']} (first={mem.get('first_overall')}, latest={mem.get('latest_overall')})")
+        if mem.get("lowest_dimension"):
+            parts.append(f"Weakest Dimension to Coach: {mem['lowest_dimension']}")
+        if mem.get("weak_keywords"):
+            parts.append(f"Recurring Missed Concepts: {', '.join(str(k) for k in mem['weak_keywords'][:6])}")
+        if mem.get("goals"):
+            parts.append(f"Personal Goal: {mem['goals']}")
+        if parts:
+            mem_line = "\nPersonal AI Training Memory (adapt gently to drill weak spots):\n" + "\n".join(parts) + "\n"
+
     user_prompt = (
         f"Target Role: {config.role}\n"
         f"Difficulty: {config.difficulty}\n"
         f"Interview Focus: {config.focus}\n"
         f"Resume-Only Grounding Required: {config.resume_only}\n"
         f"Target Length: {config.length_minutes} minutes (generate EXACTLY {target} questions)\n"
-        f"Job Description: {config.job_description[:3000] or 'Not provided'}\n\n"
+        f"Job Description: {config.job_description[:3000] or 'Not provided'}\n"
+        f"{mem_line}\n"
         f"Resume Filename: {resume.filename or 'Pasted text / none'}\n"
         f"Extracted Skills: {', '.join(resume.skills) or 'None detected'}\n"
         f"Extracted Projects: {[p.model_dump() for p in resume.projects]}\n"
@@ -492,5 +510,14 @@ async def create_question_plan(
             return questions, opening, provider, False, None
 
     fallback, bank_key = _fallback_questions(config, resume)
+    mem = config.coaching_memory or {}
+    name = str(mem.get("display_name") or "").strip()
+    weak = [str(k) for k in (mem.get("weak_keywords") or [])[:2]]
+    if name and weak:
+        opening = f"Welcome back, {name}. Today we'll focus especially on sharpening {', '.join(weak)}."
+    elif name:
+        opening = f"Welcome back, {name} — ready for your {config.role} practice session?"
+    else:
+        opening = f"Hi, glad you could join your {config.role} interview."
     notice = error or f"Using role-specific ({bank_key}) offline question plan because no live LLM responded."
-    return fallback, f"Hi, glad you could join your {config.role} interview.", "offline_fallback", True, notice
+    return fallback, opening, "offline_fallback", True, notice

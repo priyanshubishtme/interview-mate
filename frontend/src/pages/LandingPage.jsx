@@ -1061,6 +1061,11 @@ function SiteFooter({ onNavigate }) {
                     Coaching Report
                   </button>
                 </li>
+                <li>
+                  <button type="button" onClick={() => onNavigate('research')} className="hover:text-[#E1F534]">
+                    Research &amp; Evidence
+                  </button>
+                </li>
               </ul>
             </div>
 
