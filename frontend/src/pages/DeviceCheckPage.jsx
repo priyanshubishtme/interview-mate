@@ -30,6 +30,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   const [netState, setNetState] = useState({ ok: false, label: 'Checking...', latencyMs: null, demoMode: false });
   const [micLevel, setMicLevel] = useState(0);
   const [micPeak, setMicPeak] = useState(0);
+  const [recordingMode, setRecordingMode] = useState('camera'); // 'camera' | 'screen' | 'off'
   const [permissionError, setPermissionError] = useState('');
 
   useEffect(() => {
@@ -181,7 +182,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   const handleStart = () => {
     if (!canStart) return;
     stopStream();
-    onStartRoom();
+    onStartRoom(recordingMode);
   };
 
   const handleTestSpeaker = () => {
@@ -371,6 +372,36 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
               >
                 <RefreshCw size={13} /> Re-check devices
               </button>
+            </div>
+
+            {/* Local Recording Preference */}
+            <div className="dark-card p-4">
+              <p className="text-[11px] uppercase tracking-[0.08em] text-[#A19DAA]">
+                Local Recording (stored only in browser)
+              </p>
+              <div className="mt-2.5 grid grid-cols-3 gap-2 text-[12px]">
+                {[
+                  ['camera', 'Camera + Mic'],
+                  ['screen', 'Screen + Mic'],
+                  ['off', 'Off'],
+                ].map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setRecordingMode(val)}
+                    className={`rounded-[8px] border px-2 py-2 text-center transition ${
+                      recordingMode === val
+                        ? 'border-[#E1F534] bg-[#E1F534]/10 text-white'
+                        : 'border-white/10 bg-[#0b0b0e] text-[#A19DAA] hover:border-white/25'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] text-[#A19DAA]">
+                Saved privately in IndexedDB — view, download, or delete anytime in History.
+              </p>
             </div>
 
             <button

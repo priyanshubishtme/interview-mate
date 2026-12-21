@@ -5,16 +5,26 @@ import SetupPage from './pages/SetupPage';
 import DeviceCheckPage from './pages/DeviceCheckPage';
 import InterviewRoomPage from './pages/InterviewRoomPage';
 import ReportPage from './pages/ReportPage';
+import HistoryPage from './pages/HistoryPage';
 import { loadSetupDraft } from './lib/storage';
 
 export default function App() {
   const [route, setRoute] = useState('landing');
   const [status, setStatus] = useState('ready');
   const [interviewMeta, setInterviewMeta] = useState(null);
+  const [recordingMode, setRecordingMode] = useState('camera');
   const [setupData, setSetupData] = useState(
     () =>
       loadSetupDraft() || {
-        config: { role: 'Frontend Developer', job_description: '', length_minutes: 10, difficulty: 'mid' },
+        config: {
+          role: 'Full-Stack Engineer',
+          job_description: '',
+          length_minutes: 10,
+          difficulty: 'mid',
+          focus: 'balanced',
+          voice: 'en-US-AriaNeural',
+          resume_only: true,
+        },
         resume: { filename: null, raw_text: '', char_count: 0, skills: [], projects: [], experience_lines: [] },
       },
   );
@@ -55,13 +65,17 @@ export default function App() {
           setupData={setupData}
           onStatusChange={setStatus}
           onBack={() => navigate('setup')}
-          onStartRoom={() => navigate('interview')}
+          onStartRoom={(mode) => {
+            setRecordingMode(mode || 'camera');
+            navigate('interview');
+          }}
         />
       )}
 
       {route === 'interview' && (
         <InterviewRoomPage
           setupData={setupData}
+          recordingMode={recordingMode}
           onStatusChange={setStatus}
           onMetaChange={setInterviewMeta}
           onExit={() => navigate('setup')}
@@ -76,7 +90,19 @@ export default function App() {
         <ReportPage
           activeReport={activeReport}
           onSelectReport={(r) => setActiveReport(r)}
+          onOpenHistory={() => navigate('history')}
           onPracticeAgain={() => navigate('setup')}
+          onStatusChange={setStatus}
+        />
+      )}
+
+      {route === 'history' && (
+        <HistoryPage
+          onOpenReport={(r) => {
+            setActiveReport(r);
+            navigate('report');
+          }}
+          onStartNew={() => navigate('setup')}
           onStatusChange={setStatus}
         />
       )}

@@ -18,6 +18,7 @@ import { finishInterview, startInterview, submitTurn, transcribeFallbackAudio } 
 import { createSpeechTurnTracker } from '../lib/audioMetrics';
 import { createSpeaker, isSpeechRecognitionSupported } from '../lib/speech';
 import { saveReport } from '../lib/storage';
+import { saveSessionRecord } from '../lib/vault';
 import { analyzeFrame, createVisionTurnAggregator, loadVisionModels } from '../lib/vision';
 
 function fmtTimer(sec) {
@@ -27,6 +28,7 @@ function fmtTimer(sec) {
 
 export default function InterviewRoomPage({
   setupData,
+  recordingMode = 'camera',
   onFinished,
   onExit,
   onStatusChange,
@@ -39,6 +41,11 @@ export default function InterviewRoomPage({
   const recognitionRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
+  const sessionRecorderRef = useRef(null);
+  const sessionChunksRef = useRef([]);
+  const screenStreamRef = useRef(null);
+  const detectionLogRef = useRef([]);
+  const prevDimRef = useRef(false);
   const speakerRef = useRef(null);
   const mouthOpenRef = useRef(0);
   const speechTrackerRef = useRef(createSpeechTurnTracker());
@@ -72,7 +79,16 @@ export default function InterviewRoomPage({
   const [faceLiveOk, setFaceLiveOk] = useState(false);
   const [bannerError, setBannerError] = useState(null);
   const [cameraError, setCameraError] = useState('');
+  const [isRecordingLocal, setIsRecordingLocal] = useState(false);
   const [usingFallbackStt, setUsingFallbackStt] = useState(!isSpeechRecognitionSupported());
+
+  const logEvent = useCallback((type, detail) => {
+    detectionLogRef.current.push({
+      time_sec: Number(((Date.now() - startClockRef.current) / 1000).toFixed(1)),
+      type,
+      detail,
+    });
+  }, []);
 
   const totalQ = session?.questions?.length || 6;
 
@@ -107,7 +123,11 @@ export default function InterviewRoomPage({
 
   // Fullscreen listener
   useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFs = () => {
+      const active = Boolean(document.fullscreenElement);
+      setIsFullscreen(active);
+      if (!active) logEvent('fullscreen_exit', 'Exited fullscreen mode');
+    };
     document.addEventListener('fullscreenchange', onFs);
     document.documentElement.requestFullscreen?.().catch(() => setIsFullscreen(false));
     return () => {
@@ -230,17 +250,22 @@ export default function InterviewRoomPage({
       setPhase('speaking');
 
       if (!speakerRef.current) speakerRef.current = createSpeaker();
+      logEvent('interviewer_speaking', `Interviewer speaking: "${text.slice(0, 56)}${text.length > 56 ? '...' : ''}"`);
       await speakerRef.current.speak(text, {
+        voice: setupData?.config?.voice || 'en-US-AriaNeural',
         onProvider: (p) => setTtsProvider(p),
         onMouthUpdate: (val) => {
           mouthOpenRef.current = val;
         },
         onEnd: () => {
-          if (!finishingRef.current) startListening();
+          if (!finishingRef.current) {
+            logEvent('candidate_listening', 'Listening for candidate response');
+            startListening();
+          }
         },
       });
     },
-    [startListening, stopListening],
+    [logEvent, setupData?.config?.voice, startListening, stopListening],
   );
 
   // Initialize camera, MediaPipe, mic analyser, and question plan
@@ -265,6 +290,41 @@ export default function InterviewRoomPage({
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
+        }
+
+        // Start optional local recording (100% browser memory -> IndexedDB, never uploaded!)
+        if (recordingMode !== 'off' && window.MediaRecorder) {
+          try {
+            let recordStream = stream;
+            if (recordingMode === 'screen' && navigator.mediaDevices.getDisplayMedia) {
+              const displayStream = await navigator.mediaDevices.getDisplayMedia({
+                video: { frameRate: 24 },
+                audio: true,
+              });
+              screenStreamRef.current = displayStream;
+              const combinedTracks = [
+                ...displayStream.getVideoTracks(),
+                ...stream.getAudioTracks(),
+              ];
+              recordStream = new MediaStream(combinedTracks);
+            }
+            const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+              ? 'video/webm;codecs=vp9,opus'
+              : MediaRecorder.isTypeSupported('video/webm')
+                ? 'video/webm'
+                : '';
+            const rec = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
+            sessionChunksRef.current = [];
+            rec.ondataavailable = (ev) => {
+              if (ev.data && ev.data.size > 0) sessionChunksRef.current.push(ev.data);
+            };
+            rec.start(1000);
+            sessionRecorderRef.current = rec;
+            setIsRecordingLocal(true);
+            logEvent('recording_started', `Local ${recordingMode} recording started`);
+          } catch {
+            logEvent('recording_skipped', 'Local recording permission declined; continuing without video capture');
+          }
         }
 
         // Local RMS analyser for pause & voice steadiness signals
@@ -315,7 +375,17 @@ export default function InterviewRoomPage({
         );
         if (!sample) return;
         visionTrackerRef.current.push(sample);
+        if (sample.brightness !== null && sample.brightness < 45 && !prevDimRef.current) {
+          prevDimRef.current = true;
+          logEvent('dim_lighting', `Dim lighting detected (${sample.brightness}/255)`);
+        } else if (sample.brightness !== null && sample.brightness >= 55 && prevDimRef.current) {
+          prevDimRef.current = false;
+          logEvent('lighting_ok', `Lighting recovered (${sample.brightness}/255)`);
+        }
         if (sample.faceDetected) {
+          if (noFaceSinceRef.current) {
+            logEvent('face_recovered', 'Candidate face back in frame');
+          }
           noFaceSinceRef.current = null;
           setNoFaceWarning(false);
           setFaceLiveOk(sample.framingOk);
@@ -323,6 +393,9 @@ export default function InterviewRoomPage({
           setFaceLiveOk(false);
           if (!noFaceSinceRef.current) noFaceSinceRef.current = Date.now();
           if (Date.now() - noFaceSinceRef.current > 2500) {
+            if (!noFaceWarning) {
+              logEvent('face_lost', 'Face left webcam frame (>2.5s)');
+            }
             setNoFaceWarning(true);
           }
         }
@@ -359,6 +432,17 @@ export default function InterviewRoomPage({
       if (visionTimer) clearInterval(visionTimer);
       if (micRaf) cancelAnimationFrame(micRaf);
       if (audioCtx) audioCtx.close().catch(() => {});
+      if (sessionRecorderRef.current && sessionRecorderRef.current.state !== 'inactive') {
+        try {
+          sessionRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      if (screenStreamRef.current) {
+        screenStreamRef.current.getTracks().forEach((t) => t.stop());
+        screenStreamRef.current = null;
+      }
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
@@ -372,16 +456,60 @@ export default function InterviewRoomPage({
       stopListening();
       if (speakerRef.current) speakerRef.current.stop(() => { mouthOpenRef.current = 0; });
       setPhase('finishing');
-      setCaptionText('Building your evidence-backed report...');
+      setCaptionText('Saving local recording & scoring interview...');
+
+      // Gracefully finalize local .webm recording blob
+      let videoBlob = null;
+      if (sessionRecorderRef.current && sessionRecorderRef.current.state !== 'inactive') {
+        videoBlob = await new Promise((resolve) => {
+          const rec = sessionRecorderRef.current;
+          rec.onstop = () => {
+            const type = rec.mimeType || 'video/webm';
+            resolve(sessionChunksRef.current.length ? new Blob(sessionChunksRef.current, { type }) : null);
+          };
+          try {
+            rec.stop();
+          } catch {
+            resolve(null);
+          }
+        });
+      } else if (sessionChunksRef.current.length) {
+        videoBlob = new Blob(sessionChunksRef.current, { type: 'video/webm' });
+      }
+      setIsRecordingLocal(false);
+      if (screenStreamRef.current) {
+        screenStreamRef.current.getTracks().forEach((t) => t.stop());
+        screenStreamRef.current = null;
+      }
+
       try {
+        const totalDurationSec = (Date.now() - startClockRef.current) / 1000;
         const report = await finishInterview({
           session_id: session?.session_id || 'local-session',
           config: setupData.config,
           resume: setupData.resume,
           turns: turnsToScore,
-          total_duration_sec: (Date.now() - startClockRef.current) / 1000,
+          total_duration_sec: totalDurationSec,
         });
         saveReport(report);
+        // Save full recording + transcript + detection log into local IndexedDB vault
+        try {
+          await saveSessionRecord({
+            session_id: report.session_id,
+            role: report.role,
+            difficulty: report.difficulty,
+            length_minutes: report.length_minutes,
+            duration_sec: totalDurationSec,
+            recording_type: videoBlob ? recordingMode : 'none',
+            video_blob: videoBlob,
+            tts_voice: setupData?.config?.voice || ttsProvider || 'default',
+            turns: turnsToScore,
+            detection_log: detectionLogRef.current,
+            report,
+          });
+        } catch {
+          // non-blocking if IndexedDB is blocked in private mode
+        }
         onFinished(report);
       } catch (err) {
         setBannerError({
@@ -638,6 +766,12 @@ export default function InterviewRoomPage({
               }`}
             />
           ))}
+          {isRecordingLocal && (
+            <span className="ml-2 inline-flex items-center gap-1.5 rounded-[6px] bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] text-rose-300">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" />
+              REC Local ({recordingMode})
+            </span>
+          )}
           {ttsProvider && (
             <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-[#A19DAA]">
               <Volume2 size={12} /> {ttsProvider}

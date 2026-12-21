@@ -4,7 +4,7 @@
 
 | Data Type | Leaves Your Computer? | Where It Goes | Stored? |
 |---|---|---|---|
-| **Live webcam video** | **No** | Processed locally in your browser (MediaPipe WASM + Canvas) | Never uploaded, never saved |
+| **Live webcam / screen recording** | **No** | Processed locally in browser (MediaPipe WASM + MediaRecorder) and saved **only** inside your browser's `IndexedDB` vault | View, download (`.webm`), or delete anytime in the **History** tab — 0 bytes uploaded |
 | **Raw microphone audio** | **Only if fallback STT is used** | Default Web Speech API uses your browser vendor's cloud (Chrome/Edge). Optional fallback sends short clip to Groq Whisper API. | Not stored by InterviewMate backend |
 | **Resume text (PDF/DOCX)** | **Yes (text only)** | Sent to your local FastAPI backend → configured LLM API to generate grounded questions | Parsed in memory; not saved to disk by backend |
 | **Transcript text & numeric metrics** | **Yes (text + numbers only)** | Sent to configured LLM API for follow-ups and rubric scoring | Final report saved in browser `localStorage` so you can revisit it |

@@ -24,7 +24,7 @@ function fmtTime(sec) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export default function ReportPage({ activeReport, onSelectReport, onPracticeAgain, onStatusChange }) {
+export default function ReportPage({ activeReport, onSelectReport, onOpenHistory, onPracticeAgain, onStatusChange }) {
   const [history, setHistory] = useState(() => loadReports());
   const [selectedQid, setSelectedQid] = useState(null);
 
@@ -75,6 +75,15 @@ export default function ReportPage({ activeReport, onSelectReport, onPracticeAga
           </div>
 
           <div className="flex flex-wrap gap-2 print:hidden">
+            {onOpenHistory && (
+              <button
+                type="button"
+                onClick={onOpenHistory}
+                className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#161618] px-3.5 py-2 text-[12px] text-[#5FD6A8] hover:bg-[#232328]"
+              >
+                Local Recording & Vault
+              </button>
+            )}
             <button
               type="button"
               onClick={() => downloadJson(report, `interviewmate-${report.session_id.slice(0, 8)}.json`)}
