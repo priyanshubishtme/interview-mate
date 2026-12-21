@@ -118,8 +118,10 @@ class DimensionScore(BaseModel):
     label: str
     score: Optional[int] = None
     measured: bool = True
+    rubric_anchor: str = "Evaluated"
     unmeasured_reason: Optional[str] = None
     signals: dict[str, Any] = Field(default_factory=dict)
+    why_it_mattered: str = ""
     evidence: list[str] = Field(default_factory=list)
     one_fix: str
 
@@ -136,6 +138,7 @@ class QuestionReview(BaseModel):
     question_text: str
     timestamp_sec: float
     answer_snippet: str
+    correctness_verdict: str = "Reviewed"
     tags: list[str] = Field(default_factory=list)
     evidence_note: str
     one_fix: str

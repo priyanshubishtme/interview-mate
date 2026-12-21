@@ -2,14 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Captions,
   Check,
-  FastForward,
   Loader2,
   Maximize2,
   Mic,
   MicOff,
   PhoneOff,
   RotateCcw,
-  SlidersHorizontal,
 } from 'lucide-react';
 import EdgeCaseBanner from '../components/EdgeCaseBanner';
 import Logo from '../components/Logo';
@@ -43,11 +41,12 @@ export default function InterviewRoomPage({
   const recognitionRef = useRef(null);
   const turnRecorderRef = useRef(null);
   const turnAudioChunksRef = useRef([]);
-  const compositorRef = useRef({ recorder: null, chunks: [], timer: null, audioCtx: null });
+  const compositorRef = useRef({ recorder: null, chunks: [], rafId: null, startTimer: null, audioCtx: null, mixDest: null });
   const detectionLogRef = useRef([]);
   const prevDimRef = useRef(false);
   const speakerRef = useRef(null);
   const mouthOpenRef = useRef(0);
+  const micLevelRef = useRef(0);
   const speechTrackerRef = useRef(createSpeechTurnTracker());
   const visionTrackerRef = useRef(createVisionTurnAggregator());
   const startClockRef = useRef(Date.now());
@@ -73,11 +72,10 @@ export default function InterviewRoomPage({
   const [captionText, setCaptionText] = useState('');
   const [interimText, setInterimText] = useState('');
   const [finalAnswer, setFinalAnswer] = useState('');
-  const [manualText, setManualText] = useState('');
-  const [inputMode, setInputMode] = useState('voice'); // 'voice' | 'hybrid' (voice + editable box)
-  const [sttStatusNote, setSttStatusNote] = useState('');
+  const [fallbackTypedText, setFallbackTypedText] = useState('');
+  const [sttBlocked, setSttBlocked] = useState(!isSpeechRecognitionSupported());
+  const [sttNotice, setSttNotice] = useState('');
   const [showCaptions, setShowCaptions] = useState(true);
-  const [showOptions, setShowOptions] = useState(false);
   const [micMuted, setMicMuted] = useState(false);
   const [micBars, setMicBars] = useState(() => new Array(10).fill(14));
   const [history, setHistory] = useState([]);
@@ -93,13 +91,12 @@ export default function InterviewRoomPage({
   );
   const [confirmExit, setConfirmExit] = useState(false);
 
-  // Refs synced for the canvas compositor
   const captionStateRef = useRef({ label: 'AI Interviewer', text: '' });
   captionStateRef.current = {
     label: phase === 'listening' ? 'Your Answer' : 'AI Interviewer',
     text:
       phase === 'listening'
-        ? `${finalAnswer} ${interimText}`.trim() || manualText || 'Listening...'
+        ? `${finalAnswer} ${interimText}`.trim() || fallbackTypedText || 'Listening...'
         : captionText,
   };
 
@@ -178,7 +175,7 @@ export default function InterviewRoomPage({
     finalTranscriptRef.current = '';
     setFinalAnswer('');
     setInterimText('');
-    setManualText('');
+    setFallbackTypedText('');
     setSilenceSec(0);
     turnStartSecRef.current = (Date.now() - startClockRef.current) / 1000;
     speechTrackerRef.current.start();
@@ -188,7 +185,7 @@ export default function InterviewRoomPage({
 
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    // 1. Primary live voice transcription: run SpeechRecognition cleanly SOLO (no competing MediaRecorder!)
+    // 1. Spontaneous Web Speech API voice loop (runs solo with zero competing mic recorders!)
     if (SpeechRec && !sttDisabledRef.current) {
       try {
         const launchRecognizer = () => {
@@ -217,31 +214,26 @@ export default function InterviewRoomPage({
           rec.onerror = (ev) => {
             if (ev.error === 'no-speech' || ev.error === 'aborted') return;
             sttDisabledRef.current = true;
-            setInputMode('hybrid');
+            setSttBlocked(true);
             if (ev.error === 'not-allowed') {
-              setSttStatusNote('Microphone speech recognition blocked — type or fix permissions.');
-            } else {
-              setSttStatusNote(
-                sttFallbackEnabledRef.current
-                  ? 'Browser live captions blocked — recording audio for server transcription + optional text edit.'
-                  : 'Browser speech service unavailable here — switch to Voice + Text mode below.',
-              );
-              // Start fallback audio turn recorder ONLY if SpeechRecognition failed and backend STT exists
-              if (sttFallbackEnabledRef.current && streamRef.current?.getAudioTracks().length) {
-                try {
-                  const cloned = new MediaStream(streamRef.current.getAudioTracks().map((t) => t.clone()));
-                  turnAudioChunksRef.current = [];
-                  const mr = new MediaRecorder(cloned);
-                  mr.ondataavailable = (e) => {
-                    if (e.data && e.data.size > 0) turnAudioChunksRef.current.push(e.data);
-                  };
-                  mr.onstop = () => cloned.getTracks().forEach((t) => t.stop());
-                  mr.start(500);
-                  turnRecorderRef.current = mr;
-                } catch {
-                  // ignore
-                }
+              setSttNotice('Microphone speech permission blocked — allow mic or type below.');
+            } else if (sttFallbackEnabledRef.current && streamRef.current?.getAudioTracks().length) {
+              setSttNotice('Live captions unavailable — recording spoken answer for automatic AI transcription.');
+              try {
+                const cloned = new MediaStream(streamRef.current.getAudioTracks().map((t) => t.clone()));
+                turnAudioChunksRef.current = [];
+                const mr = new MediaRecorder(cloned);
+                mr.ondataavailable = (e) => {
+                  if (e.data && e.data.size > 0) turnAudioChunksRef.current.push(e.data);
+                };
+                mr.onstop = () => cloned.getTracks().forEach((t) => t.stop());
+                mr.start(500);
+                turnRecorderRef.current = mr;
+              } catch {
+                // ignore
               }
+            } else {
+              setSttNotice('Browser speech-to-text is unavailable in this environment — type your spoken response below.');
             }
           };
 
@@ -262,10 +254,9 @@ export default function InterviewRoomPage({
       }
     }
 
-    // 2. Fallback when Web Speech API isn't available
-    setInputMode('hybrid');
+    setSttBlocked(true);
     if (sttFallbackEnabledRef.current && streamRef.current?.getAudioTracks().length) {
-      setSttStatusNote('Recording spoken answer for automatic server transcription (or type below).');
+      setSttNotice('Speak aloud — your audio will transcribe automatically when you submit.');
       try {
         const cloned = new MediaStream(streamRef.current.getAudioTracks().map((t) => t.clone()));
         turnAudioChunksRef.current = [];
@@ -280,7 +271,7 @@ export default function InterviewRoomPage({
         // ignore
       }
     } else {
-      setSttStatusNote('Browser speech-to-text unavailable here — type your response below.');
+      setSttNotice('Browser speech-to-text unavailable here — type your answer below.');
     }
   }, [stopListening]);
 
@@ -298,6 +289,7 @@ export default function InterviewRoomPage({
 
       const res = await speakerRef.current.speak(text, {
         voice: setupRef.current?.config?.voice || 'en-US-AriaNeural',
+        mixDest: compositorRef.current?.mixDest || null,
         onMouthUpdate: (val) => {
           mouthOpenRef.current = val;
         },
@@ -308,7 +300,6 @@ export default function InterviewRoomPage({
           }
         },
       });
-      // Safety net if speak resolved normally without triggering onEnd
       if (!res?.interrupted && !finishingRef.current && phaseRef.current === 'speaking') {
         startListening();
       }
@@ -316,31 +307,18 @@ export default function InterviewRoomPage({
     [logEvent, startListening, stopListening],
   );
 
-  const handleSkipToSpeak = () => {
-    if (speakerRef.current) {
-      speakerRef.current.stop(() => {
-        mouthOpenRef.current = 0;
-      });
-    }
-    if (phaseRef.current === 'speaking') {
-      logEvent('candidate_listening', 'Candidate skipped to answer');
-      startListening();
-    }
-  };
-
   const speakQuestionRef = useRef(speakQuestion);
   speakQuestionRef.current = speakQuestion;
   const stopListeningRef = useRef(stopListening);
   stopListeningRef.current = stopListening;
 
   useEffect(() => {
-    // Reset refs cleanly on mount so React.StrictMode double-mount never leaves stale cleanup flags!
     finishingRef.current = false;
     phaseRef.current = 'initializing';
     prevDimRef.current = false;
     noFaceSinceRef.current = null;
     detectionLogRef.current = [];
-    compositorRef.current = { recorder: null, chunks: [], timer: null, audioCtx: null };
+    compositorRef.current = { recorder: null, chunks: [], rafId: null, startTimer: null, audioCtx: null, mixDest: null };
 
     let cancelled = false;
     let visionTimer = null;
@@ -378,10 +356,10 @@ export default function InterviewRoomPage({
             if (!cancelled) {
               setCameraError(
                 err.name === 'NotAllowedError'
-                  ? 'Camera/mic blocked — you can respond via the text box below.'
+                  ? 'Camera/mic blocked — type your response below or allow access.'
                   : 'Camera unavailable — body language will be marked Not measured.',
               );
-              setInputMode('hybrid');
+              setSttBlocked(true);
             }
           }
         }
@@ -399,100 +377,104 @@ export default function InterviewRoomPage({
           await videoRef.current.play().catch(() => {});
         }
 
-        // Zero-Popup In-Page Canvas Compositor Recording!
-        // Composites AI Bust + Your Camera PiP + Captions + Mic Audio into ONE .webm
-        // WITHOUT calling getDisplayMedia() so Fullscreen NEVER breaks!
+        // Delayed 180ms start avoids React.StrictMode phantom 1-second clip bug!
         if (recordingMode !== 'off' && window.MediaRecorder) {
-          try {
-            const recCanvas = document.createElement('canvas');
-            recCanvas.width = 1280;
-            recCanvas.height = 720;
-            const ctx = recCanvas.getContext('2d');
+          compositorRef.current.startTimer = setTimeout(() => {
+            if (cancelled) return;
+            try {
+              const recCanvas = document.createElement('canvas');
+              recCanvas.width = 1280;
+              recCanvas.height = 720;
+              const ctx = recCanvas.getContext('2d');
 
-            const drawCompositorFrame = () => {
-              ctx.fillStyle = '#06050a';
-              ctx.fillRect(0, 0, 1280, 720);
+              let lastDraw = 0;
+              const renderFrame = (now) => {
+                if (cancelled) return;
+                if (now - lastDraw >= 45) {
+                  lastDraw = now;
+                  ctx.fillStyle = '#06050a';
+                  ctx.fillRect(0, 0, 1280, 720);
 
-              const webglCanvas = stageContainerRef.current?.querySelector('canvas');
-              if (webglCanvas && webglCanvas.width > 0 && webglCanvas.height > 0) {
-                const scale = Math.min(1280 / webglCanvas.width, 720 / webglCanvas.height);
-                const dw = webglCanvas.width * scale;
-                const dh = webglCanvas.height * scale;
-                ctx.drawImage(webglCanvas, (1280 - dw) / 2, (720 - dh) / 2, dw, dh);
-              }
+                  const webglCanvas = stageContainerRef.current?.querySelector('canvas');
+                  if (webglCanvas && webglCanvas.width > 0 && webglCanvas.height > 0) {
+                    const scale = Math.min(1280 / webglCanvas.width, 720 / webglCanvas.height);
+                    const dw = webglCanvas.width * scale;
+                    const dh = webglCanvas.height * scale;
+                    ctx.drawImage(webglCanvas, (1280 - dw) / 2, (720 - dh) / 2, dw, dh);
+                  }
 
-              // Rounded bottom-right candidate PiP
-              const vid = videoRef.current;
-              if (vid && vid.readyState >= 2) {
-                ctx.save();
-                const pw = 240;
-                const ph = 180;
-                const px = 1280 - pw - 28;
-                const py = 720 - ph - 28;
-                ctx.beginPath();
-                ctx.roundRect(px, py, pw, ph, 16);
-                ctx.clip();
-                ctx.translate(px + pw, py);
-                ctx.scale(-1, 1);
-                ctx.drawImage(vid, 0, 0, pw, ph);
-                ctx.restore();
-              }
+                  const vid = videoRef.current;
+                  if (vid && vid.readyState >= 2) {
+                    ctx.save();
+                    const pw = 240;
+                    const ph = 180;
+                    const px = 1280 - pw - 28;
+                    const py = 720 - ph - 28;
+                    ctx.beginPath();
+                    ctx.roundRect(px, py, pw, ph, 16);
+                    ctx.clip();
+                    ctx.translate(px + pw, py);
+                    ctx.scale(-1, 1);
+                    ctx.drawImage(vid, 0, 0, pw, ph);
+                    ctx.restore();
+                  }
 
-              // Live 2-line wrapped caption overlay on recorded video
-              const cap = captionStateRef.current;
-              if (cap.text) {
-                ctx.fillStyle = 'rgba(0,0,0,0.74)';
-                ctx.beginPath();
-                ctx.roundRect(140, 600, 820, 96, 12);
-                ctx.fill();
-                ctx.fillStyle = '#CBA6E8';
-                ctx.font = '600 13px Inter, sans-serif';
-                ctx.fillText(cap.label.toUpperCase(), 164, 624);
-                ctx.fillStyle = '#FFFFFF';
-                ctx.font = '400 17px Inter, sans-serif';
-                const words = cap.text.split(/\s+/);
-                let line1 = '';
-                let line2 = '';
-                for (const w of words) {
-                  if (ctx.measureText(`${line1} ${w}`).width < 765 && !line2) {
-                    line1 = line1 ? `${line1} ${w}` : w;
-                  } else if (ctx.measureText(`${line2} ${w}`).width < 765) {
-                    line2 = line2 ? `${line2} ${w}` : w;
+                  const cap = captionStateRef.current;
+                  if (cap.text) {
+                    ctx.fillStyle = 'rgba(0,0,0,0.74)';
+                    ctx.beginPath();
+                    ctx.roundRect(140, 600, 820, 96, 12);
+                    ctx.fill();
+                    ctx.fillStyle = '#CBA6E8';
+                    ctx.font = '600 13px Inter, sans-serif';
+                    ctx.fillText(cap.label.toUpperCase(), 164, 624);
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.font = '400 17px Inter, sans-serif';
+                    const words = cap.text.split(/\s+/);
+                    let line1 = '';
+                    let line2 = '';
+                    for (const w of words) {
+                      if (ctx.measureText(`${line1} ${w}`).width < 765 && !line2) {
+                        line1 = line1 ? `${line1} ${w}` : w;
+                      } else if (ctx.measureText(`${line2} ${w}`).width < 765) {
+                        line2 = line2 ? `${line2} ${w}` : w;
+                      }
+                    }
+                    ctx.fillText(line1, 164, 652);
+                    if (line2) ctx.fillText(line2, 164, 678);
                   }
                 }
-                ctx.fillText(line1, 164, 652);
-                if (line2) ctx.fillText(line2, 164, 678);
-              }
-            };
+                compositorRef.current.rafId = requestAnimationFrame(renderFrame);
+              };
+              compositorRef.current.rafId = requestAnimationFrame(renderFrame);
 
-            const compTimer = setInterval(drawCompositorFrame, 50); // 20 fps
-            const canvasStream = recCanvas.captureStream(20);
-            const recTracks = [...canvasStream.getVideoTracks(), ...stream.getAudioTracks()];
-            const combined = new MediaStream(recTracks);
+              const canvasStream = recCanvas.captureStream(20);
+              const combined = new MediaStream([
+                ...canvasStream.getVideoTracks(),
+                ...stream.getAudioTracks(),
+              ]);
 
-            const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
-              ? 'video/webm;codecs=vp8,opus'
-              : MediaRecorder.isTypeSupported('video/webm')
-                ? 'video/webm'
-                : '';
-            const rec = new MediaRecorder(combined, mime ? { mimeType: mime } : undefined);
-            compositorRef.current.chunks = [];
-            rec.ondataavailable = (ev) => {
-              if (ev.data && ev.data.size > 0) compositorRef.current.chunks.push(ev.data);
-            };
-            rec.start(1000);
-            compositorRef.current.recorder = rec;
-            compositorRef.current.timer = compTimer;
-            if (!cancelled) {
+              const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+                ? 'video/webm;codecs=vp8,opus'
+                : MediaRecorder.isTypeSupported('video/webm')
+                  ? 'video/webm'
+                  : '';
+              const rec = new MediaRecorder(combined, mime ? { mimeType: mime } : undefined);
+              compositorRef.current.chunks = [];
+              rec.ondataavailable = (ev) => {
+                if (ev.data && ev.data.size > 0) compositorRef.current.chunks.push(ev.data);
+              };
+              rec.start(1000);
+              compositorRef.current.recorder = rec;
               setIsRecordingLocal(true);
-              logEvent('recording_started', 'Local AI + Camera + Mic recording started (in-page)');
+              logEvent('recording_started', 'Local AI + Camera + Mic recording started');
+            } catch {
+              logEvent('recording_skipped', 'Local video recorder unavailable');
             }
-          } catch {
-            logEvent('recording_skipped', 'Local video recorder unavailable');
-          }
+          }, 180);
         }
 
-        // Real-time Web Audio analyzer + 10-band visualizer
+        // Real-time Web Audio analyzer -> 10-band meter + character listening glow!
         try {
           audioCtx = new (window.AudioContext || window.webkitAudioContext)();
           const src = audioCtx.createMediaStreamSource(stream);
@@ -512,6 +494,7 @@ export default function InterviewRoomPage({
               sumSq += v * v;
             }
             const rms = Math.sqrt(sumSq / timeBuf.length);
+            micLevelRef.current = Math.min(1, rms * 8);
             const idleSec = speechTrackerRef.current.pushLevel(rms);
             if (phaseRef.current === 'listening') {
               setSilenceSec(Math.floor(idleSec));
@@ -602,7 +585,8 @@ export default function InterviewRoomPage({
       if (visionTimer) clearInterval(visionTimer);
       if (micRaf) cancelAnimationFrame(micRaf);
       if (audioCtx) audioCtx.close().catch(() => {});
-      if (compositorRef.current.timer) clearInterval(compositorRef.current.timer);
+      if (compositorRef.current.startTimer) clearTimeout(compositorRef.current.startTimer);
+      if (compositorRef.current.rafId) cancelAnimationFrame(compositorRef.current.rafId);
       if (compositorRef.current.recorder && compositorRef.current.recorder.state !== 'inactive') {
         try {
           compositorRef.current.recorder.stop();
@@ -624,22 +608,28 @@ export default function InterviewRoomPage({
       if (speakerRef.current) speakerRef.current.stop(() => { mouthOpenRef.current = 0; });
       phaseRef.current = 'finishing';
       setPhase('finishing');
-      setCaptionText('Saving single local recording & building your report...');
+      setCaptionText('Finalizing full video recording & scoring your answers...');
 
-      if (compositorRef.current.timer) clearInterval(compositorRef.current.timer);
+      if (compositorRef.current.startTimer) clearTimeout(compositorRef.current.startTimer);
+      if (compositorRef.current.rafId) cancelAnimationFrame(compositorRef.current.rafId);
+
       let videoBlob = null;
       const rec = compositorRef.current.recorder;
       if (rec && rec.state !== 'inactive') {
         videoBlob = await new Promise((resolve) => {
           rec.onstop = () => {
-            const type = rec.mimeType || 'video/webm';
-            resolve(
-              compositorRef.current.chunks.length
-                ? new Blob(compositorRef.current.chunks, { type })
-                : null,
-            );
+            // Brief 120ms wait ensures trailing ondataavailable chunk is flushed!
+            setTimeout(() => {
+              const type = rec.mimeType || 'video/webm';
+              resolve(
+                compositorRef.current.chunks.length
+                  ? new Blob(compositorRef.current.chunks, { type })
+                  : null,
+              );
+            }, 120);
           };
           try {
+            rec.requestData();
             rec.stop();
           } catch {
             resolve(null);
@@ -675,7 +665,7 @@ export default function InterviewRoomPage({
               detection_log: detectionLogRef.current,
               report,
             },
-            { keepSingleVideo: true },
+            { maxVideosToKeep: 3 },
           );
         } catch {
           // non-blocking
@@ -702,8 +692,8 @@ export default function InterviewRoomPage({
     setBannerError(null);
 
     let answerText = `${finalTranscriptRef.current} ${interimText}`.trim();
-    if (manualText.trim()) {
-      answerText = manualText.trim();
+    if (!answerText && fallbackTypedText.trim()) {
+      answerText = fallbackTypedText.trim();
     }
 
     if (!answerText && turnAudioChunksRef.current.length > 0 && sttFallbackEnabledRef.current) {
@@ -743,7 +733,7 @@ export default function InterviewRoomPage({
     finalTranscriptRef.current = '';
     setFinalAnswer('');
     setInterimText('');
-    setManualText('');
+    setFallbackTypedText('');
 
     try {
       const decision = await submitTurn({
@@ -798,7 +788,7 @@ export default function InterviewRoomPage({
 
   return (
     <div className="grid h-[100dvh] w-screen grid-rows-[auto_1fr_auto] overflow-hidden bg-black text-white">
-      {/* Row 1: Compact Distraction-Free Top Bar */}
+      {/* Row 1: Single Clean Top Bar */}
       <header className="z-30 flex items-center justify-between px-4 pt-3 pb-1">
         <div className="glass-pill mx-auto flex items-center gap-3 rounded-[10px] px-3 py-1.5 text-[12px]">
           <Logo size={18} />
@@ -834,7 +824,7 @@ export default function InterviewRoomPage({
         </div>
       </header>
 
-      {/* Row 2: Main Video Stage (`min-h-0` prevents pushing Row 3 off-screen!) */}
+      {/* Row 2: Main Video Stage (`min-h-0` keeps Row 3 pinned cleanly) */}
       <div ref={stageContainerRef} className="relative min-h-0 overflow-hidden">
         <div className="film-grain absolute inset-0" />
 
@@ -849,10 +839,10 @@ export default function InterviewRoomPage({
                 : 'listening'
           }
           mouthOpenRef={mouthOpenRef}
+          micLevelRef={micLevelRef}
           className="h-full w-full"
         />
 
-        {/* Top Error / Camera Alerts */}
         <div className="pointer-events-auto absolute inset-x-0 top-2 z-30 mx-auto flex max-w-xl flex-col gap-2 px-4">
           {bannerError && (
             <EdgeCaseBanner
@@ -890,75 +880,61 @@ export default function InterviewRoomPage({
           </div>
         </div>
 
-        {/* Lower-Center Active Conversation & Turn Card (always stays inside Row 2!) */}
+        {/* Spontaneous Call Captions & Listening Feedback Card (NO Options/Text Editor clutter!) */}
         {showCaptions && (
           <div className="pointer-events-auto absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 sm:px-[230px]">
             <div className="w-full max-w-2xl rounded-[16px] border border-white/12 bg-black/82 px-5 py-3.5 backdrop-blur-md">
-              {/* Speaking State */}
               {phase === 'speaking' && (
-                <div className="space-y-2.5 text-center">
+                <div className="space-y-1.5 text-center">
                   <div className="flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.12em] text-[#CBA6E8]">
-                    <span>AI Interviewer Speaking</span>
+                    <span>AI Interviewer</span>
                     {isFollowup && <span className="rounded bg-[#CBA6E8]/20 px-1.5 py-0.5">Follow-up</span>}
                   </div>
                   <p className="caption-slide text-[14px] leading-relaxed text-white sm:text-[15px]">
                     {captionText}
                   </p>
-                  <button
-                    type="button"
-                    onClick={handleSkipToSpeak}
-                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F] px-3.5 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#494652]"
-                  >
-                    <FastForward size={13} className="text-[#E1F534]" /> Skip & Speak Now
-                  </button>
                 </div>
               )}
 
-              {/* Listening / Candidate Turn State */}
               {phase === 'listening' && (
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <span className="inline-flex items-center gap-2 font-medium uppercase tracking-[0.09em] text-[#5FD6A8]">
                       <span className="h-2 w-2 animate-pulse rounded-full bg-[#5FD6A8]" />
-                      Your Turn — Speak Now
+                      Listening — Speak Your Answer
                     </span>
-                    <div className="flex items-center gap-2">
-                      {!micMuted && (
-                        <span className="inline-flex h-3.5 items-end gap-[2px]">
-                          {micBars.map((h, i) => (
-                            <span
-                              key={i}
-                              className="w-[2.5px] rounded-full bg-[#5FD6A8] transition-all duration-75"
-                              style={{ height: `${Math.max(20, h)}%` }}
-                            />
-                          ))}
-                        </span>
-                      )}
-                      {silenceSec >= 6 && !liveSpoken && !manualText && (
-                        <span className="text-[#F5B942]">Speak aloud or type below</span>
-                      )}
-                    </div>
+                    {!micMuted && (
+                      <span className="inline-flex h-3.5 items-end gap-[2px]">
+                        {micBars.map((h, i) => (
+                          <span
+                            key={i}
+                            className="w-[2.5px] rounded-full bg-[#5FD6A8] transition-all duration-75"
+                            style={{ height: `${Math.max(20, h)}%` }}
+                          />
+                        ))}
+                      </span>
+                    )}
                   </div>
 
-                  {/* Current question reminder */}
                   <p className="text-[12px] text-[#A8A4B3]">{currentQuestion}</p>
 
-                  {/* Live spoken transcript + optional/fallback editor */}
-                  {inputMode === 'hybrid' ? (
+                  {sttBlocked ? (
                     <div className="space-y-1.5">
-                      {sttStatusNote && <p className="text-[11px] text-[#CBA6E8]">{sttStatusNote}</p>}
-                      <textarea
-                        rows={2}
-                        value={manualText || liveSpoken}
-                        onChange={(e) => setManualText(e.target.value)}
-                        placeholder="Speak into your mic or type/edit your answer here..."
-                        className="w-full resize-none rounded-[10px] border border-white/15 bg-[#121216] p-2.5 text-[13px] text-white outline-none focus:border-[#E1F534]"
+                      {sttNotice && <p className="text-[11px] text-[#CBA6E8]">{sttNotice}</p>}
+                      <input
+                        type="text"
+                        value={fallbackTypedText}
+                        onChange={(e) => setFallbackTypedText(e.target.value)}
+                        placeholder="Type response (fallback while browser speech captions are blocked)..."
+                        className="w-full rounded-[10px] border border-white/15 bg-[#121216] px-3 py-2 text-[13px] text-white outline-none focus:border-[#E1F534]"
                       />
                     </div>
                   ) : (
-                    <div className="rounded-[10px] bg-[#121216] px-3 py-2 text-[13px] text-white">
+                    <div className="rounded-[10px] bg-[#121216] px-3 py-2.5 text-[13px] text-white">
                       {liveSpoken || (
-                        <span className="text-[#A8A4B3]">Listening to your microphone...</span>
+                        <span className="text-[#A8A4B3]">
+                          {silenceSec >= 6 ? 'Take your time — speak aloud when ready...' : 'Speak naturally into your mic...'}
+                        </span>
                       )}
                     </div>
                   )}
@@ -969,58 +945,32 @@ export default function InterviewRoomPage({
                       onClick={() => speakQuestion(currentQuestion)}
                       className="inline-flex items-center gap-1 text-[12px] text-[#A8A4B3] hover:text-white"
                     >
-                      <RotateCcw size={12} /> Repeat question
+                      <RotateCcw size={12} /> Repeat
                     </button>
                     <button
                       type="button"
                       onClick={handleSubmitAnswer}
                       className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#E1F534] px-4 py-1.5 text-[12px] font-medium text-[#111114] transition hover:brightness-95"
                     >
-                      <Check size={14} /> Submit Answer
+                      <Check size={14} /> Done Answering
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Initializing / Thinking / Finishing */}
               {(phase === 'initializing' || phase === 'thinking' || phase === 'finishing') && (
                 <div className="flex items-center justify-center gap-2.5 py-2 text-[13px] text-[#A8A4B3]">
                   <Loader2 size={15} className="animate-spin text-[#E1F534]" />
                   <span>
                     {phase === 'initializing'
-                      ? 'Preparing your resume-grounded interview...'
+                      ? 'Preparing interview...'
                       : phase === 'thinking'
-                        ? 'Reviewing your answer & preparing next...'
-                        : 'Saving local video recording & building report...'}
+                        ? 'Evaluating your answer...'
+                        : 'Saving full video & scoring answers...'}
                   </span>
                 </div>
               )}
             </div>
-          </div>
-        )}
-
-        {/* Options Mode Popover */}
-        {showOptions && (
-          <div className="glass-pill absolute bottom-4 left-4 z-30 w-64 space-y-2.5 rounded-[14px] p-3.5 text-[12px]">
-            <p className="text-[10px] uppercase tracking-[0.09em] text-[#A8A4B3]">Interview Options Mode</p>
-            <button
-              type="button"
-              onClick={() => setInputMode('voice')}
-              className={`w-full rounded-[8px] px-3 py-2 text-left transition ${
-                inputMode === 'voice' ? 'bg-[#E1F534] font-medium text-[#111114]' : 'bg-black/40 text-white'
-              }`}
-            >
-              Voice Only (Hands-free captions)
-            </button>
-            <button
-              type="button"
-              onClick={() => setInputMode('hybrid')}
-              className={`w-full rounded-[8px] px-3 py-2 text-left transition ${
-                inputMode === 'hybrid' ? 'bg-[#E1F534] font-medium text-[#111114]' : 'bg-black/40 text-white'
-              }`}
-            >
-              Voice + Text Editor Mode
-            </button>
           </div>
         )}
 
@@ -1030,8 +980,8 @@ export default function InterviewRoomPage({
               <p className="text-[18px] text-white">End interview now?</p>
               <p className="text-[13px] text-[#A8A4B3]">
                 {history.length > 0
-                  ? `You answered ${history.length} question(s). Save your recording & view your report now?`
-                  : 'You have not answered any questions yet.'}
+                  ? `You answered ${history.length} question(s). Save your video & generate your score report?`
+                  : 'You have not submitted any answers yet.'}
               </p>
               <div className="flex justify-center gap-2.5">
                 <button
@@ -1058,7 +1008,7 @@ export default function InterviewRoomPage({
         )}
       </div>
 
-      {/* Row 3: Guaranteed-Visible Bottom Studio Dock (never clipped!) */}
+      {/* Row 3: Clean Bottom Studio Dock */}
       <footer className="z-30 flex items-center justify-between gap-3 border-t border-white/10 bg-[#08080a] px-5 py-3">
         <div className="hidden items-center gap-2 sm:flex">
           {(session?.questions || []).map((q, idx) => (
@@ -1093,22 +1043,12 @@ export default function InterviewRoomPage({
           <button
             type="button"
             onClick={() => setShowCaptions((v) => !v)}
-            title="Toggle captions"
+            title="Toggle subtitles"
             className={`flex h-9 w-9 items-center justify-center rounded-[10px] transition ${
               showCaptions ? 'bg-[#CBA6E8]/20 text-[#CBA6E8]' : 'bg-[#1e1e22] text-[#A8A4B3]'
             }`}
           >
             <Captions size={16} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowOptions((v) => !v)}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-[12px] transition ${
-              showOptions ? 'bg-[#E1F534] font-medium text-[#111114]' : 'bg-[#1e1e22] text-white hover:bg-[#2a2a30]'
-            }`}
-          >
-            <SlidersHorizontal size={14} /> Options
           </button>
 
           <button

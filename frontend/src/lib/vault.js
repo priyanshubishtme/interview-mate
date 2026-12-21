@@ -22,25 +22,27 @@ function openDb() {
   });
 }
 
-export async function saveSessionRecord(record, { keepSingleVideo = true } = {}) {
+export async function saveSessionRecord(record, { maxVideosToKeep = 3 } = {}) {
   const db = await openDb();
 
-  // Keep at most ONE heavy video blob stored locally by stripping older video blobs cleanly
-  if (keepSingleVideo && record.video_blob && record.video_blob.size > 0) {
+  // Keep up to 3 most recent video recordings locally so older videos remain playable!
+  if (record.video_blob && record.video_blob.size > 0) {
     await new Promise((resolve) => {
       const cleanupTx = db.transaction(STORE_NAME, 'readwrite');
       const cleanupStore = cleanupTx.objectStore(STORE_NAME);
       const getAllReq = cleanupStore.getAll();
       getAllReq.onsuccess = () => {
-        for (const old of getAllReq.result || []) {
-          if (old.session_id !== record.session_id && old.video_blob) {
-            cleanupStore.put({
-              ...old,
-              video_blob: null,
-              video_size_bytes: 0,
-              has_video: false,
-            });
-          }
+        const withVideo = (getAllReq.result || [])
+          .filter((x) => x.session_id !== record.session_id && x.video_blob && x.video_blob.size > 0)
+          .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+        const toPrune = withVideo.slice(Math.max(0, maxVideosToKeep - 1));
+        for (const old of toPrune) {
+          cleanupStore.put({
+            ...old,
+            video_blob: null,
+            video_size_bytes: 0,
+            has_video: false,
+          });
         }
       };
       cleanupTx.oncomplete = () => resolve();

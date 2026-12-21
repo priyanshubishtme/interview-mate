@@ -2,11 +2,15 @@ import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   CheckCircle2,
+  ChevronDown,
+  EyeOff,
   FileText,
   HardDrive,
+  Lock,
   Mic,
   Paperclip,
   Send,
+  Server,
   ShieldCheck,
   Sparkles,
   Upload,
@@ -110,6 +114,8 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
   const panelRingRef = useRef(null);
   const heroTitleRef = useRef(null);
   const heroCopyRef = useRef(null);
+  const bustLayerRef = useRef(null);
+  const howItWorksRef = useRef(null);
   const showcaseTitleRef = useRef(null);
   const featureARef = useRef(null);
   const featureBRef = useRef(null);
@@ -169,12 +175,16 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
     let lastTime = performance.now();
 
     const applyFrame = (p) => {
-      // Snappy 460vh keyframes — every scroll notch reveals clear motion!
-      const shrink = easeInOut((p - 0.08) / 0.14);
-      const expand = easeInOut((p - 0.42) / 0.13);
-      const dissolve = p < 0.73 ? clamp((p - 0.65) / 0.08) : 0;
-      const reform = p >= 0.73 ? 1 - easeOut((p - 0.73) / 0.12) : 0;
-      const mirror = p >= 0.72 ? 1 : 0;
+      // 5-chapter continuous choreography: Hero -> How It Works -> Showcase -> Resume AI -> Scoring
+      const howEnter = easeOut((p - 0.07) / 0.05);
+      const howExit = 1 - easeOut((p - 0.21) / 0.05);
+      const howOp = howEnter * howExit;
+
+      const shrink = easeInOut((p - 0.24) / 0.09);
+      const expand = easeInOut((p - 0.49) / 0.11);
+      const dissolve = p < 0.79 ? clamp((p - 0.72) / 0.07) : 0;
+      const reform = p >= 0.79 ? 1 - easeOut((p - 0.79) / 0.08) : 0;
+      const mirror = p >= 0.78 ? 1 : 0;
 
       scrollStateRef.current.zoomProgress = expand * 0.92;
       scrollStateRef.current.shiftX = expand * (-0.54 + mirror * 1.18);
@@ -198,7 +208,12 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         panelRingRef.current.style.borderRadius = `${radius}px`;
       }
 
-      const heroFade = 1 - easeOut((p - 0.02) / 0.09);
+      if (bustLayerRef.current) {
+        const bustAlpha = Math.max(0.24, 1 - howOp * 0.76);
+        bustLayerRef.current.style.opacity = bustAlpha.toFixed(3);
+      }
+
+      const heroFade = 1 - easeOut((p - 0.02) / 0.06);
       if (heroTitleRef.current) {
         heroTitleRef.current.style.opacity = heroFade.toFixed(3);
         heroTitleRef.current.style.transform = `translate3d(0, ${(1 - heroFade) * -32}px, 0)`;
@@ -209,10 +224,16 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         heroCopyRef.current.style.pointerEvents = heroFade > 0.18 ? 'auto' : 'none';
       }
       if (scrollHintRef.current) {
-        scrollHintRef.current.style.opacity = clamp(1 - p * 16).toFixed(3);
+        scrollHintRef.current.style.opacity = clamp(1 - p * 18).toFixed(3);
       }
 
-      const showcaseOp = easeOut((p - 0.16) / 0.06) * (1 - easeOut((p - 0.39) / 0.06));
+      if (howItWorksRef.current) {
+        howItWorksRef.current.style.opacity = howOp.toFixed(3);
+        howItWorksRef.current.style.transform = `translate3d(-50%, calc(-50% + ${(1 - howEnter) * 28 - (1 - howExit) * 22}px), 0)`;
+        howItWorksRef.current.style.pointerEvents = howOp > 0.25 ? 'auto' : 'none';
+      }
+
+      const showcaseOp = easeOut((p - 0.27) / 0.05) * (1 - easeOut((p - 0.46) / 0.05));
       if (showcaseTitleRef.current) {
         showcaseTitleRef.current.style.opacity = showcaseOp.toFixed(3);
         showcaseTitleRef.current.style.transform = `translate3d(0, ${(1 - showcaseOp) * 14}px, 0)`;
@@ -229,20 +250,20 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         el.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       };
 
-      setFloat(floatLeftRef.current, 0.17, -1, 0);
-      setFloat(floatTopRightRef.current, 0.18, 1, -0.35);
-      setFloat(floatChartRef.current, 0.19, 1, 0);
-      setFloat(floatToastRef.current, 0.21, 1, 0.4);
+      setFloat(floatLeftRef.current, 0.28, -1, 0);
+      setFloat(floatTopRightRef.current, 0.29, 1, -0.35);
+      setFloat(floatChartRef.current, 0.30, 1, 0);
+      setFloat(floatToastRef.current, 0.32, 1, 0.4);
 
       if (floatInputRef.current) {
-        const enter = easeOut((p - 0.20) / 0.05);
+        const enter = easeOut((p - 0.31) / 0.05);
         const op = enter * outOp;
         floatInputRef.current.style.opacity = op.toFixed(3);
         floatInputRef.current.style.transform = `translate3d(-50%, ${(1 - enter) * 18 + drift * 0.7}px, 0)`;
         floatInputRef.current.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       }
 
-      const barGrowth = easeOut((p - 0.19) / 0.09);
+      const barGrowth = easeOut((p - 0.30) / 0.08);
       const barTargets = [38, 48, 55, 62, 70, 78, 90];
       barRefs.current.forEach((bar, i) => {
         if (bar) {
@@ -250,14 +271,14 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         }
       });
 
-      const featAOp = easeOut((p - 0.49) / 0.07) * (1 - easeOut((p - 0.65) / 0.06));
+      const featAOp = easeOut((p - 0.55) / 0.06) * (1 - easeOut((p - 0.71) / 0.05));
       if (featureARef.current) {
         featureARef.current.style.opacity = featAOp.toFixed(3);
         featureARef.current.style.transform = `translate3d(0, calc(-50% + ${(1 - featAOp) * 24}px), 0)`;
         featureARef.current.style.pointerEvents = featAOp > 0.25 ? 'auto' : 'none';
       }
 
-      const featBOp = easeOut((p - 0.75) / 0.07);
+      const featBOp = easeOut((p - 0.80) / 0.06);
       if (featureBRef.current) {
         featureBRef.current.style.opacity = featBOp.toFixed(3);
         featureBRef.current.style.transform = `translate3d(0, calc(-50% + ${(1 - featBOp) * 24}px), 0)`;
@@ -317,6 +338,8 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
           </div>
         </section>
 
+        <HowItWorksCards onNavigate={onNavigate} />
+        <PrivacyAndFaqSection onNavigate={onNavigate} />
         <SiteFooter onNavigate={onNavigate} />
       </main>
     );
@@ -324,13 +347,13 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
   return (
     <div className="bg-black text-white">
-      <div ref={trackRef} className="relative" style={{ height: '440vh' }}>
+      <div ref={trackRef} className="relative" style={{ height: '480vh' }}>
         <div
           ref={stageRef}
           className="sticky top-0 h-screen w-full overflow-hidden transition-colors duration-300"
           style={{ backgroundColor: '#000000' }}
         >
-          <div id="showcase" className="pointer-events-none absolute top-[21%] h-px w-px" />
+          <div id="showcase" className="pointer-events-none absolute top-[34%] h-px w-px" />
 
           <div
             className="pointer-events-none absolute inset-0"
@@ -360,7 +383,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             </div>
 
             {/* Interactive 3D Depth-Grid Portrait Bust (click for pixel shockwave!) */}
-            <div className="absolute inset-0">
+            <div ref={bustLayerRef} className="absolute inset-0 transition-opacity duration-200">
               <ParticleBust
                 persona={persona}
                 mode="landing"
@@ -371,7 +394,10 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               />
             </div>
 
-            <div ref={heroCopyRef} className="gpu-layer absolute bottom-10 left-10 max-w-md space-y-3">
+            <div
+              ref={heroCopyRef}
+              className="gpu-layer absolute bottom-8 left-8 z-20 max-w-lg space-y-3 rounded-[20px] bg-black/55 p-5 backdrop-blur-md sm:bottom-10 sm:left-10"
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
                   <Sparkles size={12} className="text-[#E1F534]" />
@@ -407,17 +433,73 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                 <button
                   type="button"
                   onClick={() => onNavigate('setup')}
-                  className="inline-flex items-center gap-2 rounded-[8px] bg-[#E1F534] px-4 py-2 text-[13px] font-medium text-[#111114] transition hover:brightness-95 active:scale-[0.98]"
+                  className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[8px] bg-[#E1F534] px-4 py-2 text-[13px] font-medium text-[#111114] transition hover:brightness-95 active:scale-[0.98]"
                 >
                   Start Mock Interview <ArrowUpRight size={15} />
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('history')}
-                  className="rounded-[8px] bg-[#3A383F]/70 px-4 py-2 text-[13px] text-white transition hover:bg-[#3A383F]"
+                  className="shrink-0 whitespace-nowrap rounded-[8px] bg-[#3A383F]/70 px-4 py-2 text-[13px] text-white transition hover:bg-[#3A383F]"
                 >
                   Local Vault
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = trackRef.current;
+                    if (!el) return;
+                    const y = el.offsetTop + (el.offsetHeight - window.innerHeight) * 0.145;
+                    window.scrollTo({ top: y, behavior: 'smooth' });
+                  }}
+                  className="shrink-0 whitespace-nowrap rounded-[8px] border border-white/15 px-3.5 py-2 text-[13px] text-[#D4D0DE] transition hover:border-white/35 hover:text-white"
+                >
+                  How It Works ↓
+                </button>
+              </div>
+            </div>
+
+            {/* Chapter 1: How It Works — Positioned at the very starting right after Hero */}
+            <div
+              ref={howItWorksRef}
+              id="how-it-works"
+              className="gpu-layer absolute left-1/2 top-1/2 z-20 w-[min(1080px,92vw)]"
+              style={{ opacity: 0, pointerEvents: 'none', transform: 'translate3d(-50%, -50%, 0)' }}
+            >
+              <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <span className="rounded-[8px] bg-[#3A383F]/90 px-2.5 py-1 text-[11px] font-medium text-[#E1F534]">
+                    Step-by-Step · How It Works
+                  </span>
+                  <h2 className="mt-3 text-[clamp(28px,3.6vw,44px)] font-normal leading-[1.08] tracking-[-0.03em]">
+                    <span className="block text-white">Four calm steps.</span>
+                    <span className="block text-[#A8A4B3]">Built like a real video interview.</span>
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('setup')}
+                  className="inline-flex items-center gap-2 rounded-[8px] bg-[#E1F534] px-4 py-2.5 text-[13px] font-medium text-[#111114] transition hover:brightness-95"
+                >
+                  Start Setup <ArrowUpRight size={15} />
+                </button>
+              </div>
+              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  ['01', 'Upload Resume', 'Parse PDF/DOCX or paste text so every question stays grounded in your actual projects.'],
+                  ['02', 'Device & Audio Check', 'Verify webcam, live mic meter, speaker chime, lighting, and face framing before entry.'],
+                  ['03', 'Full-Screen Call', 'Converse hands-free with your female or male 3D pixel interviewer and live captions.'],
+                  ['04', 'Scored Report & Vault', 'Review decoded vocal/body telemetry, factual verdicts, and local IndexedDB video replay.'],
+                ].map(([num, title, desc]) => (
+                  <div
+                    key={num}
+                    className="rounded-[16px] border border-white/12 bg-[#111018]/90 p-5 backdrop-blur-md"
+                  >
+                    <span className="font-mono text-[12px] font-medium text-[#E1F534]">{num}</span>
+                    <h3 className="mt-1.5 text-[16px] font-medium text-white">{title}</h3>
+                    <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#B4B0BF]">{desc}</p>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -684,13 +766,14 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             <span className="inline-block h-6 w-px bg-gradient-to-b from-[#E1F534] to-transparent" />
           </div>
 
-          {/* Clickable Chapter Progress Rail */}
-          <div className="fixed right-5 top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-2.5 lg:flex">
+          {/* Clickable Chapter Progress Rail (scoped to sticky stage!) */}
+          <div className="absolute right-5 top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-2.5 lg:flex">
             {[
               [0.0, 'Hero'],
-              [0.27, 'Showcase'],
-              [0.57, 'Resume AI'],
-              [0.85, 'Scoring'],
+              [0.145, 'How It Works'],
+              [0.37, 'Showcase'],
+              [0.64, 'Resume AI'],
+              [0.88, 'Scoring'],
             ].map(([frac, title]) => (
               <button
                 key={title}
@@ -714,118 +797,338 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         </div>
       </div>
 
-      {/* Rich Structured Architectural Sections Below Scroll Story for Smooth Continuous Exploration */}
-      <section className="border-t border-white/10 bg-[#07060b] px-6 py-20 text-white">
-        <div className="mx-auto max-w-6xl">
-          <div className="mb-12 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px]">How It Works</span>
-              <h2 className="mt-3 text-[clamp(28px,3.6vw,42px)] font-normal leading-[1.1] tracking-[-0.03em]">
-                <span className="block text-white">Four calm steps.</span>
-                <span className="block text-[#A8A4B3]">Built like a real video interview.</span>
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('setup')}
-              className="inline-flex items-center gap-2 rounded-[8px] bg-[#E1F534] px-4 py-2.5 text-[13px] font-medium text-[#111114]"
-            >
-              Start Setup <ArrowUpRight size={15} />
-            </button>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ['01', 'Upload Resume', 'Extract real skills & projects with zero invented claims.'],
-              ['02', 'Device & Audio Check', 'Live mic waveform, speaker chime, lighting & face framing gate.'],
-              ['03', 'Full-Screen Call', 'Female/male 3D pixel interviewer speaks aloud with live captions.'],
-              ['04', 'Report & Local Video', 'Rubric scores, timestamps, concrete fixes, and local IndexedDB replay.'],
-            ].map(([num, title, desc]) => (
-              <div key={num} className="dark-card space-y-2 p-5">
-                <span className="text-[12px] font-medium tabular-nums text-[#E1F534]">{num}</span>
-                <h3 className="text-[16px] font-medium text-white">{title}</h3>
-                <p className="text-[13px] leading-relaxed text-[#A8A4B3]">{desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      <PrivacyAndFaqSection onNavigate={onNavigate} />
 
       <SiteFooter onNavigate={onNavigate} />
     </div>
   );
 }
 
+const PRIVACY_PILLARS = [
+  {
+    icon: EyeOff,
+    badge: '100% On Your Device',
+    accent: 'text-[#5FD6A8]',
+    title: 'Zero Video or Raw Audio Uploaded',
+    body: 'Your camera feed never leaves Chrome or Edge. Face framing, lighting checks, eye contact %, and posture symmetry run locally via MediaPipe WASM in browser memory.',
+    bullets: [
+      'Webcam frames are analyzed locally at ~8–10 fps — zero video upload endpoints exist.',
+      'Full-screen studio + camera recordings (.webm) are written directly into your browser IndexedDB.',
+      'Inspect, download, or permanently wipe any local recording inside Local Vault anytime.',
+    ],
+  },
+  {
+    icon: Server,
+    badge: 'API Transparency',
+    accent: 'text-[#CBA6E8]',
+    title: 'Exact Data Sent to External APIs',
+    body: 'Only lightweight text travels over HTTPS so the AI can plan resume-grounded questions, synthesize spoken audio, and grade factual accuracy.',
+    bullets: [
+      'To Backend LLM (Gemini / Groq / OpenRouter free tier): extracted resume text, job role, and your spoken text transcripts + aggregate metric numbers.',
+      'To Microsoft Edge TTS (no API key): only the interviewer question sentence to stream spoken MP3 audio.',
+      'No raw video frames, face landmarks arrays, or personal API keys ever sit in frontend JS.',
+    ],
+  },
+  {
+    icon: Lock,
+    badge: 'Beginner-Friendly Budget',
+    accent: 'text-[#E1F534]',
+    title: 'Minimal Keys & Honest Fallbacks',
+    body: 'Designed so students and job seekers can run full video interviews with zero paid subscriptions or credit cards.',
+    bullets: [
+      '0 keys required for local testing: offline resume parser, deterministic scorer & neural voices still work.',
+      '1 free Google AI Studio key (GEMINI_API_KEY) stored solely in backend/.env unlocks live adaptive follow-ups.',
+      'If any metric cannot be reliably measured (e.g. camera occluded), the report flags it as Unmeasured.',
+    ],
+  },
+];
+
+const FAQ_ITEMS = [
+  {
+    q: 'Is my webcam video or screen recording ever uploaded or stored on any server?',
+    a: 'No. Your webcam stream stays exclusively inside your browser tab. MediaPipe extracts numeric percentages (face visible %, gaze %, posture %, headroom %) on-device, and the recorded WebM video is saved solely in your own browser IndexedDB storage — up to 3 recent recordings, downloadable or deletable with one click.',
+  },
+  {
+    q: 'How does the report verify whether my answers are factually right or nonsense?',
+    a: 'Technical Depth and Relevance evaluate your spoken transcript against both the exact question asked and your resume/role context. Each question receives an explicit verdict (Correct, Partially Correct, or Off-topic / Incorrect) along with cited answer evidence. Off-topic filler or unrelated answers are strictly graded down.',
+  },
+  {
+    q: 'How are Confidence and Body Language calculated so they do not feel vague?',
+    a: 'Confidence decodes measurable speech signals directly in the report card: Speaking Pace (WPM), Filler Word count & rate, Long Pauses (>2.5s), and Voice Steadiness CV. Body Language displays your exact Camera Eye Contact %, Posture Alignment %, Headroom Framing %, and Posture Shifts — labeled strictly as practice feedback, never psychological judgment.',
+  },
+  {
+    q: 'Which API keys do I need, and are there free-tier rate limits?',
+    a: 'Only one free Google Gemini API key (GEMINI_API_KEY) in backend/.env is needed for full AI question generation, live follow-ups, and coaching audits. Edge neural voices, PDF/DOCX parsing, MediaPipe tracking, and IndexedDB recording require zero keys. Free Gemini keys support generous per-minute requests, and InterviewMate falls back automatically to Groq, OpenRouter, or deterministic local mode if limits are hit.',
+  },
+  {
+    q: 'What happens if my browser blocks microphone SpeechRecognition or fullscreen exits?',
+    a: 'InterviewMate uses continuous Web Speech Recognition so you can speak naturally without pressing keys. If speech recognition is unavailable or blocked on a browser, an emergency text response bar unlocks automatically. Exiting fullscreen pauses cleanly with a one-click re-enter prompt so you never lose your session.',
+  },
+];
+
+function HowItWorksCards({ onNavigate }) {
+  return (
+    <section id="how-it-works" className="border-t border-white/10 bg-[#07060b] px-5 py-14 text-white">
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="rounded-[8px] bg-[#3A383F]/85 px-2.5 py-1 text-[11px] font-medium text-[#E1F534]">
+              Step-by-Step · How It Works
+            </span>
+            <h2 className="mt-3 text-[28px] font-normal leading-[1.1] tracking-[-0.03em]">
+              <span className="block text-white">Four calm steps.</span>
+              <span className="block text-[#A8A4B3]">Built like a real video interview.</span>
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('setup')}
+            className="inline-flex items-center gap-2 rounded-[8px] bg-[#E1F534] px-4 py-2 text-[13px] font-medium text-[#111114]"
+          >
+            Start Setup <ArrowUpRight size={15} />
+          </button>
+        </div>
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          {[
+            ['01', 'Upload Resume', 'Parse PDF/DOCX or paste text so every question stays grounded in your real work.'],
+            ['02', 'Device & Audio Check', 'Live mic meter, speaker chime, lighting & face framing gate before entry.'],
+            ['03', 'Full-Screen Call', 'Female or male 3D pixel interviewer speaks aloud with live captions.'],
+            ['04', 'Report & Local Vault', 'Decoded vocal/body metrics, factual verdicts, and local WebM video replay.'],
+          ].map(([num, title, desc]) => (
+            <div key={num} className="rounded-[16px] border border-white/10 bg-[#121118] p-5">
+              <span className="font-mono text-[12px] text-[#E1F534]">{num}</span>
+              <h3 className="mt-1 text-[16px] font-medium text-white">{title}</h3>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#A8A4B3]">{desc}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PrivacyAndFaqSection({ onNavigate }) {
+  const [openFaq, setOpenFaq] = useState(0);
+
+  return (
+    <section className="border-t border-white/10 bg-[#07060b] px-6 py-24 text-white">
+      <div className="mx-auto max-w-6xl space-y-20">
+        {/* Zero Video Upload & Exact External API Flow */}
+        <div>
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#5FD6A8]/12 px-2.5 py-1 text-[11px] font-medium text-[#5FD6A8]">
+                <ShieldCheck size={13} /> Zero Video Upload Architecture
+              </span>
+              <h2 className="mt-3 text-[clamp(26px,3.4vw,40px)] font-normal leading-[1.1] tracking-[-0.03em]">
+                <span className="block text-white">Your camera never hits a server.</span>
+                <span className="block text-[#A8A4B3]">Here is the exact boundary of every byte.</span>
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('history')}
+              className="inline-flex items-center gap-2 rounded-[9px] border border-white/15 bg-white/5 px-4 py-2.5 text-[13px] text-white transition hover:bg-white/10"
+            >
+              <HardDrive size={14} className="text-[#5FD6A8]" /> Inspect Local Vault
+            </button>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-3">
+            {PRIVACY_PILLARS.map((pillar) => {
+              const Icon = pillar.icon;
+              return (
+                <article
+                  key={pillar.title}
+                  className="flex flex-col rounded-[20px] border border-white/10 bg-[#121118] p-6"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] ${pillar.accent}`}>
+                      <Icon size={14} /> {pillar.badge}
+                    </span>
+                  </div>
+                  <h3 className="mt-3 text-[18px] font-medium tracking-tight text-white">{pillar.title}</h3>
+                  <p className="mt-2 text-[13px] leading-relaxed text-[#B4B0BF]">{pillar.body}</p>
+                  <ul className="mt-4 space-y-2 border-t border-white/8 pt-4 text-[12px] leading-relaxed text-[#9CA3AF]">
+                    {pillar.bullets.map((line) => (
+                      <li key={line} className="flex items-start gap-2">
+                        <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[#5FD6A8]" />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Interactive Frequently Asked Questions */}
+        <div className="grid gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <span className="rounded-[8px] bg-[#3A383F]/85 px-2.5 py-1 text-[11px] font-medium text-[#CBA6E8]">
+              Questions & Clarity
+            </span>
+            <h2 className="mt-3 text-[clamp(24px,3vw,36px)] font-normal leading-[1.12] tracking-[-0.03em]">
+              <span className="block text-white">Frequently asked</span>
+              <span className="block text-[#A8A4B3]">before you hit record.</span>
+            </h2>
+            <p className="mt-3 text-[13px] leading-relaxed text-[#9CA3AF]">
+              Plain-English answers on privacy, API quotas, speech recognition fallback, and how objective rubric scores work.
+            </p>
+          </div>
+
+          <div className="space-y-3 lg:col-span-8">
+            {FAQ_ITEMS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={item.q}
+                  className={`rounded-[16px] border transition ${
+                    isOpen ? 'border-[#E1F534]/35 bg-[#16151E]' : 'border-white/10 bg-[#111017] hover:border-white/20'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
+                    aria-expanded={isOpen}
+                  >
+                    <span className="text-[14.5px] font-medium text-white">{item.q}</span>
+                    <ChevronDown
+                      size={17}
+                      className={`shrink-0 text-[#9CA3AF] transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-[#E1F534]' : ''
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="border-t border-white/8 px-5 pb-4 pt-3 text-[13px] leading-relaxed text-[#C7C3D0]">
+                      {item.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Clean Pre-Footer Callout Banner (Moved cleanly out of Footer dock) */}
+        <div className="relative overflow-hidden rounded-[24px] border border-white/12 bg-gradient-to-br from-[#191624] via-[#121118] to-[#0B0B0F] p-7 sm:p-10">
+          <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
+            <div className="max-w-xl">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-[#E1F534]">
+                <Sparkles size={13} /> Ready When You Are
+              </span>
+              <h3 className="mt-2 text-[clamp(24px,3vw,34px)] font-normal leading-[1.15] tracking-[-0.03em] text-white">
+                Practice a real call — not a text box.
+              </h3>
+              <p className="mt-2 text-[13.5px] text-[#B4B0BF]">
+                Upload your resume, pass a 15-second cam & mic check, and get an honest evidence-backed debrief saved privately on your machine.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate('history')}
+                className="inline-flex items-center gap-2 rounded-[10px] border border-white/15 bg-black/45 px-5 py-3 text-[13px] text-white transition hover:border-white/30"
+              >
+                <HardDrive size={14} className="text-[#5FD6A8]" /> Open Local Vault
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('setup')}
+                className="inline-flex items-center gap-2 rounded-[10px] bg-[#E1F534] px-5 py-3 text-[13px] font-medium text-[#111114] transition hover:brightness-95"
+              >
+                Configure Mock Interview <ArrowUpRight size={15} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function SiteFooter({ onNavigate }) {
   return (
-    <footer className="relative overflow-hidden border-t border-white/10 bg-[#040406] px-6 pb-10 pt-20 text-white">
+    <footer className="relative overflow-hidden border-t border-white/10 bg-[#040406] px-6 pb-10 pt-16 text-white">
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-px"
         style={{ background: 'linear-gradient(90deg, transparent, #CBA6E8, #E1F534, transparent)' }}
       />
       <div className="mx-auto max-w-6xl">
-        {/* Minimalist Floating Action Dock */}
-        <div className="glass-pill mb-14 flex flex-col items-start justify-between gap-6 rounded-[20px] p-6 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-4">
-            <Logo size={36} />
-            <div>
-              <p className="text-[18px] font-normal tracking-tight text-white">
-                Practice a real call — not a text box.
-              </p>
-              <p className="text-[13px] text-[#A8A4B3]">
-                1 free Gemini key · 0 keys for voices, tracking & local recording.
-              </p>
+        <div className="grid gap-10 border-b border-white/10 pb-12 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <Logo size={32} showText />
+            <p className="mt-4 max-w-sm text-[13px] leading-relaxed text-[#9CA3AF]">
+              Free-tier-first AI video interview simulator with local MediaPipe face/posture telemetry, Edge neural voices, and browser-only WebM recording.
+            </p>
+            <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#5FD6A8]/25 bg-[#5FD6A8]/10 px-3 py-1.5 text-[11.5px] text-[#5FD6A8]">
+              <ShieldCheck size={14} /> Zero video uploaded · Local IndexedDB storage
             </div>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigate('history')}
-              className="inline-flex items-center gap-1.5 rounded-[8px] bg-black/50 px-4 py-2.5 text-[13px] text-white transition hover:bg-black/80"
-            >
-              <HardDrive size={14} className="text-[#5FD6A8]" /> History Vault
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('setup')}
-              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#E1F534] px-4 py-2.5 text-[13px] font-medium text-[#111114] transition hover:brightness-95"
-            >
-              Start Mock <ArrowUpRight size={15} />
-            </button>
+
+          <div className="grid grid-cols-2 gap-8 text-[13px] sm:grid-cols-3 md:col-span-7">
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.18em] text-[#9CA3AF]">Workflow</div>
+              <ul className="mt-3 space-y-2.5 text-[#D6D2E0]">
+                <li>
+                  <button type="button" onClick={() => onNavigate('setup')} className="hover:text-[#E1F534]">
+                    Setup & Resume
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => onNavigate('check')} className="hover:text-[#E1F534]">
+                    Device Gate
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => onNavigate('report')} className="hover:text-[#E1F534]">
+                    Coaching Report
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.18em] text-[#9CA3AF]">Storage</div>
+              <ul className="mt-3 space-y-2.5 text-[#D6D2E0]">
+                <li>
+                  <button type="button" onClick={() => onNavigate('history')} className="hover:text-[#E1F534]">
+                    Local Recording Vault
+                  </button>
+                </li>
+                <li>
+                  <span className="text-[#9CA3AF]">Up to 3 local videos</span>
+                </li>
+                <li>
+                  <span className="text-[#9CA3AF]">JSON & Print PDF export</span>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.18em] text-[#9CA3AF]">Free Stack</div>
+              <ul className="mt-3 space-y-2.5 text-[#9CA3AF]">
+                <li>1 optional Gemini key</li>
+                <li>0 keys for Edge TTS</li>
+                <li>0 keys for MediaPipe</li>
+              </ul>
+            </div>
           </div>
         </div>
 
-        {/* Clean Link Row */}
-        <div className="flex flex-wrap items-center justify-between gap-6 border-b border-white/10 pb-10 text-[13px]">
-          <Logo size={24} showText />
-          <div className="flex flex-wrap items-center gap-6 text-[#A8A4B3]">
-            <button type="button" onClick={() => onNavigate('setup')} className="hover:text-white">
-              Setup
-            </button>
-            <button type="button" onClick={() => onNavigate('check')} className="hover:text-white">
-              Device Check
-            </button>
-            <button type="button" onClick={() => onNavigate('report')} className="hover:text-white">
-              Reports
-            </button>
-            <button type="button" onClick={() => onNavigate('history')} className="hover:text-white">
-              Local Vault
-            </button>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-[12px] text-[#5FD6A8]">
-            <ShieldCheck size={14} /> Zero video uploaded
-          </span>
-        </div>
-
-        {/* Monumental Display Wordmark */}
+        {/* Restrained Architectural Wordmark */}
         <div className="select-none overflow-hidden py-8 text-center">
-          <p className="pixel-greeting text-[clamp(36px,9.5vw,132px)] tracking-[-0.04em] text-white/[0.06]">
+          <p className="pixel-greeting text-[clamp(34px,9vw,120px)] tracking-[-0.04em] text-white/[0.045]">
             INTERVIEWMATE
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 text-[11px] text-[#A8A4B3]">
-          <span>© {new Date().getFullYear()} InterviewMate · Free-tier first</span>
-          <span>Shortcuts: S Setup · C Device Check · R Report</span>
+        <div className="flex flex-wrap items-center justify-between gap-4 text-[11px] text-[#9CA3AF]">
+          <span>© {new Date().getFullYear()} InterviewMate · Private by architecture</span>
+          <span>Keyboard shortcuts: S Setup · C Device Check · R Report</span>
         </div>
       </div>
     </footer>

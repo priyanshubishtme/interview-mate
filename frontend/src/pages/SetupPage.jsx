@@ -250,12 +250,29 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
       <div className="mx-auto max-w-6xl">
         <div className="mb-8">
           <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
-            <Sparkles size={12} className="text-[#E1F534]" /> Step 1 of 2 · Configure Session
+            <Sparkles size={12} className="text-[#E1F534]" /> Step 1 of 2 · Configure Interview Scope
           </span>
           <h1 className="mt-3 text-[clamp(30px,4vw,44px)] font-normal leading-[1.08] tracking-[-0.03em]">
-            <span className="block text-white">Set your role, character & resume.</span>
-            <span className="block text-[#A8A4B3]">Every question is tailored directly to you.</span>
+            <span className="block text-white">Set your role, interviewer & resume.</span>
           </h1>
+          <p className="mt-2 max-w-2xl text-sm text-[#9CA3AF]">
+            Complete these three quick steps below, preview the generated prompt sheet if you like, then continue to device & microphone checks.
+          </p>
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+            {[
+              ['1. Define Role & Depth', 'Pick or type a job title, session length, difficulty, and optional JD.'],
+              ['2. Pick Interviewer & Voice', 'Choose female or male pixel interviewer and preview 6 Edge neural voices.'],
+              ['3. Ground With Resume', 'Upload PDF/DOCX or paste resume text — questions stay strictly factual.'],
+            ].map(([title, desc]) => (
+              <div
+                key={title}
+                className="rounded-[12px] border border-white/10 bg-[#161618]/90 px-3.5 py-2.5"
+              >
+                <div className="text-xs font-medium text-[#E1F534]">{title}</div>
+                <div className="mt-0.5 text-[11px] leading-snug text-[#9CA3AF]">{desc}</div>
+              </div>
+            ))}
+          </div>
         </div>
 
         <form onSubmit={handleContinue} className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">

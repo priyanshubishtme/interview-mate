@@ -21,6 +21,7 @@ const VERTEX_SHADER = `
   uniform float uMouthOpen;
   uniform float uBlink;
   uniform float uSpeakPulse;
+  uniform float uListenGlow;
   uniform float uThinkWave;
   uniform float uDissolve;
   uniform float uReform;
@@ -70,6 +71,12 @@ const VERTEX_SHADER = `
     if (uThinkWave > 0.01 && uReducedMotion < 0.5) {
       float shimmer = sin(p.x * 4.5 + uTime * 3.0) * 0.5 + 0.5;
       col = mix(col, vec3(0.84, 0.72, 0.98), uThinkWave * 0.24 * shimmer);
+    }
+
+    // Attentive mint-lime listening resonance when candidate speaks into mic
+    if (uListenGlow > 0.01 && uReducedMotion < 0.5) {
+      float rim = 1.0 - aDepth;
+      col = mix(col, vec3(0.37, 0.84, 0.66), uListenGlow * 0.28 * (0.35 + rim * 0.65));
     }
 
     // Pixel dissolve (Feature A exit) AND pixel reformation (Feature B entrance)
@@ -248,6 +255,7 @@ export default function ParticleBust({
   mode = 'landing',
   state = 'ready',
   mouthOpenRef = null,
+  micLevelRef = null,
   scrollStateRef = null,
   onCharacterClick = null,
 }) {
@@ -310,6 +318,7 @@ export default function ParticleBust({
       uMouthOpen: { value: 0 },
       uBlink: { value: 0 },
       uSpeakPulse: { value: 0 },
+      uListenGlow: { value: 0 },
       uThinkWave: { value: 0 },
       uDissolve: { value: 0 },
       uReform: { value: 0 },
@@ -389,6 +398,7 @@ export default function ParticleBust({
     let last = performance.now();
     let smoothMouth = 0;
     let smoothSpeak = 0;
+    let smoothListen = 0;
     let smoothThink = 0;
     let smoothZoom = 0;
     let smoothShiftX = 0;
@@ -396,6 +406,7 @@ export default function ParticleBust({
     let smoothReform = 0;
     let smoothYaw = 0;
     let smoothPitch = 0;
+    let smoothRoll = 0;
     let nextBlinkAt = 2.6;
 
     const animate = (now) => {
@@ -424,9 +435,12 @@ export default function ParticleBust({
       smoothMouth += (targetMouth - smoothMouth) * Math.min(1, dt * 16);
       uniforms.uMouthOpen.value = smoothMouth;
 
+      const targetListen = cur.state === 'listening' && micLevelRef ? Math.min(1, (micLevelRef.current || 0) * 1.3) : 0;
       smoothSpeak += ((cur.state === 'speaking' ? 1 : 0) - smoothSpeak) * Math.min(1, dt * 6);
+      smoothListen += (targetListen - smoothListen) * Math.min(1, dt * 10);
       smoothThink += ((cur.state === 'thinking' ? 1 : 0) - smoothThink) * Math.min(1, dt * 5);
       uniforms.uSpeakPulse.value = smoothSpeak;
+      uniforms.uListenGlow.value = smoothListen;
       uniforms.uThinkWave.value = smoothThink;
 
       const damp = 1 - Math.pow(1 - 0.15, dt * 60);
@@ -440,7 +454,9 @@ export default function ParticleBust({
 
       uniforms.uMouse.value.lerp(mouseTarget, Math.min(1, dt * 7));
 
-      const camZ = 4.35 - smoothZoom * 1.85;
+      // Subtle attentive forward lean while listening!
+      const listenZ = cur.mode === 'interview' && cur.state === 'listening' ? 0.16 : 0;
+      const camZ = 4.35 - smoothZoom * 1.85 - listenZ;
       const camY = 0.04 + smoothZoom * 0.22;
       camera.position.set(0, camY, camZ);
       uniforms.uPointSize.value = (isLowPower ? 3.2 : 2.95) + smoothZoom * 1.55;
@@ -451,10 +467,31 @@ export default function ParticleBust({
 
         if (!prefersReduced) {
           if (cur.mode === 'interview') {
-            const calmYaw = Math.sin(t * 0.32) * 0.045;
-            const speakNod = cur.state === 'speaking' ? Math.sin(t * 2.4) * 0.018 : 0;
-            smoothYaw += (calmYaw - smoothYaw) * Math.min(1, dt * 3);
-            smoothPitch += (speakNod - smoothPitch) * Math.min(1, dt * 4);
+            if (cur.state === 'speaking') {
+              // Expressive conversational head motion while speaking
+              const targetYaw = Math.sin(t * 0.85) * 0.08 + Math.sin(t * 1.9) * 0.03;
+              const targetPitch = Math.sin(t * 2.5) * 0.032 + smoothMouth * 0.035;
+              const targetRoll = Math.sin(t * 1.1) * 0.025;
+              smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 3.5);
+              smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 4.5);
+              smoothRoll += (targetRoll - smoothRoll) * Math.min(1, dt * 3.0);
+            } else if (cur.state === 'thinking') {
+              const targetYaw = 0.11 + Math.sin(t * 0.7) * 0.03;
+              const targetPitch = -0.04;
+              const targetRoll = -0.045;
+              smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 3.0);
+              smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 3.0);
+              smoothRoll += (targetRoll - smoothRoll) * Math.min(1, dt * 3.0);
+            } else {
+              // Attentive listening with subtle reassuring micro-nods when candidate speaks
+              const nodAmp = 0.014 + smoothListen * 0.032;
+              const targetYaw = Math.sin(t * 0.4) * 0.045;
+              const targetPitch = Math.sin(t * 1.8) * nodAmp;
+              const targetRoll = 0.018 * Math.sin(t * 0.5);
+              smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 3.0);
+              smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 4.0);
+              smoothRoll += (targetRoll - smoothRoll) * Math.min(1, dt * 2.5);
+            }
           } else {
             const idleYaw = Math.sin(t * 0.26) * 0.13;
             const sideAngle = smoothShiftX * -0.16;
@@ -462,9 +499,11 @@ export default function ParticleBust({
             const targetPitch = -gazeTarget.y * 0.06;
             smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 3.5);
             smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 3.5);
+            smoothRoll += (0 - smoothRoll) * Math.min(1, dt * 3.0);
           }
           portraitPoints.rotation.y = smoothYaw;
           portraitPoints.rotation.x = smoothPitch;
+          portraitPoints.rotation.z = smoothRoll;
         }
       }
 

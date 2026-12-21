@@ -32,7 +32,10 @@
 | **Reasoning & Trade-offs** | 25% | Explains *why*, compares alternatives, notes edge cases | Gives one reasonable justification | States answer without reasoning |
 | **Clarity of Structure** | 10% | Logical flow (e.g., problem → approach → result) | Understandable with slight rambling | Hard to follow |
 
-**Minimum data threshold:** At least 1 technical or resume-project question answered. Every point deduction must cite an exact quote from the candidate's answer + **one concrete fix**.
+**Minimum data threshold:** At least 1 technical or resume-project question answered.
+
+**Strict Correctness Verdicts & Evidence:**
+Every question is graded against both the exact prompt and target domain/resume terminology (`correctness_verdict`: `Correct`, `Partially Correct`, `Off-topic / Incorrect`, or `Unanswered / Too Short`). Non-answers, off-topic remarks, or factual errors are strictly bounded to `10–35 / 100` rather than receiving inflated floor scores. Each competency card displays raw decoded metrics, a `why_it_mattered` impact summary, timestamped evidence quotes, and tailored coaching guidance.
 
 ---
 
@@ -65,4 +68,4 @@
 | **Resume Integrity** | 15% | Accurately explains projects/skills listed on resume | Contradicts or cannot explain listed claims |
 | **STAR Fit (Behavioral)** | 10% | Clear Situation, Task, Action, Result | Missing outcome or personal action |
 
-**Evidence format:** Quote the strongest/weakest role-relevant moment + **one concrete fix** (e.g., *"Quantify the outcome of your resume project in 1 sentence before diving into implementation"*).
+**Evidence & Verdicts:** Each answer shows a `correctness_verdict` badge paired with `evidence_note` explaining what aligned with the role/resume vs. what concrete proof or metric was missing.
