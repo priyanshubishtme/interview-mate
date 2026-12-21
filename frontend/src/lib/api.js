@@ -1,17 +1,42 @@
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 const TIMEOUT_MS = 22000;
 const BYOK_STORAGE_KEY = 'interviewmate_byok_session_v1';
+const BYOK_LOCAL_KEY = 'interviewmate_byok_device_v1';
 
-export function readSessionByokKeys() {
+function _safeParse(raw) {
   try {
-    const raw = sessionStorage.getItem(BYOK_STORAGE_KEY);
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
   }
 }
 
-export function saveSessionByokKeys(partial) {
+/** Reads the user's own API keys (session tab overrides device-remembered keys). */
+export function readSessionByokKeys() {
+  try {
+    const remembered = _safeParse(localStorage.getItem(BYOK_LOCAL_KEY));
+    const tabOnly = _safeParse(sessionStorage.getItem(BYOK_STORAGE_KEY));
+    return { ...remembered, ...tabOnly };
+  } catch {
+    return {};
+  }
+}
+
+export function hasRememberedByokKeys() {
+  try {
+    const raw = _safeParse(localStorage.getItem(BYOK_LOCAL_KEY));
+    return Object.keys(raw).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Saves the current user's personal API keys strictly in their own browser.
+ * When `persistInBrowser` is true, remembers keys in localStorage for future visits;
+ * otherwise stores them in sessionStorage (cleared automatically on tab close).
+ */
+export function saveSessionByokKeys(partial, persistInBrowser = false) {
   const cur = readSessionByokKeys();
   const next = { ...cur };
   for (const k of ['gemini', 'groq', 'openrouter']) {
@@ -19,8 +44,16 @@ export function saveSessionByokKeys(partial) {
     else if (typeof partial[k] === 'string' && partial[k].trim()) next[k] = partial[k].trim();
   }
   try {
-    if (Object.keys(next).length === 0) sessionStorage.removeItem(BYOK_STORAGE_KEY);
-    else sessionStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(next));
+    if (Object.keys(next).length === 0) {
+      sessionStorage.removeItem(BYOK_STORAGE_KEY);
+      localStorage.removeItem(BYOK_LOCAL_KEY);
+    } else if (persistInBrowser) {
+      localStorage.setItem(BYOK_LOCAL_KEY, JSON.stringify(next));
+      sessionStorage.removeItem(BYOK_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(next));
+      localStorage.removeItem(BYOK_LOCAL_KEY);
+    }
   } catch {
     // ignore storage errors
   }
@@ -30,9 +63,19 @@ export function saveSessionByokKeys(partial) {
 export function clearSessionByokKeys() {
   try {
     sessionStorage.removeItem(BYOK_STORAGE_KEY);
+    localStorage.removeItem(BYOK_LOCAL_KEY);
   } catch {
     // ignore
   }
+}
+
+export function getActiveUserKeyProviders() {
+  const keys = readSessionByokKeys();
+  const out = [];
+  if (keys.gemini) out.push('gemini');
+  if (keys.groq) out.push('groq');
+  if (keys.openrouter) out.push('openrouter');
+  return out;
 }
 
 export function buildByokHeaders() {

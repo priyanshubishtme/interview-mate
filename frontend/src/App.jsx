@@ -47,7 +47,7 @@ export default function App() {
   );
   const [activeReport, setActiveReport] = useState(null);
 
-  const navigate = (nextRoute) => {
+  const navigate = (nextRoute, sectionId = null) => {
     if (nextRoute !== 'interview' && nextRoute !== 'check' && liveMediaStream) {
       liveMediaStream.getTracks().forEach((t) => t.stop());
       setLiveMediaStream(null);
@@ -55,7 +55,13 @@ export default function App() {
     setRoute(nextRoute);
     if (nextRoute !== 'interview') setInterviewMeta(null);
     if (nextRoute !== 'report') setJustFinished(false);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (sectionId) {
+      setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   };
 
   return (
@@ -76,6 +82,7 @@ export default function App() {
       {route === 'setup' && (
         <SetupPage
           initialState={setupData}
+          onNavigate={navigate}
           onStatusChange={setStatus}
           onComplete={(data) => {
             setSetupData(data);

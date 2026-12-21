@@ -16,6 +16,7 @@ import {
 import ResearchFigure from '../components/charts/ResearchDiagrams';
 import {
   getApiKeyStatus,
+  hasRememberedByokKeys,
   isLocalHost,
   saveApiKeys,
   saveSessionByokKeys,
@@ -181,6 +182,7 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
   const [savingKeys, setSavingKeys] = useState(false);
   const [testingKeys, setTestingKeys] = useState(false);
   const [keyMode, setKeyMode] = useState(() => (isLocalHost() ? 'backend_env' : 'browser_session'));
+  const [rememberInBrowser, setRememberInBrowser] = useState(() => hasRememberedByokKeys());
   const [feedback, setFeedback] = useState(null); // { kind: 'ok'|'warn'|'err', text }
   const envInputRef = useRef(null);
   const runningLocal = isLocalHost();
@@ -241,18 +243,23 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
     setFeedback(null);
     try {
       if (keyMode === 'browser_session') {
-        saveSessionByokKeys({
-          ...(geminiDraft.trim() ? { gemini: geminiDraft.trim() } : {}),
-          ...(groqDraft.trim() ? { groq: groqDraft.trim() } : {}),
-          ...(openrouterDraft.trim() ? { openrouter: openrouterDraft.trim() } : {}),
-        });
+        saveSessionByokKeys(
+          {
+            ...(geminiDraft.trim() ? { gemini: geminiDraft.trim() } : {}),
+            ...(groqDraft.trim() ? { groq: groqDraft.trim() } : {}),
+            ...(openrouterDraft.trim() ? { openrouter: openrouterDraft.trim() } : {}),
+          },
+          rememberInBrowser,
+        );
         await loadStatus();
         setGeminiDraft('');
         setGroqDraft('');
         setOpenrouterDraft('');
         setFeedback({
           kind: 'ok',
-          text: 'Activated securely for this browser tab (sessionStorage only). Wiped automatically when this tab closes.',
+          text: rememberInBrowser
+            ? 'Your personal API key is now saved in this browser and will be used automatically for all your sessions (never shared with other users).'
+            : 'Your personal API key is active for this browser tab (cleared automatically when this tab closes, never shared with other users).',
         });
       } else {
         const res = await saveApiKeys({
@@ -279,9 +286,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
     try {
       const info = keyStatus?.providers?.[provider];
       if (info?.source === 'browser_session') {
-        saveSessionByokKeys({ [provider]: null });
+        saveSessionByokKeys({ [provider]: null }, rememberInBrowser);
         await loadStatus();
-        setFeedback({ kind: 'ok', text: `Cleared ${provider.toUpperCase()} tab key.` });
+        setFeedback({ kind: 'ok', text: `Removed your personal ${provider.toUpperCase()} key from this browser.` });
       } else {
         const res = await saveApiKeys({ clear_provider: provider });
         setKeyStatus(res);
@@ -472,11 +479,11 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
             <div className="space-y-1.5">
               <span className="qt-chip">
                 <KeyRound size={12} className="text-[#E1F534]" aria-hidden="true" />
-                Backend API Key Manager
+                Your Personal API Key (BYOK)
               </span>
-              <h2 className="qt-h2">Upload or paste free-tier API keys</h2>
+              <h2 className="qt-h2">Use your own free API key</h2>
               <p className="qt-body max-w-[65ch] text-[0.95rem]">
-                Works both <strong>locally</strong> and on the <strong>live deployed website</strong>. On hosted sites, keys stay strictly in this browser tab (<code className="text-white">sessionStorage</code>) and pass per-request over HTTPS headers — never shared across users or persisted on the public server.
+                Every user brings their own free key. When you apply your key here, InterviewMate uses <strong>your key solely for your own requests</strong> — it is stored only in your browser and never saved on the shared server or exposed to other visitors.
               </p>
 
               <div className="inline-flex flex-wrap gap-1.5 rounded-[10px] border border-white/10 bg-black/40 p-1">
@@ -489,7 +496,7 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
                       : 'text-[#C8C6D2] hover:text-white'
                   }`}
                 >
-                  This Browser Tab (Live &amp; Private)
+                  My Browser Key (Per-User)
                 </button>
                 {runningLocal && (
                   <button
@@ -625,19 +632,34 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-              <button type="submit" disabled={savingKeys} className="qt-btn-primary">
-                {savingKeys
-                  ? 'Saving...'
-                  : keyMode === 'browser_session'
-                    ? 'Activate for This Tab'
-                    : 'Save Keys to backend/.env'}
-              </button>
-              <span className="qt-caption max-w-md text-right">
-                {keyMode === 'browser_session'
-                  ? 'Zero server storage: key clears automatically when you close this tab and never leaks to other visitors.'
-                  : 'Localhost only: writes directly to backend/.env on your computer (ignored by Git).'}
-              </span>
+            <div className="space-y-3 pt-1">
+              {keyMode === 'browser_session' && (
+                <label className="flex w-fit cursor-pointer items-center gap-2.5 text-[12.5px] text-[#C8C6D2]">
+                  <input
+                    type="checkbox"
+                    checked={rememberInBrowser}
+                    onChange={(e) => setRememberInBrowser(e.target.checked)}
+                    className="h-4 w-4 accent-[#E1F534]"
+                  />
+                  <span>Remember my key in this browser (uncheck on shared/public computers)</span>
+                </label>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <button type="submit" disabled={savingKeys} className="qt-btn-primary">
+                  {savingKeys
+                    ? 'Saving...'
+                    : keyMode === 'browser_session'
+                      ? rememberInBrowser
+                        ? 'Save My Personal Key'
+                        : 'Use Key for This Tab'
+                      : 'Save Keys to backend/.env'}
+                </button>
+                <span className="qt-caption max-w-md text-right">
+                  {keyMode === 'browser_session'
+                    ? 'Your requests use your own key exclusively over HTTPS headers — never stored on the server or shared with anyone else.'
+                    : 'Localhost only: writes directly to backend/.env on your computer (ignored by Git).'}
+                </span>
+              </div>
             </div>
 
             {feedback && (

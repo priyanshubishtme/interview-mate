@@ -13,7 +13,7 @@ import {
   UserCheck,
   Volume2,
 } from 'lucide-react';
-import { parseResumeFile, parseResumeText } from '../lib/api';
+import { getActiveUserKeyProviders, parseResumeFile, parseResumeText } from '../lib/api';
 import { getCoachingMemoryPayload, getTopWeakKeywords, loadProfile } from '../lib/profile';
 import { playVoicePreview } from '../lib/speech';
 import { loadSetupDraft, saveSetupDraft } from '../lib/storage';
@@ -78,7 +78,7 @@ DocuBrief | Created a PDF summarization tool with Python and structured JSON ext
 Experience:
 Software Engineering Intern at CampusLabs — built automated Pytest suites, refactored SQL queries, and partnered with designers to ship responsive UI components.`;
 
-export default function SetupPage({ initialState, onComplete, onStatusChange }) {
+export default function SetupPage({ initialState, onComplete, onNavigate, onStatusChange }) {
   const saved = useRef(initialState || loadSetupDraft());
   const fileInputRef = useRef(null);
 
@@ -119,6 +119,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
   const canStartCheck = Boolean(role.trim()) && (!resumeOnly || hasValidResume);
   const memoryPayload = getCoachingMemoryPayload();
   const weakMemTags = getTopWeakKeywords(loadProfile(), 4);
+  const myKeyProviders = getActiveUserKeyProviders();
 
   const currentConfig = {
     role: role.trim(),
@@ -272,17 +273,42 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
           </div>
         )}
 
-        {memoryPayload && (
-          <div className="qt-panel mb-6 flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[0.875rem]">
-            <span className="inline-flex items-center gap-2 text-white">
-              <Sparkles size={14} className="text-[var(--data-secondary)]" aria-hidden="true" />
-              AI Coaching Memory active{memoryPayload.display_name ? ` for ${memoryPayload.display_name}` : ''}
-              {memoryPayload.goals ? ` — goal: ${memoryPayload.goals}` : ''}
-              {weakMemTags.length > 0 ? ` · drilling: ${weakMemTags.map((t) => t.keyword).join(', ')}` : ''}
-            </span>
-            <span className="qt-caption">Editable in Research</span>
+        <div className="qt-panel mb-6 flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-[0.875rem]">
+          <span className="inline-flex flex-wrap items-center gap-2 text-white">
+            <Sparkles size={14} className="text-[var(--data-secondary)]" aria-hidden="true" />
+            {memoryPayload ? (
+              <>
+                Profile active{memoryPayload.display_name ? ` for ${memoryPayload.display_name}` : ''}
+                {memoryPayload.goals ? ` — ${memoryPayload.goals}` : ''}
+                {weakMemTags.length > 0 ? ` · reviewing: ${weakMemTags.map((t) => t.keyword).join(', ')}` : ''}
+              </>
+            ) : (
+              'Ready for a fresh voice-only interview.'
+            )}
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate?.('research', 'api-keys')}
+              className={`rounded-md border px-2.5 py-0.5 text-[11.5px] transition ${
+                myKeyProviders.length > 0
+                  ? 'border-[#5FD6A8]/40 bg-[#5FD6A8]/12 text-[#5FD6A8]'
+                  : 'border-amber-400/35 bg-amber-500/10 text-amber-200 hover:border-[#E1F534]'
+              }`}
+            >
+              {myKeyProviders.length > 0
+                ? `Using your key (${myKeyProviders[0]})`
+                : 'Add your API key →'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('profile')}
+              className="qt-caption underline underline-offset-4 hover:text-white"
+            >
+              Edit Profile
+            </button>
           </div>
-        )}
+        </div>
 
         {/* ================= STEP 1: BUTTON-RICH ROLE & INTERVIEWER ================= */}
         {step === 1 && (

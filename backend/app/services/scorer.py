@@ -653,7 +653,7 @@ def _fallback_text_scores(req: FinishInterviewRequest) -> tuple[DimensionScore, 
     summary = (
         f"Strict rubric evaluated {len(req.turns)} turn(s) for {req.config.role} ({req.config.difficulty}): "
         f"matched {total_matched}/{total_expected} expected concepts, with {correct_count} correct and {off_topic_count} unanswered/off-topic. "
-        "Add a free GEMINI_API_KEY in backend/.env to layer live semantic grading on top of keyword verification."
+        "Add your free GEMINI_API_KEY under Research → API Keys to layer live semantic grading on top of keyword verification."
     )
     return tech_dim, rel_dim, reviews, summary
 
