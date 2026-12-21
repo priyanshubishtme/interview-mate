@@ -277,6 +277,11 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
               <p className="mt-1.5 text-[13px] text-white">
                 {profile.display_name ? `Training profile: ${profile.display_name}` : 'Local coaching profile active'}
               </p>
+              {profile.goals && (
+                <p className="mt-1 text-[11.5px] text-[#E1F534]/90">
+                  Goal: {profile.goals}
+                </p>
+              )}
               <p className="mt-1 text-[12px] leading-relaxed text-[#A8A4B3]">
                 {profile.last_focus_note || 'InterviewMate remembers missed concepts and weakest dimensions across sessions to personalize future mocks.'}
               </p>

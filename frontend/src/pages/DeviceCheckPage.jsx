@@ -61,6 +61,8 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
 
   const requestDevices = async () => {
     setPermissionError('');
+    setMicPeak(0);
+    setMicQuality('Speak to test mic');
     stopStream();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -109,6 +111,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
         if (maxAbs > 0.94) setMicQuality('Clipping — slightly lower mic gain');
         else if (rms > 0.03) setMicQuality('Clear speech signal detected');
         else if (rms > 0.006) setMicQuality('Quiet signal — speak a bit louder');
+        else setMicQuality(pct > 0 ? 'Listening — speak to check level' : 'Speak to test mic');
 
         const canvas = waveCanvasRef.current;
         if (canvas) {
@@ -266,7 +269,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
-              Step 2 of 2 · Pre-Flight Device & Proctoring Check
+              Pre-Flight Device &amp; Proctoring Check
             </span>
             <h1 className="mt-2 text-[clamp(24px,3vw,34px)] font-normal leading-[1.1] tracking-[-0.03em]">
               <span className="text-white">Verify camera, mic & audio.</span>{' '}
@@ -355,7 +358,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                 <div className="flex items-center gap-2">
                   <Mic size={15} className={micPeak > 10 ? 'text-[#5FD6A8]' : 'text-[#CBA6E8]'} />
                   <span className="text-white">{micQuality}</span>
-                  <span className="text-[11px] tabular-nums text-[#A8A4B3]">(Peak {micPeak}%)</span>
+                  <span className="text-[11px] tabular-nums text-[#A8A4B3]">(Peak hold {micPeak}%)</span>
                 </div>
                 <button
                   type="button"

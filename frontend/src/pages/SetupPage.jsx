@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Check,
   CheckCircle2,
   ClipboardCheck,
@@ -138,6 +140,8 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editDraft, setEditDraft] = useState('');
+  const [editKeywordsDraft, setEditKeywordsDraft] = useState('');
+  const [planSignature, setPlanSignature] = useState(null);
   const [addingCustom, setAddingCustom] = useState(false);
   const [newQText, setNewQText] = useState('');
   const [newQCategory, setNewQCategory] = useState('technical');
@@ -147,6 +151,9 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
 
   const hasValidResume = resume.char_count >= 80;
   const canGeneratePlan = Boolean(role.trim()) && (!resumeOnly || hasValidResume);
+  const currentSignature = `${role.trim()}|${lengthMinutes}|${difficulty}|${focus}|${resumeOnly}|${resume.char_count || 0}`;
+  const isPlanStale = Boolean(questions.length > 0 && planSignature && planSignature !== currentSignature);
+
   const memoryPayload = getCoachingMemoryPayload();
   const weakMemTags = getTopWeakKeywords(loadProfile(), 4);
   const currentConfig = {
@@ -241,6 +248,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
     try {
       const res = await apiPreviewQuestions(currentConfig, resume);
       setQuestions(res.questions || []);
+      setPlanSignature(currentSignature);
       setPlanMeta({
         provider: res.provider,
         bank: res.role_bank_used,
@@ -257,9 +265,35 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
 
   const handleSaveEdit = (id) => {
     if (!editDraft.trim()) return;
-    setQuestions((prev) => prev.map((q) => (q.id === id ? { ...q, text: editDraft.trim() } : q)));
+    const kwList = editKeywordsDraft
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.length >= 2);
+    setQuestions((prev) =>
+      prev.map((q) =>
+        q.id === id
+          ? {
+              ...q,
+              text: editDraft.trim(),
+              ...(kwList.length > 0 ? { expected_keywords: kwList } : {}),
+            }
+          : q,
+      ),
+    );
     setEditingId(null);
     setEditDraft('');
+    setEditKeywordsDraft('');
+  };
+
+  const handleMoveQuestion = (idx, dir) => {
+    const nextIdx = idx + dir;
+    if (nextIdx < 0 || nextIdx >= questions.length) return;
+    setQuestions((prev) => {
+      const copy = [...prev];
+      const [item] = copy.splice(idx, 1);
+      copy.splice(nextIdx, 0, item);
+      return copy.map((q, i) => ({ ...q, order: i + 1 }));
+    });
   };
 
   const handleDeleteQuestion = (id) => {
@@ -433,7 +467,6 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                   value={role}
                   onChange={(e) => {
                     setRole(e.target.value);
-                    setQuestions([]);
                   }}
                   placeholder="e.g. Frontend Developer, Data Analyst, Cloud Security Intern..."
                   className="mt-2 w-full rounded-[12px] border border-white/12 bg-[#0b0b0f] px-4 py-3 text-[15px] text-white outline-none transition focus:border-[#E1F534]"
@@ -445,7 +478,6 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                       type="button"
                       onClick={() => {
                         setRole(preset);
-                        setQuestions([]);
                       }}
                       className={`rounded-[8px] px-3 py-1.5 text-[12px] transition ${
                         role === preset
@@ -469,7 +501,6 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                         type="button"
                         onClick={() => {
                           setLengthMinutes(opt.mins);
-                          setQuestions([]);
                         }}
                         className={`flex w-full items-center justify-between rounded-[11px] border px-3.5 py-2.5 text-left transition ${
                           lengthMinutes === opt.mins
@@ -496,7 +527,6 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                         type="button"
                         onClick={() => {
                           setDifficulty(d.id);
-                          setQuestions([]);
                         }}
                         className={`flex w-full items-center justify-between rounded-[11px] border px-3.5 py-2.5 text-left transition ${
                           difficulty === d.id
@@ -521,7 +551,6 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                       type="button"
                       onClick={() => {
                         setFocus(f.id);
-                        setQuestions([]);
                       }}
                       className={`rounded-[11px] border px-3.5 py-2.5 text-left transition ${
                         focus === f.id
@@ -873,6 +902,23 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
         {/* ================= STEP 3: FULL TESTABLE QUESTION LIST ================= */}
         {step === 3 && (
           <section className="space-y-5">
+            {isPlanStale && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-amber-400/35 bg-amber-950/30 px-4 py-3 text-[12.5px] text-amber-200">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle size={15} className="shrink-0" />
+                  <span>Role, length, difficulty, focus, or resume changed since this question list was generated.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => generateQuestionList(false)}
+                  disabled={loadingPlan}
+                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-amber-400/20 px-3 py-1.5 text-[12px] font-medium text-amber-100 hover:bg-amber-400/30"
+                >
+                  <RefreshCw size={12} className={loadingPlan ? 'animate-spin' : ''} /> Regenerate for New Settings
+                </button>
+              </div>
+            )}
+
             <div className="dark-card flex flex-wrap items-center justify-between gap-4 p-5">
               <div>
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -1007,9 +1053,28 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                         </button>
                         <button
                           type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveQuestion(idx, -1)}
+                          title="Move question up"
+                          className="rounded-[8px] bg-white/6 p-1.5 text-[#C7C3D0] hover:bg-white/12 hover:text-white disabled:opacity-30"
+                        >
+                          <ArrowUp size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === questions.length - 1}
+                          onClick={() => handleMoveQuestion(idx, 1)}
+                          title="Move question down"
+                          className="rounded-[8px] bg-white/6 p-1.5 text-[#C7C3D0] hover:bg-white/12 hover:text-white disabled:opacity-30"
+                        >
+                          <ArrowDown size={13} />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => {
                             setEditingId(q.id);
                             setEditDraft(q.text);
+                            setEditKeywordsDraft((q.expected_keywords || []).join(', '));
                           }}
                           title="Edit question text"
                           className="rounded-[8px] bg-white/6 p-1.5 text-[#C7C3D0] hover:bg-white/12 hover:text-white"
@@ -1035,6 +1100,13 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                           value={editDraft}
                           onChange={(e) => setEditDraft(e.target.value)}
                           className="w-full rounded-[10px] border border-[#E1F534]/50 bg-[#0b0b0f] p-3 text-[13.5px] text-white outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={editKeywordsDraft}
+                          onChange={(e) => setEditKeywordsDraft(e.target.value)}
+                          placeholder="Expected grading keywords (comma-separated)"
+                          className="w-full rounded-[9px] border border-white/12 bg-[#0b0b0f] px-3 py-2 text-[12px] text-[#E4E1EE] outline-none focus:border-[#5FD6A8]"
                         />
                         <div className="flex gap-2">
                           <button
