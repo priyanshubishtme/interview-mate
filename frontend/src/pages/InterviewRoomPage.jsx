@@ -25,6 +25,7 @@ import {
   transcribeFallbackAudio,
 } from '../lib/api';
 import { createSpeechTurnTracker, isTrailingIncomplete } from '../lib/audioMetrics';
+import { clearPrewarm, getPrewarmPromise } from '../lib/prewarmer';
 import { createSpeaker, isSpeechRecognitionSupported, prefetchTTS } from '../lib/speech';
 import { saveReport } from '../lib/storage';
 import { formatBytes, saveSessionRecord } from '../lib/vault';
@@ -624,11 +625,10 @@ export default function InterviewRoomPage({
     const boot = async () => {
       startClockRef.current = Date.now();
       const approved = setupRef.current?.approvedQuestions || null;
-      const interviewPromise = startInterview(
-        setupRef.current.config,
-        setupRef.current.resume,
-        approved,
-      );
+      // Reuse the session already pre-warmed on Device Check for 0.0s instant start!
+      const prewarmed = getPrewarmPromise(setupRef.current);
+      const interviewPromise =
+        prewarmed || startInterview(setupRef.current.config, setupRef.current.resume, approved);
       checkHealth()
         .then((h) => {
           sttFallbackEnabledRef.current = Boolean(h?.stt_fallback_enabled);
@@ -1059,6 +1059,7 @@ export default function InterviewRoomPage({
           integrity_events: integrityEventsRef.current,
         });
         saveReport(report);
+        clearPrewarm();
         try {
           await saveSessionRecord(
             {

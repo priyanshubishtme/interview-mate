@@ -67,24 +67,41 @@ def _format_http_error(exc: Exception) -> str:
 
 
 async def _call_gemini(system_prompt: str, user_prompt: str, timeout_sec: float) -> str:
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.GEMINI_MODEL}:generateContent"
-    )
+    models_to_try: list[str] = []
+    for candidate in (settings.GEMINI_MODEL, "gemini-3.5-flash-lite"):
+        clean = (candidate or "").strip()
+        if clean and clean not in models_to_try:
+            models_to_try.append(clean)
+
     payload = {
         "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
         "generationConfig": {
-            "temperature": 0.4,
             "responseMimeType": "application/json",
         },
     }
     client_timeout = httpx.Timeout(timeout_sec, connect=5.0)
+    last_exc: Optional[Exception] = None
     async with httpx.AsyncClient(timeout=client_timeout) as client:
-        resp = await client.post(url, params={"key": settings.effective_gemini_key}, json=payload)
-        resp.raise_for_status()
-        data = resp.json()
-        return data["candidates"][0]["content"]["parts"][0]["text"]
+        for model_name in models_to_try:
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model_name}:generateContent"
+            )
+            resp = await client.post(
+                url, params={"key": settings.effective_gemini_key}, json=payload
+            )
+            if resp.status_code == 404 and model_name != models_to_try[-1]:
+                last_exc = httpx.HTTPStatusError(
+                    f"Model {model_name} unavailable", request=resp.request, response=resp
+                )
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            return data["candidates"][0]["content"]["parts"][0]["text"]
+    if last_exc:
+        raise last_exc
+    raise RuntimeError("No Gemini model candidates available.")
 
 
 async def _call_openai_compat(
@@ -132,14 +149,33 @@ async def _invoke_provider(
     if provider == "gemini":
         coro = _call_gemini(system_prompt, user_prompt, timeout_sec)
     elif provider == "groq":
-        coro = _call_openai_compat(
-            "https://api.groq.com/openai/v1/chat/completions",
-            api_key,
-            settings.GROQ_LLM_MODEL,
-            system_prompt,
-            user_prompt,
-            timeout_sec,
-        )
+        async def _groq_with_fallback() -> str:
+            groq_models: list[str] = []
+            for m in (settings.GROQ_LLM_MODEL, "openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+                clean = (m or "").strip()
+                if clean and clean not in groq_models:
+                    groq_models.append(clean)
+            last_err: Optional[Exception] = None
+            for idx, model_name in enumerate(groq_models):
+                try:
+                    return await _call_openai_compat(
+                        "https://api.groq.com/openai/v1/chat/completions",
+                        api_key,
+                        model_name,
+                        system_prompt,
+                        user_prompt,
+                        timeout_sec,
+                    )
+                except httpx.HTTPStatusError as exc:
+                    if exc.response.status_code == 404 and idx < len(groq_models) - 1:
+                        last_err = exc
+                        continue
+                    raise
+            if last_err:
+                raise last_err
+            raise RuntimeError("No Groq model candidates available.")
+
+        coro = _groq_with_fallback()
     else:
         coro = _call_openai_compat(
             "https://openrouter.ai/api/v1/chat/completions",

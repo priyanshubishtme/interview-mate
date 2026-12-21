@@ -18,7 +18,7 @@ InterviewMate splits cleanly into two stateless services:
 1. Connect the GitHub repo (`main` branch). `render.yaml` at the root configures `rootDir: backend`, `runtime: docker`, and `healthCheckPath: /api/health`.
 2. Add environment variables in Render Dashboard:
    - `GEMINI_API_KEY` *(recommended — free tier from [Google AI Studio](https://aistudio.google.com/apikey))*
-   - `GEMINI_MODEL=gemini-2.5-flash`
+   - `GEMINI_MODEL=gemini-3.5-flash-lite`
    - `CORS_ORIGINS=https://<your-vercel-domain>.vercel.app,http://localhost:5173`
    - *(Optional backups)* `GROQ_API_KEY`, `OPENROUTER_API_KEY`
    - Leave `ALLOW_REMOTE_KEY_UPDATES=false` (default) on public multi-user hosts so strangers cannot overwrite your backend keys.
@@ -42,8 +42,8 @@ InterviewMate splits cleanly into two stateless services:
 | Where | Variable | Default / Required | Purpose |
 |---|---|---|---|
 | Backend | `GEMINI_API_KEY` | Recommended (free) | Grounded questions, adaptive follow-ups, grading & STT fallback |
-| Backend | `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model ID |
-| Backend | `GROQ_API_KEY` | Optional | Backup LLM + Whisper audio STT fallback |
+| Backend | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model ID (auto-fallback if older model returns 404) |
+| Backend | `GROQ_API_KEY` | Optional | Backup LLM (`openai/gpt-oss-120b`) + Whisper audio STT fallback |
 | Backend | `OPENROUTER_API_KEY` | Optional | Tertiary free-model backup LLM |
 | Backend | `EDGE_TTS_VOICE` | `en-US-AriaNeural` | Default neural voice |
 | Backend | `ALLOW_REMOTE_KEY_UPDATES` | `false` | Safety guard for `POST /api/settings/keys` on public hosts |

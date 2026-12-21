@@ -87,10 +87,11 @@ async function fetchTTSCached(text, voice) {
 }
 
 export function prefetchTTS(text, voice) {
-  if (!text || !text.trim()) return;
+  if (!text || !text.trim()) return Promise.resolve(null);
   const key = cacheKey(text, voice);
-  if (ttsCache.has(key) || inFlight.has(key)) return;
-  fetchTTSCached(text, voice).catch(() => {});
+  if (ttsCache.has(key)) return Promise.resolve(ttsCache.get(key));
+  if (inFlight.has(key)) return inFlight.get(key);
+  return fetchTTSCached(text, voice).catch(() => null);
 }
 
 export function isSpeechRecognitionSupported() {

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import EdgeCaseBanner from '../components/EdgeCaseBanner';
 import { checkHealth } from '../lib/api';
+import { forceRetryPrewarm, startPrewarm } from '../lib/prewarmer';
 import {
   isSpeechRecognitionSupported,
   playTestChime,
@@ -44,6 +45,16 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   const [lightingState, setLightingState] = useState({ ok: false, label: 'Checking lighting...' });
   const [faceState, setFaceState] = useState({ ok: false, label: 'Loading face tracker...' });
   const [netState, setNetState] = useState({ ok: false, label: 'Pinging backend...' });
+  const [prepState, setPrepState] = useState({
+    stage: 'idle',
+    label: 'Queued — starts automatically with device check',
+    provider: null,
+    questionCount: 0,
+    voicesReady: 0,
+    voicesTotal: 3,
+    ready: false,
+    error: null,
+  });
   const [micQuality, setMicQuality] = useState('Speak to test mic');
   const [micPeak, setMicPeak] = useState(0);
   const [micLevelNow, setMicLevelNow] = useState(0);
@@ -249,6 +260,14 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
           label: 'Backend unreachable — start FastAPI on :8000',
         });
       });
+
+    // Background pre-warm: generate tailored questions + cache Q1-Q3 neural MP3 voices
+    // while the candidate checks camera/mic/speaker — so entering the room starts in 0.0s!
+    if (setupData?.config) {
+      startPrewarm(setupData, (next) => {
+        if (alive) setPrepState(next);
+      })?.catch(() => {});
+    }
 
     return () => {
       alive = false;
@@ -644,6 +663,59 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
               >
                 <RefreshCw size={13} /> Re-check devices
               </button>
+            </div>
+
+            {/* Background Interview Pre-Warm Status Card (Questions + AI Voice cached ahead of time!) */}
+            <div className="dark-card space-y-2.5 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`h-2.5 w-2.5 rounded-full ${
+                      prepState.ready
+                        ? 'bg-[#5FD6A8]'
+                        : prepState.stage === 'error'
+                          ? 'bg-rose-400'
+                          : 'animate-pulse bg-[#E1F534]'
+                    }`}
+                  />
+                  <p className="text-[13px] font-medium text-white">
+                    {prepState.ready
+                      ? 'Interview Ready · Instant Start'
+                      : 'Preparing Interview Behind the Scenes'}
+                  </p>
+                </div>
+                {prepState.provider && (
+                  <span className="rounded-[6px] bg-white/[0.08] px-2 py-0.5 font-mono text-[10px] text-[#CBA6E8]">
+                    {prepState.provider}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11.5px] leading-snug text-[#C8C6D2]">{prepState.label}</p>
+              {prepState.stage === 'error' && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="text-[10.5px] text-rose-300">{prepState.error}</span>
+                  <button
+                    type="button"
+                    onClick={() => forceRetryPrewarm(setupData, setPrepState)?.catch(() => {})}
+                    className="rounded-[6px] bg-[#E1F534] px-2.5 py-1 text-[11px] font-medium text-[#111114]"
+                  >
+                    Retry Prep
+                  </button>
+                </div>
+              )}
+              {!prepState.ready && prepState.stage !== 'error' && (
+                <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-[#E1F534] transition-all duration-500"
+                    style={{
+                      width:
+                        prepState.stage === 'voice'
+                          ? `${45 + Math.round((prepState.voicesReady / Math.max(1, prepState.voicesTotal)) * 55)}%`
+                          : '30%',
+                    }}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="dark-card space-y-3 p-4">
