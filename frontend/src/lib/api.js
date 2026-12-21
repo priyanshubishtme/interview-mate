@@ -1,5 +1,53 @@
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 const TIMEOUT_MS = 22000;
+const BYOK_STORAGE_KEY = 'interviewmate_byok_session_v1';
+
+export function readSessionByokKeys() {
+  try {
+    const raw = sessionStorage.getItem(BYOK_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveSessionByokKeys(partial) {
+  const cur = readSessionByokKeys();
+  const next = { ...cur };
+  for (const k of ['gemini', 'groq', 'openrouter']) {
+    if (partial[k] === null || partial[k] === '') delete next[k];
+    else if (typeof partial[k] === 'string' && partial[k].trim()) next[k] = partial[k].trim();
+  }
+  try {
+    if (Object.keys(next).length === 0) sessionStorage.removeItem(BYOK_STORAGE_KEY);
+    else sessionStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
+export function clearSessionByokKeys() {
+  try {
+    sessionStorage.removeItem(BYOK_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function buildByokHeaders() {
+  const keys = readSessionByokKeys();
+  const headers = {};
+  if (keys.gemini) headers['X-Gemini-Api-Key'] = keys.gemini;
+  if (keys.groq) headers['X-Groq-Api-Key'] = keys.groq;
+  if (keys.openrouter) headers['X-OpenRouter-Api-Key'] = keys.openrouter;
+  return headers;
+}
+
+export function isLocalHost() {
+  if (typeof window === 'undefined') return false;
+  return ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+}
 
 async function fetchJson(url, options = {}) {
   const controller = new AbortController();
@@ -7,6 +55,10 @@ async function fetchJson(url, options = {}) {
   try {
     const res = await fetch(`${API_BASE}${url}`, {
       ...options,
+      headers: {
+        ...buildByokHeaders(),
+        ...(options.headers || {}),
+      },
       signal: controller.signal,
     });
     const text = await res.text();

@@ -27,7 +27,9 @@ async def tts_endpoint(payload: TTSRequest) -> dict:
 
 @router.post("/stt")
 async def stt_fallback(file: UploadFile = File(...)) -> dict:
-    if not settings.GROQ_API_KEY and not settings.GEMINI_API_KEY:
+    groq_key = settings.effective_groq_key
+    gemini_key = settings.effective_gemini_key
+    if not groq_key and not gemini_key:
         raise HTTPException(
             status_code=503,
             detail="No GEMINI_API_KEY or GROQ_API_KEY configured for audio transcription fallback.",
@@ -41,22 +43,22 @@ async def stt_fallback(file: UploadFile = File(...)) -> dict:
     mime = file.content_type or "audio/webm"
 
     # Prefer Groq Whisper if configured (ultra fast), otherwise use user's single GEMINI_API_KEY!
-    if settings.GROQ_API_KEY:
+    if groq_key:
         try:
             async with httpx.AsyncClient(timeout=20.0) as client:
                 resp = await client.post(
                     "https://api.groq.com/openai/v1/audio/transcriptions",
-                    headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
+                    headers={"Authorization": f"Bearer {groq_key}"},
                     data={"model": settings.GROQ_WHISPER_MODEL, "response_format": "json"},
                     files={"file": (file.filename or "answer.webm", audio_bytes, mime)},
                 )
                 resp.raise_for_status()
                 return {"text": resp.json().get("text", "").strip(), "provider": "groq_whisper"}
         except Exception:
-            if not settings.GEMINI_API_KEY:
+            if not gemini_key:
                 raise HTTPException(status_code=502, detail="Groq Whisper fallback failed.")
 
-    if settings.GEMINI_API_KEY:
+    if gemini_key:
         try:
             url = (
                 f"https://generativelanguage.googleapis.com/v1beta/models/"
@@ -75,7 +77,7 @@ async def stt_fallback(file: UploadFile = File(...)) -> dict:
                 "generationConfig": {"temperature": 0.0},
             }
             async with httpx.AsyncClient(timeout=22.0) as client:
-                resp = await client.post(url, params={"key": settings.GEMINI_API_KEY}, json=payload)
+                resp = await client.post(url, params={"key": gemini_key}, json=payload)
                 resp.raise_for_status()
                 text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
                 return {"text": text, "provider": "gemini_audio"}

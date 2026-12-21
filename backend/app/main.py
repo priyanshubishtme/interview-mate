@@ -1,22 +1,91 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+import time
+from collections import defaultdict, deque
 
-from app.config import settings
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.config import request_byok_keys, settings
 from app.routes import health, interview, resume, settings as settings_route, speech
 
 app = FastAPI(
     title="InterviewMate API",
-    description="Local proxy keeping API keys safe, parsing resumes, generating grounded questions, neural TTS, and scoring.",
-    version="1.0.0",
+    description="Stateless FastAPI proxy for resume parsing, grounded questions, neural TTS, and zero-base scoring.",
+    version="1.1.0",
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=[
+        "Content-Type",
+        "Authorization",
+        "X-Gemini-Api-Key",
+        "X-Groq-Api-Key",
+        "X-OpenRouter-Api-Key",
+    ],
 )
+
+# Lightweight in-memory sliding-window rate limiter (protects free-tier backend from abuse)
+_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+_STRICT_PATHS = {"/api/settings/keys/test", "/api/stt"}
+
+
+def _clean_header_key(val: str | None) -> str:
+    if not val:
+        return ""
+    cleaned = val.strip()
+    if len(cleaned) > 300 or any(ch in cleaned for ch in ("\r", "\n")):
+        return ""
+    return cleaned
+
+
+@app.middleware("http")
+async def security_and_byok_middleware(request: Request, call_next):
+    path = request.url.path
+
+    # 1. Per-IP sliding-window rate limit (skip preflight & health checks)
+    if request.method != "OPTIONS" and path.startswith("/api/") and path != "/api/health":
+        ip = request.client.host if request.client else "unknown"
+        is_strict = path in _STRICT_PATHS
+        bucket_key = f"{ip}:{'strict' if is_strict else 'std'}"
+        limit = 15 if is_strict else 90
+        now = time.monotonic()
+        dq = _RATE_BUCKETS[bucket_key]
+        while dq and now - dq[0] > 60.0:
+            dq.popleft()
+        if len(dq) >= limit:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many requests — please pause a few seconds and retry."},
+            )
+        dq.append(now)
+
+    # 2. Request-scoped BYOK keys (isolated per HTTP request via ContextVar — never persisted or shared!)
+    byok = {
+        k: v
+        for k, v in {
+            "gemini": _clean_header_key(request.headers.get("X-Gemini-Api-Key")),
+            "groq": _clean_header_key(request.headers.get("X-Groq-Api-Key")),
+            "openrouter": _clean_header_key(request.headers.get("X-OpenRouter-Api-Key")),
+        }.items()
+        if v
+    }
+    token = request_byok_keys.set(byok)
+    try:
+        response = await call_next(request)
+    finally:
+        request_byok_keys.reset(token)
+
+    # 3. Standard HTTP security headers
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), fullscreen=(self), geolocation=()"
+    return response
+
 
 app.include_router(health.router)
 app.include_router(resume.router)
@@ -27,4 +96,4 @@ app.include_router(settings_route.router)
 
 @app.get("/")
 async def root() -> dict:
-    return {"app": "InterviewMate API", "docs": "/docs", "health": "/api/health"}
+    return {"app": "InterviewMate API", "version": "1.1.0", "docs": "/docs", "health": "/api/health"}

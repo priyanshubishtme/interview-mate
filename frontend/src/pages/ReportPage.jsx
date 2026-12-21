@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   Film,
   Printer,
@@ -65,7 +67,41 @@ export default function ReportPage({
   onStatusChange,
 }) {
   const [showMethod, setShowMethod] = useState(false);
+  const [qaFilter, setQaFilter] = useState('all'); // 'all' | 'needs_work' | 'strong'
+  const [copiedSummary, setCopiedSummary] = useState(false);
   const savedReports = useMemo(() => loadReports(), [activeReport?.session_id]);
+
+  const previousReport = useMemo(() => {
+    if (!activeReport) return null;
+    const idx = savedReports.findIndex((r) => r.session_id === activeReport.session_id);
+    if (idx >= 0 && savedReports[idx + 1]) return savedReports[idx + 1];
+    return savedReports.find((r) => r.session_id !== activeReport.session_id) || null;
+  }, [activeReport, savedReports]);
+
+  const handleCopySummary = async () => {
+    if (!activeReport) return;
+    const dims = activeReport.dimensions || {};
+    const lines = [
+      `# InterviewMate Report — ${activeReport.role} (${activeReport.difficulty})`,
+      `Overall: **${activeReport.overall_score ?? 'Unmeasured'}/100** | Duration: ${formatDuration(activeReport.total_duration_sec)}`,
+      '',
+      activeReport.overall_summary || '',
+      '',
+      '## Dimensions',
+      ...['technical_depth', 'relevance', 'confidence', 'body_language'].map((k) => {
+        const d = dims[k];
+        if (!d) return null;
+        return `- **${d.label}:** ${d.measured && d.score !== null ? `${d.score}/100` : 'Unmeasured'} — Fix: ${d.one_fix || '—'}`;
+      }).filter(Boolean),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedSummary(true);
+      setTimeout(() => setCopiedSummary(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   useEffect(() => {
     onStatusChange?.('ready');
@@ -220,7 +256,19 @@ export default function ReportPage({
             </div>
 
             <div className="shrink-0">
-              <ScoreRing score={activeReport.overall_score} size={126} />
+              <ScoreRing
+                score={activeReport.overall_score}
+                size={126}
+                label={
+                  previousReport &&
+                  typeof activeReport.overall_score === 'number' &&
+                  typeof previousReport.overall_score === 'number'
+                    ? `${activeReport.overall_score - previousReport.overall_score >= 0 ? '+' : ''}${
+                        activeReport.overall_score - previousReport.overall_score
+                      } pts vs last (${previousReport.overall_score})`
+                    : 'Zero-base strict rubric'
+                }
+              />
             </div>
           </div>
 
@@ -238,6 +286,10 @@ export default function ReportPage({
                 className="qt-btn-secondary min-h-[40px]"
               >
                 <Download size={14} aria-hidden="true" /> JSON
+              </button>
+              <button type="button" onClick={handleCopySummary} className="qt-btn-secondary min-h-[40px]">
+                {copiedSummary ? <Check size={14} className="text-[#5FD6A8]" aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                {copiedSummary ? 'Copied' : 'Copy Summary'}
               </button>
               <button type="button" onClick={() => window.print()} className="qt-btn-secondary min-h-[40px]">
                 <Printer size={14} aria-hidden="true" /> PDF
@@ -354,6 +406,11 @@ export default function ReportPage({
               const signalsText = formatSignalsCompact(d.signals);
               const evidenceList = Array.isArray(d.evidence) ? d.evidence : [];
 
+              const prevDim = previousReport?.dimensions?.[key];
+              const delta =
+                measured && prevDim?.measured && typeof prevDim.score === 'number'
+                  ? Number(d.score) - Number(prevDim.score)
+                  : null;
               return (
                 <div key={key} className="qt-panel flex flex-col justify-between gap-3 p-5">
                   <div className="space-y-2.5">
@@ -362,12 +419,19 @@ export default function ReportPage({
                         <h3 className="text-[1rem] font-medium text-white print:text-black">{d.label}</h3>
                         <p className="qt-caption mt-0.5">{measured ? d.rubric_anchor : 'Not guessed'}</p>
                       </div>
-                      <p className="flex items-baseline gap-1">
-                        <span className="text-[1.5rem] font-medium leading-none tabular-nums text-white">
-                          {measured ? d.score : '—'}
-                        </span>
-                        {measured && <span className="qt-caption">/100</span>}
-                      </p>
+                      <div className="text-right">
+                        <p className="flex items-baseline justify-end gap-1">
+                          <span className="text-[1.5rem] font-medium leading-none tabular-nums text-white">
+                            {measured ? d.score : '—'}
+                          </span>
+                          {measured && <span className="qt-caption">/100</span>}
+                        </p>
+                        {delta !== null && (
+                          <p className={`text-[11px] tabular-nums ${delta > 0 ? 'text-[#5FD6A8]' : delta < 0 ? 'text-[#FF8A9B]' : 'text-[#9A97A6]'}`}>
+                            {delta > 0 ? `↑ +${delta}` : delta < 0 ? `↓ ${delta}` : '→ 0'} vs last
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     <div className="h-2 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
@@ -442,18 +506,65 @@ export default function ReportPage({
           </div>
         </section>
 
-        {/* Question-by-Question Review */}
+        {/* Question-by-Question Review with Key Moments Jumps & Filters */}
         <section aria-labelledby="qa-review-heading">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="qa-review-heading" className="qt-h2 print:text-black">Question-by-question review</h2>
-            <span className="qt-caption">{reviews.length} answer{reviews.length === 1 ? '' : 's'} evaluated</span>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="qa-review-heading" className="qt-h2 print:text-black">Question-by-question review</h2>
+              {reviews.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5 print:hidden">
+                  {reviews.map((q, idx) => (
+                    <button
+                      key={`jump-${q.question_id || idx}`}
+                      type="button"
+                      onClick={() => {
+                        setQaFilter('all');
+                        setTimeout(() => {
+                          document.getElementById(`question-review-${q.question_id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }, 40);
+                      }}
+                      className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-[#C8C6D2] transition hover:border-[#E1F534]/50 hover:text-white"
+                    >
+                      {formatDuration(q.timestamp_sec)} Q{idx + 1}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 rounded-[9px] border border-white/10 bg-black/35 p-1 text-[12px] print:hidden">
+              {[
+                ['all', `All (${reviews.length})`],
+                ['needs_work', `Needs Work (${reviews.filter((q) => (q.score ?? 0) < 70).length})`],
+                ['strong', `Strong (${reviews.filter((q) => (q.score ?? 0) >= 70).length})`],
+              ].map(([id, lbl]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setQaFilter(id)}
+                  className={`rounded-[6px] px-2.5 py-1 transition ${
+                    qaFilter === id ? 'bg-[#E1F534] font-medium text-[#111114]' : 'text-[#9A97A6] hover:text-white'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
           </div>
 
           {reviews.length === 0 ? (
             <p className="qt-panel qt-body p-6 text-[var(--text-muted)]">No answers were submitted before this session ended.</p>
           ) : (
             <ol className="space-y-4">
-              {reviews.map((q, idx) => {
+              {reviews
+                .filter((q) =>
+                  qaFilter === 'needs_work'
+                    ? (q.score ?? 0) < 70
+                    : qaFilter === 'strong'
+                      ? (q.score ?? 0) >= 70
+                      : true,
+                )
+                .map((q, idx) => {
                 const verdictText = q.correctness_verdict || q.verdict || 'Reviewed';
                 const vLower = String(verdictText).toLowerCase();
                 const isBad = vLower.includes('incorrect') || vLower.includes('off-topic') || vLower.includes('unanswered');

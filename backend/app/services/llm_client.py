@@ -35,7 +35,7 @@ async def _call_gemini(system_prompt: str, user_prompt: str) -> str:
         },
     }
     async with httpx.AsyncClient(timeout=14.0) as client:
-        resp = await client.post(url, params={"key": settings.GEMINI_API_KEY}, json=payload)
+        resp = await client.post(url, params={"key": settings.effective_gemini_key}, json=payload)
         resp.raise_for_status()
         data = resp.json()
         return data["candidates"][0]["content"]["parts"][0]["text"]
@@ -91,7 +91,7 @@ async def generate_json(system_prompt: str, user_prompt: str) -> tuple[Optional[
             elif provider == "groq":
                 raw = await _call_openai_compat(
                     "https://api.groq.com/openai/v1/chat/completions",
-                    settings.GROQ_API_KEY,
+                    settings.effective_groq_key,
                     settings.GROQ_LLM_MODEL,
                     system_prompt,
                     user_prompt,
@@ -99,7 +99,7 @@ async def generate_json(system_prompt: str, user_prompt: str) -> tuple[Optional[
             else:
                 raw = await _call_openai_compat(
                     "https://openrouter.ai/api/v1/chat/completions",
-                    settings.OPENROUTER_API_KEY,
+                    settings.effective_openrouter_key,
                     settings.OPENROUTER_MODEL,
                     system_prompt,
                     user_prompt,

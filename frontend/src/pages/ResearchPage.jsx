@@ -14,7 +14,13 @@ import {
   Upload,
 } from 'lucide-react';
 import ResearchFigure from '../components/charts/ResearchDiagrams';
-import { getApiKeyStatus, saveApiKeys, testApiKeys } from '../lib/api';
+import {
+  getApiKeyStatus,
+  isLocalHost,
+  saveApiKeys,
+  saveSessionByokKeys,
+  testApiKeys,
+} from '../lib/api';
 
 const RESEARCH_ARTICLES = [
   {
@@ -174,8 +180,10 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
   const [openrouterDraft, setOpenrouterDraft] = useState('');
   const [savingKeys, setSavingKeys] = useState(false);
   const [testingKeys, setTestingKeys] = useState(false);
+  const [keyMode, setKeyMode] = useState(() => (isLocalHost() ? 'backend_env' : 'browser_session'));
   const [feedback, setFeedback] = useState(null); // { kind: 'ok'|'warn'|'err', text }
   const envInputRef = useRef(null);
+  const runningLocal = isLocalHost();
 
   const loadStatus = async () => {
     setStatusError('');
@@ -232,16 +240,32 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
     setSavingKeys(true);
     setFeedback(null);
     try {
-      const res = await saveApiKeys({
-        ...(geminiDraft.trim() ? { gemini_api_key: geminiDraft.trim() } : {}),
-        ...(groqDraft.trim() ? { groq_api_key: groqDraft.trim() } : {}),
-        ...(openrouterDraft.trim() ? { openrouter_api_key: openrouterDraft.trim() } : {}),
-      });
-      setKeyStatus(res);
-      setGeminiDraft('');
-      setGroqDraft('');
-      setOpenrouterDraft('');
-      setFeedback({ kind: 'ok', text: res.message || 'API keys saved securely on the backend.' });
+      if (keyMode === 'browser_session') {
+        saveSessionByokKeys({
+          ...(geminiDraft.trim() ? { gemini: geminiDraft.trim() } : {}),
+          ...(groqDraft.trim() ? { groq: groqDraft.trim() } : {}),
+          ...(openrouterDraft.trim() ? { openrouter: openrouterDraft.trim() } : {}),
+        });
+        await loadStatus();
+        setGeminiDraft('');
+        setGroqDraft('');
+        setOpenrouterDraft('');
+        setFeedback({
+          kind: 'ok',
+          text: 'Activated securely for this browser tab (sessionStorage only). Wiped automatically when this tab closes.',
+        });
+      } else {
+        const res = await saveApiKeys({
+          ...(geminiDraft.trim() ? { gemini_api_key: geminiDraft.trim() } : {}),
+          ...(groqDraft.trim() ? { groq_api_key: groqDraft.trim() } : {}),
+          ...(openrouterDraft.trim() ? { openrouter_api_key: openrouterDraft.trim() } : {}),
+        });
+        setKeyStatus(res);
+        setGeminiDraft('');
+        setGroqDraft('');
+        setOpenrouterDraft('');
+        setFeedback({ kind: 'ok', text: res.message || 'API keys saved securely on the backend.' });
+      }
     } catch (err) {
       setFeedback({ kind: 'err', text: err.message || 'Failed to save API keys.' });
     } finally {
@@ -253,9 +277,16 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
     setSavingKeys(true);
     setFeedback(null);
     try {
-      const res = await saveApiKeys({ clear_provider: provider });
-      setKeyStatus(res);
-      setFeedback({ kind: 'ok', text: `Cleared ${provider.toUpperCase()} key from backend.` });
+      const info = keyStatus?.providers?.[provider];
+      if (info?.source === 'browser_session') {
+        saveSessionByokKeys({ [provider]: null });
+        await loadStatus();
+        setFeedback({ kind: 'ok', text: `Cleared ${provider.toUpperCase()} tab key.` });
+      } else {
+        const res = await saveApiKeys({ clear_provider: provider });
+        setKeyStatus(res);
+        setFeedback({ kind: 'ok', text: `Cleared ${provider.toUpperCase()} key from backend.` });
+      }
     } catch (err) {
       setFeedback({ kind: 'err', text: err.message || 'Failed to clear key.' });
     } finally {
@@ -445,8 +476,35 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
               </span>
               <h2 className="qt-h2">Upload or paste free-tier API keys</h2>
               <p className="qt-body max-w-[65ch] text-[0.95rem]">
-                Keys go straight to your local FastAPI backend (<code className="text-white">backend/.env</code>) and activate immediately — raw keys are never returned to the browser or saved in <code className="text-white">localStorage</code>.
+                Works both <strong>locally</strong> and on the <strong>live deployed website</strong>. On hosted sites, keys stay strictly in this browser tab (<code className="text-white">sessionStorage</code>) and pass per-request over HTTPS headers — never shared across users or persisted on the public server.
               </p>
+
+              <div className="inline-flex flex-wrap gap-1.5 rounded-[10px] border border-white/10 bg-black/40 p-1">
+                <button
+                  type="button"
+                  onClick={() => setKeyMode('browser_session')}
+                  className={`rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition ${
+                    keyMode === 'browser_session'
+                      ? 'bg-[#E1F534] text-[#111114]'
+                      : 'text-[#C8C6D2] hover:text-white'
+                  }`}
+                >
+                  This Browser Tab (Live &amp; Private)
+                </button>
+                {runningLocal && (
+                  <button
+                    type="button"
+                    onClick={() => setKeyMode('backend_env')}
+                    className={`rounded-[7px] px-3 py-1.5 text-[12px] font-medium transition ${
+                      keyMode === 'backend_env'
+                        ? 'bg-[#CBA6E8] text-[#111114]'
+                        : 'text-[#C8C6D2] hover:text-white'
+                    }`}
+                  >
+                    Local backend/.env
+                  </button>
+                )}
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={loadStatus} className="qt-btn-secondary min-h-[40px]">
@@ -489,7 +547,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
                       )}
                     </div>
                     <p className={`mt-1.5 text-[12px] font-mono ${info.configured ? 'text-[var(--status-success)]' : 'text-[var(--text-muted)]'}`}>
-                      {info.configured ? `Configured ${info.hint || ''}` : 'Not configured'}
+                      {info.configured
+                        ? `Configured ${info.hint || ''}${info.source === 'browser_session' ? ' · tab' : ' · env'}`
+                        : 'Not configured'}
                     </p>
                     <p className="qt-caption mt-1">{url}</p>
                   </div>
@@ -567,10 +627,16 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
 
             <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
               <button type="submit" disabled={savingKeys} className="qt-btn-primary">
-                {savingKeys ? 'Saving...' : 'Save Keys to Backend'}
+                {savingKeys
+                  ? 'Saving...'
+                  : keyMode === 'browser_session'
+                    ? 'Activate for This Tab'
+                    : 'Save Keys to backend/.env'}
               </button>
               <span className="qt-caption max-w-md text-right">
-                Security note: Direct key saving works on localhost by default. On public hosts (Render), set env vars in your dashboard instead.
+                {keyMode === 'browser_session'
+                  ? 'Zero server storage: key clears automatically when you close this tab and never leaks to other visitors.'
+                  : 'Localhost only: writes directly to backend/.env on your computer (ignored by Git).'}
               </span>
             </div>
 

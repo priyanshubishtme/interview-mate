@@ -16,7 +16,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from app.config import ENV_PATH, settings
+from app.config import ENV_PATH, request_byok_keys, settings
 from app.services.llm_client import generate_json
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
@@ -92,27 +92,42 @@ def _persist_env_updates(updates: dict[str, str]) -> bool:
 
 
 def _build_status_payload(env_persisted: Optional[bool] = None, message: Optional[str] = None) -> dict:
+    byok = request_byok_keys.get()
+    eff_gemini = settings.effective_gemini_key
+    eff_groq = settings.effective_groq_key
+    eff_openrouter = settings.effective_openrouter_key
+
+    def _source(name: str, server_val: str) -> Optional[str]:
+        if byok.get(name):
+            return "browser_session"
+        if server_val:
+            return "server_env"
+        return None
+
     payload = {
         "providers": {
             "gemini": {
-                "configured": bool(settings.GEMINI_API_KEY),
-                "hint": _mask_key(settings.GEMINI_API_KEY),
+                "configured": bool(eff_gemini),
+                "hint": _mask_key(eff_gemini),
+                "source": _source("gemini", settings.GEMINI_API_KEY),
                 "model": settings.GEMINI_MODEL,
             },
             "groq": {
-                "configured": bool(settings.GROQ_API_KEY),
-                "hint": _mask_key(settings.GROQ_API_KEY),
+                "configured": bool(eff_groq),
+                "hint": _mask_key(eff_groq),
+                "source": _source("groq", settings.GROQ_API_KEY),
                 "model": settings.GROQ_LLM_MODEL,
             },
             "openrouter": {
-                "configured": bool(settings.OPENROUTER_API_KEY),
-                "hint": _mask_key(settings.OPENROUTER_API_KEY),
+                "configured": bool(eff_openrouter),
+                "hint": _mask_key(eff_openrouter),
+                "source": _source("openrouter", settings.OPENROUTER_API_KEY),
                 "model": settings.OPENROUTER_MODEL,
             },
         },
         "active_providers": settings.configured_llm_providers,
         "demo_mode": len(settings.configured_llm_providers) == 0,
-        "stt_fallback_enabled": bool(settings.GROQ_API_KEY or settings.GEMINI_API_KEY),
+        "stt_fallback_enabled": bool(eff_groq or eff_gemini),
         "env_writable": _can_write_env(),
         "remote_updates_allowed": settings.ALLOW_REMOTE_KEY_UPDATES,
     }

@@ -14,5 +14,5 @@ async def health_check() -> dict:
         "llm_providers": settings.configured_llm_providers,
         "demo_mode": len(settings.configured_llm_providers) == 0,
         "tts_voice": settings.EDGE_TTS_VOICE,
-        "stt_fallback_enabled": bool(settings.GROQ_API_KEY or settings.GEMINI_API_KEY),
+        "stt_fallback_enabled": bool(settings.effective_groq_key or settings.effective_gemini_key),
     }

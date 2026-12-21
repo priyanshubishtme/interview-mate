@@ -151,7 +151,15 @@ export default function App() {
       )}
 
       {route === 'profile' && (
-        <ProfilePage onNavigate={navigate} onStatusChange={setStatus} />
+        <ProfilePage
+          onNavigate={navigate}
+          onOpenReport={(r) => {
+            setJustFinished(false);
+            setActiveReport(r);
+            navigate('report');
+          }}
+          onStatusChange={setStatus}
+        />
       )}
 
       {route === 'questions' && (
