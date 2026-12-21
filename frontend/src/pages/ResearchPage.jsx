@@ -15,13 +15,19 @@ import {
 } from 'lucide-react';
 import ResearchFigure from '../components/charts/ResearchDiagrams';
 import {
+  getApiBaseUrl,
   getApiKeyStatus,
+  getLocalByokSnapshot,
   hasRememberedByokKeys,
   isLocalHost,
   saveApiKeys,
   saveSessionByokKeys,
+  setByokPersistence,
   testApiKeys,
 } from '../lib/api';
+import { loadProfile } from '../lib/profile';
+import { loadReports } from '../lib/storage';
+import { formatBytes, listSessions } from '../lib/vault';
 
 const RESEARCH_ARTICLES = [
   {
@@ -175,7 +181,10 @@ function parseDotEnvText(raw) {
 export default function ResearchPage({ onNavigate, onStatusChange }) {
   const [selectedArticleId, setSelectedArticleId] = useState(null);
   const [keyStatus, setKeyStatus] = useState(null);
+  const [localByok, setLocalByok] = useState(() => getLocalByokSnapshot());
+  const [vaultStats, setVaultStats] = useState({ count: 0, videoCount: 0, bytes: 0 });
   const [statusError, setStatusError] = useState('');
+  const [checkingBackend, setCheckingBackend] = useState(false);
   const [geminiDraft, setGeminiDraft] = useState('');
   const [groqDraft, setGroqDraft] = useState('');
   const [openrouterDraft, setOpenrouterDraft] = useState('');
@@ -187,13 +196,35 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
   const envInputRef = useRef(null);
   const runningLocal = isLocalHost();
 
+  const refreshLocalSnapshot = () => {
+    setLocalByok(getLocalByokSnapshot());
+    listSessions()
+      .then((list) => {
+        setVaultStats({
+          count: list.length,
+          videoCount: list.filter((s) => s.has_video).length,
+          bytes: list.reduce((sum, s) => sum + (s.video_size_bytes || 0), 0),
+        });
+      })
+      .catch(() => {});
+  };
+
   const loadStatus = async () => {
+    refreshLocalSnapshot();
     setStatusError('');
+    setCheckingBackend(true);
     try {
       const res = await getApiKeyStatus();
       setKeyStatus(res);
     } catch (err) {
-      setStatusError(err.message || 'Backend unreachable on port 8000.');
+      const msg = err.message || 'Backend unreachable.';
+      setStatusError(
+        runningLocal
+          ? `${msg} — verify FastAPI is running on port 8000.`
+          : `${msg} — if Render free tier was sleeping, wait ~30s and click Refresh. Browser-saved keys still stay safe in your browser.`,
+      );
+    } finally {
+      setCheckingBackend(false);
     }
   };
 
@@ -235,7 +266,18 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
 
   const handleSaveKeys = async (e) => {
     e.preventDefault();
-    if (!geminiDraft.trim() && !groqDraft.trim() && !openrouterDraft.trim()) {
+    const hasNewDraft = Boolean(geminiDraft.trim() || groqDraft.trim() || openrouterDraft.trim());
+    if (!hasNewDraft) {
+      if (keyMode === 'browser_session' && setByokPersistence(rememberInBrowser)) {
+        refreshLocalSnapshot();
+        setFeedback({
+          kind: 'ok',
+          text: rememberInBrowser
+            ? 'Moved your existing personal key into browser localStorage (persists across restarts).'
+            : 'Moved your existing personal key into browser sessionStorage (clears when tab closes).',
+        });
+        return;
+      }
       setFeedback({ kind: 'warn', text: 'Paste at least one API key or upload a .env file first.' });
       return;
     }
@@ -251,16 +293,34 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
           },
           rememberInBrowser,
         );
-        await loadStatus();
+        refreshLocalSnapshot();
         setGeminiDraft('');
         setGroqDraft('');
         setOpenrouterDraft('');
         setFeedback({
           kind: 'ok',
           text: rememberInBrowser
-            ? 'Your personal API key is now saved in this browser and will be used automatically for all your sessions (never shared with other users).'
-            : 'Your personal API key is active for this browser tab (cleared automatically when this tab closes, never shared with other users).',
+            ? 'Saved in browser localStorage (your device only). Checking backend status...'
+            : 'Saved in browser sessionStorage (this tab only). Checking backend status...',
         });
+        // Check backend asynchronously without pretending local browser save failed!
+        getApiKeyStatus()
+          .then((res) => {
+            setKeyStatus(res);
+            setStatusError('');
+            setFeedback({
+              kind: 'ok',
+              text: rememberInBrowser
+                ? 'Confirmed: your key is saved in browser localStorage and recognized by the backend.'
+                : 'Confirmed: your key is active in browser sessionStorage and recognized by the backend.',
+            });
+          })
+          .catch((err) => {
+            setFeedback({
+              kind: 'warn',
+              text: `Saved in your browser (${rememberInBrowser ? 'localStorage' : 'sessionStorage'}), but backend check returned: ${err.message}. Click Refresh once the backend is awake.`,
+            });
+          });
       } else {
         const res = await saveApiKeys({
           ...(geminiDraft.trim() ? { gemini_api_key: geminiDraft.trim() } : {}),
@@ -268,10 +328,11 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
           ...(openrouterDraft.trim() ? { openrouter_api_key: openrouterDraft.trim() } : {}),
         });
         setKeyStatus(res);
+        refreshLocalSnapshot();
         setGeminiDraft('');
         setGroqDraft('');
         setOpenrouterDraft('');
-        setFeedback({ kind: 'ok', text: res.message || 'API keys saved securely on the backend.' });
+        setFeedback({ kind: 'ok', text: res.message || 'API keys saved to local backend/.env.' });
       }
     } catch (err) {
       setFeedback({ kind: 'err', text: err.message || 'Failed to save API keys.' });
@@ -284,15 +345,17 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
     setSavingKeys(true);
     setFeedback(null);
     try {
-      const info = keyStatus?.providers?.[provider];
-      if (info?.source === 'browser_session') {
+      const localInfo = localByok[provider];
+      const serverInfo = keyStatus?.providers?.[provider];
+      if (localInfo?.configured || serverInfo?.source === 'browser_session') {
         saveSessionByokKeys({ [provider]: null }, rememberInBrowser);
-        await loadStatus();
+        refreshLocalSnapshot();
+        getApiKeyStatus().then((r) => setKeyStatus(r)).catch(() => {});
         setFeedback({ kind: 'ok', text: `Removed your personal ${provider.toUpperCase()} key from this browser.` });
       } else {
         const res = await saveApiKeys({ clear_provider: provider });
         setKeyStatus(res);
-        setFeedback({ kind: 'ok', text: `Cleared ${provider.toUpperCase()} key from backend.` });
+        setFeedback({ kind: 'ok', text: `Cleared ${provider.toUpperCase()} key from backend/.env.` });
       }
     } catch (err) {
       setFeedback({ kind: 'err', text: err.message || 'Failed to clear key.' });
@@ -514,8 +577,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={loadStatus} className="qt-btn-secondary min-h-[40px]">
-                <RefreshCw size={14} aria-hidden="true" /> Refresh
+              <button type="button" onClick={loadStatus} disabled={checkingBackend} className="qt-btn-secondary min-h-[40px]">
+                <RefreshCw size={14} className={checkingBackend ? 'animate-spin' : ''} aria-hidden="true" />
+                {checkingBackend ? 'Checking...' : 'Refresh'}
               </button>
               <button type="button" onClick={handleTestKeys} disabled={testingKeys} className="qt-btn-secondary min-h-[40px] border-[var(--status-success)]/45 text-[var(--status-success)]">
                 <ShieldCheck size={14} aria-hidden="true" />
@@ -530,40 +594,100 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
             </p>
           )}
 
-          {keyStatus && (
-            <div className="grid gap-3 sm:grid-cols-3">
-              {[
-                ['gemini', 'Gemini (Primary · Free)', 'aistudio.google.com/apikey'],
-                ['groq', 'Groq (Backup + Whisper)', 'console.groq.com/keys'],
-                ['openrouter', 'OpenRouter (Fallback)', 'openrouter.ai/keys'],
-              ].map(([id, title, url]) => {
-                const info = keyStatus.providers?.[id] || {};
-                return (
-                  <div key={id} className="rounded-xl border border-[var(--border-subtle)] bg-black/35 p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[0.9rem] font-medium text-white">{title}</span>
-                      {info.configured && (
-                        <button
-                          type="button"
-                          onClick={() => handleClearKey(id)}
-                          aria-label={`Clear ${id} key`}
-                          className="text-[var(--text-muted)] hover:text-[var(--status-danger)]"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </div>
-                    <p className={`mt-1.5 text-[12px] font-mono ${info.configured ? 'text-[var(--status-success)]' : 'text-[var(--text-muted)]'}`}>
-                      {info.configured
-                        ? `Configured ${info.hint || ''}${info.source === 'browser_session' ? ' · tab' : ' · env'}`
-                        : 'Not configured'}
-                    </p>
-                    <p className="qt-caption mt-1">{url}</p>
+          {/* Always render REAL provider status from browser + backend (never disappears when backend sleeps!) */}
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              ['gemini', 'Gemini (Primary · Free)', 'aistudio.google.com/apikey'],
+              ['groq', 'Groq (Backup + Whisper)', 'console.groq.com/keys'],
+              ['openrouter', 'OpenRouter (Fallback)', 'openrouter.ai/keys'],
+            ].map(([id, title, url]) => {
+              const localInfo = localByok[id] || {};
+              const serverInfo = keyStatus?.providers?.[id] || {};
+              const configured = Boolean(localInfo.configured || serverInfo.configured);
+              const hint = localInfo.configured ? localInfo.hint : serverInfo.hint;
+              const locationLabel = localInfo.configured
+                ? `Saved in browser ${localInfo.storage}`
+                : serverInfo.source === 'server_env'
+                  ? runningLocal
+                    ? 'Local backend/.env'
+                    : 'Server Env Var (Render)'
+                  : 'Not configured';
+              return (
+                <div key={id} className="rounded-xl border border-[var(--border-subtle)] bg-black/35 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[0.9rem] font-medium text-white">{title}</span>
+                    {configured && (
+                      <button
+                        type="button"
+                        onClick={() => handleClearKey(id)}
+                        aria-label={`Clear ${id} key`}
+                        className="text-[var(--text-muted)] hover:text-[var(--status-danger)]"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </div>
-                );
-              })}
+                  <p className={`mt-1.5 text-[12px] font-mono ${configured ? 'text-[var(--status-success)]' : 'text-[var(--text-muted)]'}`}>
+                    {configured ? `Active ${hint || ''}` : 'Not set'}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#C8C6D2]">{locationLabel}</p>
+                  <p className="qt-caption mt-0.5">{url}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Real Live Data & Storage Location Transparency Table */}
+          <div className="rounded-xl border border-white/10 bg-[#0d0c13] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#CBA6E8]">
+                Where your real data lives right now
+              </span>
+              <span className="text-[11px] text-[#9A97A6]">
+                Mode: <strong className="text-white">{runningLocal ? 'Localhost Dev' : 'Deployed (Vercel + Render)'}</strong> · API: <code className="text-[#C8C6D2]">{getApiBaseUrl()}</code>
+              </span>
             </div>
-          )}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] border-collapse text-left text-[0.8rem]">
+                <thead>
+                  <tr className="border-b border-white/10 text-[#9A97A6]">
+                    <th className="py-1.5 pr-3 font-medium">Data</th>
+                    <th className="py-1.5 pr-3 font-medium">Live Count</th>
+                    <th className="py-1.5 pr-3 font-medium">Stored In Browser?</th>
+                    <th className="py-1.5 font-medium">Stored In Render?</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-[#C8C6D2]">
+                  <tr>
+                    <td className="py-2 pr-3 text-white">Personal API Key</td>
+                    <td className="py-2 pr-3 tabular-nums">
+                      {Object.values(localByok).filter((x) => x.configured).length} browser key(s)
+                    </td>
+                    <td className="py-2 pr-3 text-[#5FD6A8]">Yes (localStorage or sessionStorage)</td>
+                    <td className="py-2 text-[#9A97A6]">No — passed per request only</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 pr-3 text-white">Reports &amp; Scores</td>
+                    <td className="py-2 pr-3 tabular-nums">{loadReports().length} report(s)</td>
+                    <td className="py-2 pr-3 text-[#5FD6A8]">Yes (localStorage)</td>
+                    <td className="py-2 text-[#9A97A6]">No (0 saved on server)</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 pr-3 text-white">Account &amp; Profile</td>
+                    <td className="py-2 pr-3">{loadProfile().display_name || 'Anonymous'} ({loadProfile().sessions?.length || 0} sessions)</td>
+                    <td className="py-2 pr-3 text-[#5FD6A8]">Yes (localStorage)</td>
+                    <td className="py-2 text-[#9A97A6]">No (0 saved on server)</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 pr-3 text-white">Video Recordings (.webm)</td>
+                    <td className="py-2 pr-3 tabular-nums">{vaultStats.videoCount} video(s) · {formatBytes(vaultStats.bytes)}</td>
+                    <td className="py-2 pr-3 text-[#5FD6A8]">Yes (IndexedDB, max 3)</td>
+                    <td className="py-2 text-[#9A97A6]">No (0 bytes uploaded)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
 
           <form onSubmit={handleSaveKeys} className="space-y-4 border-t border-[var(--border-subtle)] pt-5">
             <div className="flex flex-wrap items-center justify-between gap-3">

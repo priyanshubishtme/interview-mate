@@ -69,13 +69,54 @@ export function clearSessionByokKeys() {
   }
 }
 
-export function getActiveUserKeyProviders() {
-  const keys = readSessionByokKeys();
-  const out = [];
-  if (keys.gemini) out.push('gemini');
-  if (keys.groq) out.push('groq');
-  if (keys.openrouter) out.push('openrouter');
-  return out;
+export function getApiBaseUrl() {
+  if (API_BASE) return API_BASE;
+  return isLocalHost() ? 'http://127.0.0.1:8000 (via Vite /api proxy)' : '(VITE_API_URL not set)';
+}
+
+/** Returns exact masked local browser BYOK status without needing the backend to respond. */
+export function getLocalByokSnapshot() {
+  const result = {
+    gemini: { configured: false, hint: null, storage: null },
+    groq: { configured: false, hint: null, storage: null },
+    openrouter: { configured: false, hint: null, storage: null },
+  };
+  const mask = (v) => {
+    const c = (v || '').trim();
+    if (!c) return null;
+    return c.length <= 6 ? '••••' : `••••${c.slice(-4)}`;
+  };
+  try {
+    const local = _safeParse(localStorage.getItem(BYOK_LOCAL_KEY));
+    const tab = _safeParse(sessionStorage.getItem(BYOK_STORAGE_KEY));
+    for (const k of ['gemini', 'groq', 'openrouter']) {
+      if (tab[k]) {
+        result[k] = { configured: true, hint: mask(tab[k]), storage: 'sessionStorage' };
+      } else if (local[k]) {
+        result[k] = { configured: true, hint: mask(local[k]), storage: 'localStorage' };
+      }
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return result;
+}
+
+export function setByokPersistence(persistInBrowser) {
+  const cur = readSessionByokKeys();
+  if (Object.keys(cur).length === 0) return false;
+  try {
+    if (persistInBrowser) {
+      localStorage.setItem(BYOK_LOCAL_KEY, JSON.stringify(cur));
+      sessionStorage.removeItem(BYOK_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(cur));
+      localStorage.removeItem(BYOK_LOCAL_KEY);
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function buildByokHeaders() {
@@ -205,8 +246,18 @@ export async function transcribeFallbackAudio(blob) {
   });
 }
 
+export function getActiveUserKeyProviders() {
+  const keys = readSessionByokKeys();
+  const out = [];
+  if (keys.gemini) out.push('gemini');
+  if (keys.groq) out.push('groq');
+  if (keys.openrouter) out.push('openrouter');
+  return out;
+}
+
 export async function getApiKeyStatus() {
-  return fetchJson('/api/settings/keys', { timeoutMs: 6000 });
+  // Generous 35s timeout so Render free-tier cold starts never falsely error!
+  return fetchJson('/api/settings/keys', { timeoutMs: 35000 });
 }
 
 export async function saveApiKeys(payload) {
@@ -214,13 +265,13 @@ export async function saveApiKeys(payload) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    timeoutMs: 10000,
+    timeoutMs: 25000,
   });
 }
 
 export async function testApiKeys() {
   return fetchJson('/api/settings/keys/test', {
     method: 'POST',
-    timeoutMs: 20000,
+    timeoutMs: 35000,
   });
 }

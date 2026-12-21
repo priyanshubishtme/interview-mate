@@ -63,6 +63,7 @@ Open **`http://localhost:5173`** in Chrome or Edge.
 
 ## Documentation Index
 
+- [docs/API_KEYS_AND_STORAGE.md](docs/API_KEYS_AND_STORAGE.md) — **Localhost vs. Deployment storage map**, per-user BYOK flow, & troubleshooting
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Scalable architecture, module layout, privacy boundary, and API endpoints
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Render + Vercel free-tier deployment & env vars
 - [docs/PRIVACY_AND_LIMITS.md](docs/PRIVACY_AND_LIMITS.md) — Exact data flow, key security guardrails & free-tier quotas
