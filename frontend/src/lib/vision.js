@@ -138,7 +138,7 @@ export function analyzeFrame(videoEl, models, brightCanvas, timestampMs) {
           const eyeW = Math.abs(lInner.x - lOuter.x);
           if (eyeW > 0.002) {
             const rel = (leftIris.x - Math.min(lOuter.x, lInner.x)) / eyeW;
-            irisCentered = rel >= 0.30 && rel <= 0.70;
+            irisCentered = rel >= 0.3 && rel <= 0.7;
           }
         }
         result.eyeContactOk = yawRatio < 0.32 && irisCentered;
@@ -224,7 +224,10 @@ export function createVisionTurnAggregator() {
         postureFrames += 1;
         if (sample.postureUpright) postureOkFrames += 1;
         if (prevShoulder) {
-          const shift = Math.hypot(sample.shoulderX - prevShoulder.x, sample.shoulderY - prevShoulder.y);
+          const shift = Math.hypot(
+            sample.shoulderX - prevShoulder.x,
+            sample.shoulderY - prevShoulder.y,
+          );
           if (shift > 0.055 && nowMs - lastFidgetMs > 2500) {
             fidgetEvents += 1;
             lastFidgetMs = nowMs;
@@ -276,7 +279,9 @@ export function createVisionTurnAggregator() {
           : null,
         fidget_events: fidgetEvents,
         avg_brightness: avgBrightness,
-        unmeasured_reasons: postureMeasured ? [] : ['Shoulders were outside the frame; posture excluded.'],
+        unmeasured_reasons: postureMeasured
+          ? []
+          : ['Shoulders were outside the frame; posture excluded.'],
       };
     },
   };

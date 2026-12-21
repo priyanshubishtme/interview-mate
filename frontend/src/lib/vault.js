@@ -33,7 +33,9 @@ export async function saveSessionRecord(record, { maxVideosToKeep = 3 } = {}) {
       const getAllReq = cleanupStore.getAll();
       getAllReq.onsuccess = () => {
         const withVideo = (getAllReq.result || [])
-          .filter((x) => x.session_id !== record.session_id && x.video_blob && x.video_blob.size > 0)
+          .filter(
+            (x) => x.session_id !== record.session_id && x.video_blob && x.video_blob.size > 0,
+          )
           .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
         const toPrune = withVideo.slice(Math.max(0, maxVideosToKeep - 1));
         for (const old of toPrune) {

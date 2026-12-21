@@ -84,13 +84,16 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
 
   const [step, setStep] = useState(1);
   const [role, setRole] = useState(saved.current?.config?.role || 'Full-Stack Engineer');
-  const [jobDescription, setJobDescription] = useState(saved.current?.config?.job_description || '');
+  const [jobDescription, setJobDescription] = useState(
+    saved.current?.config?.job_description || '',
+  );
   const [lengthMinutes, setLengthMinutes] = useState(saved.current?.config?.length_minutes || 10);
   const [difficulty, setDifficulty] = useState(saved.current?.config?.difficulty || 'mid');
   const [focus, setFocus] = useState(saved.current?.config?.focus || 'balanced');
   const [persona, setPersona] = useState(saved.current?.config?.persona || 'female');
   const [voice, setVoice] = useState(
-    saved.current?.config?.voice || CHARACTER_VOICES[saved.current?.config?.persona || 'female'].voices[0].id,
+    saved.current?.config?.voice ||
+      CHARACTER_VOICES[saved.current?.config?.persona || 'female'].voices[0].id,
   );
   const [resumeOnly, setResumeOnly] = useState(
     saved.current?.config?.resume_only !== undefined ? saved.current.config.resume_only : true,
@@ -166,7 +169,9 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
   const handleParsePaste = async (overrideText = null) => {
     const content = overrideText !== null ? overrideText : pasteText;
     if (content.trim().length < 80) {
-      setParseError('Please paste at least 80 characters of resume text so questions stay accurate.');
+      setParseError(
+        'Please paste at least 80 characters of resume text so questions stay accurate.',
+      );
       return;
     }
     setParseError('');
@@ -206,7 +211,9 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
       return;
     }
     if (!canStartCheck) {
-      setParseError('Upload or paste your full resume (or turn off Resume-Only mode) before continuing.');
+      setParseError(
+        'Upload or paste your full resume (or turn off Resume-Only mode) before continuing.',
+      );
       return;
     }
     onComplete({
@@ -234,7 +241,8 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
               <span className="text-[#A8A4B3]">Speak unspoiled.</span>
             </h1>
             <p className="qt-body mt-2 max-w-[60ch]">
-              Pick your role, difficulty, interviewer voice, and resume. Real questions stay hidden until the live voice call begins.
+              Pick your role, difficulty, interviewer voice, and resume. Real questions stay hidden
+              until the live voice call begins.
             </p>
           </div>
 
@@ -256,8 +264,18 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                   }`}
                 >
                   <div className="flex items-center justify-between text-[0.7rem] font-mono">
-                    <span className={active ? 'text-[var(--interactive)]' : 'text-[var(--text-muted)]'}>0{num}</span>
-                    {ready && <CheckCircle2 size={13} className="text-[var(--status-success)]" aria-hidden="true" />}
+                    <span
+                      className={active ? 'text-[var(--interactive)]' : 'text-[var(--text-muted)]'}
+                    >
+                      0{num}
+                    </span>
+                    {ready && (
+                      <CheckCircle2
+                        size={13}
+                        className="text-[var(--status-success)]"
+                        aria-hidden="true"
+                      />
+                    )}
                   </div>
                   <span className="text-[0.95rem] font-medium text-white">{label}</span>
                 </button>
@@ -267,7 +285,10 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
         </header>
 
         {parseError && (
-          <div role="alert" className="mb-6 flex items-center gap-2 rounded-[12px] border border-[var(--status-danger)]/35 bg-rose-950/30 px-4 py-3 text-[0.95rem] text-rose-200">
+          <div
+            role="alert"
+            className="mb-6 flex items-center gap-2 rounded-[12px] border border-[var(--status-danger)]/35 bg-rose-950/30 px-4 py-3 text-[0.95rem] text-rose-200"
+          >
             <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
             <span>{parseError}</span>
           </div>
@@ -278,9 +299,12 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
             <Sparkles size={14} className="text-[var(--data-secondary)]" aria-hidden="true" />
             {memoryPayload ? (
               <>
-                Profile active{memoryPayload.display_name ? ` for ${memoryPayload.display_name}` : ''}
+                Profile active
+                {memoryPayload.display_name ? ` for ${memoryPayload.display_name}` : ''}
                 {memoryPayload.goals ? ` — ${memoryPayload.goals}` : ''}
-                {weakMemTags.length > 0 ? ` · reviewing: ${weakMemTags.map((t) => t.keyword).join(', ')}` : ''}
+                {weakMemTags.length > 0
+                  ? ` · reviewing: ${weakMemTags.map((t) => t.keyword).join(', ')}`
+                  : ''}
               </>
             ) : (
               'Ready for a fresh voice-only interview.'
@@ -361,7 +385,9 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                       >
                         <span>
                           <span className="text-[0.95rem] font-medium text-white">{opt.label}</span>
-                          <span className="ml-2 text-[0.8rem] text-[var(--text-muted)]">{opt.desc}</span>
+                          <span className="ml-2 text-[0.8rem] text-[var(--text-muted)]">
+                            {opt.desc}
+                          </span>
                         </span>
                         <span className="rounded-md bg-white/8 px-2 py-0.5 font-mono text-[0.75rem] text-[var(--interactive)]">
                           {opt.qs}
@@ -416,7 +442,8 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
 
               <div>
                 <label htmlFor="jd-input" className="qt-caption block uppercase tracking-[0.1em]">
-                  Job Description <span className="normal-case">(optional — sharpens relevance grading)</span>
+                  Job Description{' '}
+                  <span className="normal-case">(optional — sharpens relevance grading)</span>
                 </label>
                 <textarea
                   id="jd-input"
@@ -434,7 +461,11 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
               <div className="space-y-5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="qt-caption inline-flex items-center gap-1.5 uppercase tracking-[0.1em]">
-                    <UserCheck size={14} className="text-[var(--data-secondary)]" aria-hidden="true" />
+                    <UserCheck
+                      size={14}
+                      className="text-[var(--data-secondary)]"
+                      aria-hidden="true"
+                    />
                     Interviewer &amp; Voice
                   </p>
                   <button
@@ -464,7 +495,11 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                         }`}
                       >
                         <div className="aspect-square w-full overflow-hidden rounded-[10px] bg-black">
-                          <img src={item.image} alt={item.label} className="h-full w-full object-cover" />
+                          <img
+                            src={item.image}
+                            alt={item.label}
+                            className="h-full w-full object-cover"
+                          />
                         </div>
                         <div>
                           <p className="text-[0.9rem] font-medium text-white">{item.label}</p>
@@ -476,7 +511,9 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                 </div>
 
                 <div>
-                  <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Select Neural Voice (Free Edge TTS)</p>
+                  <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">
+                    Select Neural Voice (Free Edge TTS)
+                  </p>
                   <div className="space-y-2">
                     {activeVoices.map((v) => (
                       <button
@@ -497,11 +534,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleContinueBar}
-                className="qt-btn-primary w-full"
-              >
+              <button type="button" onClick={handleContinueBar} className="qt-btn-primary w-full">
                 Next: Resume &amp; Grounding <ArrowRight size={16} aria-hidden="true" />
               </button>
             </section>
@@ -518,7 +551,9 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                     type="button"
                     onClick={() => setPasteMode(false)}
                     className={`min-h-[38px] rounded-[8px] px-4 text-[0.875rem] font-medium transition ${
-                      !pasteMode ? 'bg-[var(--interactive)] text-[#111114]' : 'text-[var(--text-secondary)] hover:text-white'
+                      !pasteMode
+                        ? 'bg-[var(--interactive)] text-[#111114]'
+                        : 'text-[var(--text-secondary)] hover:text-white'
                     }`}
                   >
                     Upload PDF / DOCX
@@ -527,7 +562,9 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                     type="button"
                     onClick={() => setPasteMode(true)}
                     className={`min-h-[38px] rounded-[8px] px-4 text-[0.875rem] font-medium transition ${
-                      pasteMode ? 'bg-[var(--interactive)] text-[#111114]' : 'text-[var(--text-secondary)] hover:text-white'
+                      pasteMode
+                        ? 'bg-[var(--interactive)] text-[#111114]'
+                        : 'text-[var(--text-secondary)] hover:text-white'
                     }`}
                   >
                     Paste Text
@@ -562,7 +599,9 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                     handleFile(e.dataTransfer.files?.[0]);
                   }}
                   onClick={() => fileInputRef.current?.click()}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && fileInputRef.current?.click()}
+                  onKeyDown={(e) =>
+                    (e.key === 'Enter' || e.key === ' ') && fileInputRef.current?.click()
+                  }
                   className={`flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-[14px] border-2 border-dashed p-8 text-center transition ${
                     dragOver
                       ? 'border-[var(--interactive)] bg-[var(--interactive)]/8'
@@ -588,7 +627,9 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                         ? `Loaded: ${resume.filename || 'Pasted Resume'}`
                         : 'Drop PDF, DOCX, or TXT here (or click to browse)'}
                   </p>
-                  <p className="qt-caption mt-1">Parsed locally by FastAPI. Never uploaded to third-party storage.</p>
+                  <p className="qt-caption mt-1">
+                    Parsed locally by FastAPI. Never uploaded to third-party storage.
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -616,8 +657,12 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
 
               <label className="flex cursor-pointer items-center justify-between gap-4 rounded-[12px] border border-white/10 bg-[#0d0c12] px-4 py-3.5">
                 <div>
-                  <p className="text-[0.95rem] font-medium text-white">Strict resume-only grounding</p>
-                  <p className="qt-caption">Never invents projects or companies missing from your resume.</p>
+                  <p className="text-[0.95rem] font-medium text-white">
+                    Strict resume-only grounding
+                  </p>
+                  <p className="qt-caption">
+                    Never invents projects or companies missing from your resume.
+                  </p>
                 </div>
                 <input
                   type="checkbox"
@@ -631,7 +676,13 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                 <span className="qt-caption">Want to study practice questions first?</span>
                 <button
                   type="button"
-                  onClick={() => window.open(`${window.location.pathname}?view=questions`, '_blank', 'noopener,noreferrer')}
+                  onClick={() =>
+                    window.open(
+                      `${window.location.pathname}?view=questions`,
+                      '_blank',
+                      'noopener,noreferrer',
+                    )
+                  }
                   className="qt-btn-secondary min-h-[38px] text-[0.8rem]"
                 >
                   Open Question Prep <ExternalLink size={13} aria-hidden="true" />
@@ -644,7 +695,11 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
               <div className="space-y-5">
                 <div className="flex items-center justify-between">
                   <p className="qt-caption inline-flex items-center gap-1.5 uppercase tracking-[0.1em]">
-                    <ShieldCheck size={14} className="text-[var(--status-success)]" aria-hidden="true" />
+                    <ShieldCheck
+                      size={14}
+                      className="text-[var(--status-success)]"
+                      aria-hidden="true"
+                    />
                     What the AI Reads (X-Ray)
                   </p>
                   {hasValidResume && (
@@ -679,7 +734,8 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                 {!hasValidResume ? (
                   <div className="flex min-h-[210px] items-center justify-center rounded-[12px] border border-dashed border-white/15 bg-[#0d0c12] p-6 text-center">
                     <p className="qt-body max-w-[38ch] text-[var(--text-muted)]">
-                      Upload or paste your resume to confirm extracted skills and projects. Real interview questions stay hidden until the call begins.
+                      Upload or paste your resume to confirm extracted skills and projects. Real
+                      interview questions stay hidden until the call begins.
                     </p>
                   </div>
                 ) : (
@@ -700,10 +756,15 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                     </div>
 
                     <div>
-                      <p className="qt-caption mb-2 uppercase tracking-[0.08em]">Skills ({resume.skills.length})</p>
+                      <p className="qt-caption mb-2 uppercase tracking-[0.08em]">
+                        Skills ({resume.skills.length})
+                      </p>
                       <div className="flex flex-wrap gap-1.5">
                         {resume.skills.map((s) => (
-                          <span key={s} className="rounded-md border border-[var(--data-secondary)]/30 bg-[var(--data-secondary)]/12 px-2.5 py-1 text-[0.75rem] text-[#E6D1F7]">
+                          <span
+                            key={s}
+                            className="rounded-md border border-[var(--data-secondary)]/30 bg-[var(--data-secondary)]/12 px-2.5 py-1 text-[0.75rem] text-[#E6D1F7]"
+                          >
                             {s}
                           </span>
                         ))}
@@ -711,12 +772,22 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                     </div>
 
                     <div>
-                      <p className="qt-caption mb-2 uppercase tracking-[0.08em]">Projects ({resume.projects.length})</p>
+                      <p className="qt-caption mb-2 uppercase tracking-[0.08em]">
+                        Projects ({resume.projects.length})
+                      </p>
                       <div className="space-y-2.5">
                         {resume.projects.map((p, i) => (
-                          <div key={i} className="rounded-[12px] border border-white/10 bg-[#0d0c12] p-3.5">
+                          <div
+                            key={i}
+                            className="rounded-[12px] border border-white/10 bg-[#0d0c12] p-3.5"
+                          >
                             <p className="flex items-center gap-1.5 text-[0.95rem] font-medium text-white">
-                              <FileText size={14} className="text-[var(--interactive)]" aria-hidden="true" /> {p.name}
+                              <FileText
+                                size={14}
+                                className="text-[var(--interactive)]"
+                                aria-hidden="true"
+                              />{' '}
+                              {p.name}
                             </p>
                             <p className="qt-caption mt-1 line-clamp-2">{p.summary}</p>
                           </div>
@@ -745,12 +816,17 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             {step > 1 && (
-              <button type="button" onClick={() => setStep(1)} className="qt-btn-secondary min-h-[40px]">
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="qt-btn-secondary min-h-[40px]"
+              >
                 <ArrowLeft size={14} aria-hidden="true" /> Back
               </button>
             )}
             <span className="qt-caption">
-              <span className="text-white">{role || 'Role'}</span> · {lengthMinutes}m · {difficulty} · {focus.replace('_', ' ')}
+              <span className="text-white">{role || 'Role'}</span> · {lengthMinutes}m · {difficulty}{' '}
+              · {focus.replace('_', ' ')}
             </span>
           </div>
           <button

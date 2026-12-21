@@ -10,12 +10,15 @@ const DEFAULT_AXES = [
 /** Animated 4-axis SVG spider/radar chart comparing the four interview rubric dimensions. */
 export default function RubricRadarChart({ dimensions = {} }) {
   const [progress, setProgress] = useState(() =>
-    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 1 : 0,
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ? 1
+      : 0,
   );
 
   useEffect(() => {
     const reduced =
-      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
       setProgress(1);
       return undefined;
@@ -52,8 +55,20 @@ export default function RubricRadarChart({ dimensions = {} }) {
     return { ...a, measured, val, animatedVal: val * progress };
   });
 
-  const dataPoly = axes.map((a) => pt(a.animatedVal, a.angleDeg).map((n) => n.toFixed(1)).join(',')).join(' ');
-  const targetPoly = axes.map((a) => pt(75, a.angleDeg).map((n) => n.toFixed(1)).join(',')).join(' ');
+  const dataPoly = axes
+    .map((a) =>
+      pt(a.animatedVal, a.angleDeg)
+        .map((n) => n.toFixed(1))
+        .join(','),
+    )
+    .join(' ');
+  const targetPoly = axes
+    .map((a) =>
+      pt(75, a.angleDeg)
+        .map((n) => n.toFixed(1))
+        .join(','),
+    )
+    .join(' ');
 
   return (
     <div className="flex flex-col items-center">
@@ -73,7 +88,13 @@ export default function RubricRadarChart({ dimensions = {} }) {
         {rings.map((ring) => (
           <polygon
             key={ring}
-            points={axes.map((a) => pt(ring, a.angleDeg).map((n) => n.toFixed(1)).join(',')).join(' ')}
+            points={axes
+              .map((a) =>
+                pt(ring, a.angleDeg)
+                  .map((n) => n.toFixed(1))
+                  .join(','),
+              )
+              .join(' ')}
             fill="none"
             stroke="rgba(255,255,255,0.09)"
             strokeWidth={ring === 100 ? '1.2' : '1'}
@@ -125,14 +146,42 @@ export default function RubricRadarChart({ dimensions = {} }) {
           return (
             <g key={a.key}>
               {a.measured ? (
-                <circle cx={dx} cy={dy} r="4.5" fill={a.val >= 75 ? '#E1F534' : a.val >= 50 ? '#5FD6A8' : '#F5B942'} stroke="#0b0b0f" strokeWidth="1.5" />
+                <circle
+                  cx={dx}
+                  cy={dy}
+                  r="4.5"
+                  fill={a.val >= 75 ? '#E1F534' : a.val >= 50 ? '#5FD6A8' : '#F5B942'}
+                  stroke="#0b0b0f"
+                  strokeWidth="1.5"
+                />
               ) : (
-                <circle cx={dx} cy={dy} r="4" fill="#131319" stroke="#9A97A6" strokeWidth="1.5" strokeDasharray="2 2" />
+                <circle
+                  cx={dx}
+                  cy={dy}
+                  r="4"
+                  fill="#131319"
+                  stroke="#9A97A6"
+                  strokeWidth="1.5"
+                  strokeDasharray="2 2"
+                />
               )}
-              <text x={textX} y={textY - 4} textAnchor={anchor} fontSize="11.5" fontWeight="500" fill="#F4F4F6">
+              <text
+                x={textX}
+                y={textY - 4}
+                textAnchor={anchor}
+                fontSize="11.5"
+                fontWeight="500"
+                fill="#F4F4F6"
+              >
                 {a.label}
               </text>
-              <text x={textX} y={textY + 11} textAnchor={anchor} fontSize="11" fill={a.measured ? '#CBA6E8' : '#9A97A6'}>
+              <text
+                x={textX}
+                y={textY + 11}
+                textAnchor={anchor}
+                fontSize="11"
+                fill={a.measured ? '#CBA6E8' : '#9A97A6'}
+              >
                 {a.measured ? `${a.val}/100` : 'n/a'}
               </text>
             </g>

@@ -15,7 +15,8 @@ import { loadSetupDraft } from './lib/storage';
 function getInitialRoute() {
   if (typeof window === 'undefined') return 'landing';
   const view = new URLSearchParams(window.location.search).get('view');
-  if (['questions', 'research', 'history', 'report', 'setup', 'profile'].includes(view)) return view;
+  if (['questions', 'research', 'history', 'report', 'setup', 'profile'].includes(view))
+    return view;
   return 'landing';
 }
 
@@ -42,7 +43,14 @@ export default function App() {
           voice: 'en-US-AriaNeural',
           resume_only: true,
         },
-        resume: { filename: null, raw_text: '', char_count: 0, skills: [], projects: [], experience_lines: [] },
+        resume: {
+          filename: null,
+          raw_text: '',
+          char_count: 0,
+          skills: [],
+          projects: [],
+          experience_lines: [],
+        },
       },
   );
   const [activeReport, setActiveReport] = useState(null);
@@ -67,17 +75,10 @@ export default function App() {
   return (
     <div className="min-h-screen bg-black text-white">
       {route !== 'interview' && (
-        <Navbar
-          route={route}
-          onNavigate={navigate}
-          status={status}
-          interviewMeta={null}
-        />
+        <Navbar route={route} onNavigate={navigate} status={status} interviewMeta={null} />
       )}
 
-      {route === 'landing' && (
-        <LandingPage onNavigate={navigate} onStatusChange={setStatus} />
-      )}
+      {route === 'landing' && <LandingPage onNavigate={navigate} onStatusChange={setStatus} />}
 
       {route === 'setup' && (
         <SetupPage
@@ -153,9 +154,7 @@ export default function App() {
         />
       )}
 
-      {route === 'research' && (
-        <ResearchPage onNavigate={navigate} onStatusChange={setStatus} />
-      )}
+      {route === 'research' && <ResearchPage onNavigate={navigate} onStatusChange={setStatus} />}
 
       {route === 'profile' && (
         <ProfilePage
@@ -170,10 +169,7 @@ export default function App() {
       )}
 
       {route === 'questions' && (
-        <QuestionsPage
-          onStartMock={() => navigate('setup')}
-          onStatusChange={setStatus}
-        />
+        <QuestionsPage onStartMock={() => navigate('setup')} onStatusChange={setStatus} />
       )}
     </div>
   );

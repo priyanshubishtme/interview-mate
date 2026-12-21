@@ -5,7 +5,10 @@ export function saveReport(report) {
   try {
     const existing = loadReports();
     const record = { ...report, saved_at: new Date().toISOString() };
-    const next = [record, ...existing.filter((r) => r.session_id !== report.session_id)].slice(0, 10);
+    const next = [record, ...existing.filter((r) => r.session_id !== report.session_id)].slice(
+      0,
+      10,
+    );
     localStorage.setItem(REPORTS_KEY, JSON.stringify(next));
     return record;
   } catch {

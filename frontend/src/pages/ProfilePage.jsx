@@ -1,12 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  CheckCircle2,
-  Download,
-  Trash2,
-  TrendingUp,
-  Upload,
-} from 'lucide-react';
+import { ArrowRight, CheckCircle2, Download, Trash2, TrendingUp, Upload } from 'lucide-react';
 import {
   clearProfileMemory,
   getProgressSummary,
@@ -37,7 +30,9 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
   const [reports, setReports] = useState(() => loadReports());
   const [nameDraft, setNameDraft] = useState(() => loadProfile().display_name || '');
   const [emailDraft, setEmailDraft] = useState(() => loadProfile().email || '');
-  const [roleDraft, setRoleDraft] = useState(() => loadProfile().target_role || 'Full-Stack Engineer');
+  const [roleDraft, setRoleDraft] = useState(
+    () => loadProfile().target_role || 'Full-Stack Engineer',
+  );
   const [companyDraft, setCompanyDraft] = useState(() => loadProfile().target_company || '');
   const [goalDraft, setGoalDraft] = useState(() => loadProfile().goals || '');
   const [savedToast, setSavedToast] = useState('');
@@ -91,7 +86,10 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
         setGoalDraft(next.goals || '');
       }
       if (Array.isArray(parsed.reports)) {
-        localStorage.setItem('interviewmate_reports_v1', JSON.stringify(parsed.reports.slice(0, 15)));
+        localStorage.setItem(
+          'interviewmate_reports_v1',
+          JSON.stringify(parsed.reports.slice(0, 15)),
+        );
         setReports(loadReports());
       }
       setSavedToast('Account backup restored!');
@@ -146,14 +144,32 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
             </div>
           </div>
           <div className="flex flex-wrap gap-2.5">
-            <input ref={importRef} type="file" accept=".json" onChange={handleImportBackup} className="hidden" />
-            <button type="button" onClick={() => importRef.current?.click()} className="qt-btn-secondary min-h-[40px]">
+            <input
+              ref={importRef}
+              type="file"
+              accept=".json"
+              onChange={handleImportBackup}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => importRef.current?.click()}
+              className="qt-btn-secondary min-h-[40px]"
+            >
               <Upload size={14} /> Import
             </button>
-            <button type="button" onClick={handleExportBackup} className="qt-btn-secondary min-h-[40px]">
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              className="qt-btn-secondary min-h-[40px]"
+            >
               <Download size={14} /> Backup
             </button>
-            <button type="button" onClick={() => onNavigate('setup')} className="qt-btn-primary min-h-[40px]">
+            <button
+              type="button"
+              onClick={() => onNavigate('setup')}
+              className="qt-btn-primary min-h-[40px]"
+            >
               Start mock <ArrowRight size={15} />
             </button>
           </div>
@@ -173,7 +189,9 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
               {progress.first ? `${progress.first.overall} → ${progress.latest.overall}` : '—'}
             </p>
             {progress.delta !== null && scored.length >= 2 && (
-              <p className={`qt-caption mt-1 ${progress.delta >= 0 ? 'text-[#5FD6A8]' : 'text-[#FF8A9B]'}`}>
+              <p
+                className={`qt-caption mt-1 ${progress.delta >= 0 ? 'text-[#5FD6A8]' : 'text-[#FF8A9B]'}`}
+              >
                 {progress.delta >= 0 ? '+' : ''}
                 {progress.delta} pts change
               </p>
@@ -193,36 +211,87 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
             <h2 className="qt-h2">Account &amp; target goals</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="prof-name" className="qt-caption block">Display name</label>
-                <input id="prof-name" type="text" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} placeholder="e.g. Priyanshu" className="qt-input mt-1.5" />
+                <label htmlFor="prof-name" className="qt-caption block">
+                  Display name
+                </label>
+                <input
+                  id="prof-name"
+                  type="text"
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  placeholder="e.g. Priyanshu"
+                  className="qt-input mt-1.5"
+                />
               </div>
               <div>
-                <label htmlFor="prof-email" className="qt-caption block">Email (optional, local only)</label>
-                <input id="prof-email" type="email" value={emailDraft} onChange={(e) => setEmailDraft(e.target.value)} placeholder="you@example.com" className="qt-input mt-1.5" />
+                <label htmlFor="prof-email" className="qt-caption block">
+                  Email (optional, local only)
+                </label>
+                <input
+                  id="prof-email"
+                  type="email"
+                  value={emailDraft}
+                  onChange={(e) => setEmailDraft(e.target.value)}
+                  placeholder="you@example.com"
+                  className="qt-input mt-1.5"
+                />
               </div>
               <div>
-                <label htmlFor="prof-role" className="qt-caption block">Default target role</label>
-                <input id="prof-role" type="text" value={roleDraft} onChange={(e) => setRoleDraft(e.target.value)} placeholder="Full-Stack Engineer" className="qt-input mt-1.5" />
+                <label htmlFor="prof-role" className="qt-caption block">
+                  Default target role
+                </label>
+                <input
+                  id="prof-role"
+                  type="text"
+                  value={roleDraft}
+                  onChange={(e) => setRoleDraft(e.target.value)}
+                  placeholder="Full-Stack Engineer"
+                  className="qt-input mt-1.5"
+                />
               </div>
               <div>
-                <label htmlFor="prof-company" className="qt-caption block">Target company (optional)</label>
-                <input id="prof-company" type="text" value={companyDraft} onChange={(e) => setCompanyDraft(e.target.value)} placeholder="e.g. Google, Atlassian" className="qt-input mt-1.5" />
+                <label htmlFor="prof-company" className="qt-caption block">
+                  Target company (optional)
+                </label>
+                <input
+                  id="prof-company"
+                  type="text"
+                  value={companyDraft}
+                  onChange={(e) => setCompanyDraft(e.target.value)}
+                  placeholder="e.g. Google, Atlassian"
+                  className="qt-input mt-1.5"
+                />
               </div>
             </div>
             <div>
-              <label htmlFor="prof-goal" className="qt-caption block">Current focus goal</label>
-              <input id="prof-goal" type="text" value={goalDraft} onChange={(e) => setGoalDraft(e.target.value)} placeholder="e.g. Slow down to 140 WPM and quantify project impact" className="qt-input mt-1.5" />
+              <label htmlFor="prof-goal" className="qt-caption block">
+                Current focus goal
+              </label>
+              <input
+                id="prof-goal"
+                type="text"
+                value={goalDraft}
+                onChange={(e) => setGoalDraft(e.target.value)}
+                placeholder="e.g. Slow down to 140 WPM and quantify project impact"
+                className="qt-input mt-1.5"
+              />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
               <div className="flex items-center gap-3">
-                <button type="submit" className="qt-btn-primary">Save Account</button>
+                <button type="submit" className="qt-btn-primary">
+                  Save Account
+                </button>
                 {savedToast && (
                   <span className="qt-caption inline-flex items-center gap-1 text-[#5FD6A8]">
                     <CheckCircle2 size={14} /> {savedToast}
                   </span>
                 )}
               </div>
-              <button type="button" onClick={handleReset} className="qt-btn-secondary text-[var(--status-danger)]">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="qt-btn-secondary text-[var(--status-danger)]"
+              >
                 <Trash2 size={14} /> Reset
               </button>
             </div>
@@ -236,11 +305,16 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
                 Recent scores
               </h2>
               {scored.length === 0 ? (
-                <p className="qt-caption mt-3">Finish a scored interview to visualize your progress bars here.</p>
+                <p className="qt-caption mt-3">
+                  Finish a scored interview to visualize your progress bars here.
+                </p>
               ) : (
                 <div className="mt-4 flex h-24 items-end gap-2">
                   {scored.map((s, i) => (
-                    <div key={s.session_id || i} className="flex flex-1 flex-col items-center gap-1">
+                    <div
+                      key={s.session_id || i}
+                      className="flex flex-1 flex-col items-center gap-1"
+                    >
                       <span className="text-[10px] tabular-nums text-[#C8C6D2]">{s.overall}</span>
                       <div
                         className="w-full rounded-t-[4px]"
@@ -258,16 +332,26 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
             <div className="qt-panel space-y-3 p-6">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="qt-h2">Concepts to review</h2>
-                <button type="button" onClick={() => onNavigate('questions')} className="qt-caption underline underline-offset-4 hover:text-white">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('questions')}
+                  className="qt-caption underline underline-offset-4 hover:text-white"
+                >
                   Open Prep Sheet
                 </button>
               </div>
               {weakKeywords.length === 0 ? (
-                <p className="qt-caption">No recurring missed keywords yet — they appear automatically after scored interviews.</p>
+                <p className="qt-caption">
+                  No recurring missed keywords yet — they appear automatically after scored
+                  interviews.
+                </p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {weakKeywords.map((w) => (
-                    <span key={w.keyword} className="rounded-lg border border-white/12 bg-black/35 px-2.5 py-1 text-[12px] text-[#D4D0DE]">
+                    <span
+                      key={w.keyword}
+                      className="rounded-lg border border-white/12 bg-black/35 px-2.5 py-1 text-[12px] text-[#D4D0DE]"
+                    >
                       {w.keyword} <span className="text-[#CBA6E8]">×{w.count}</span>
                     </span>
                   ))}
@@ -275,7 +359,11 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
               )}
               <p className="qt-caption border-t border-[var(--border-subtle)] pt-3">
                 Looking for API keys? Configure Gemini, Groq, or OpenRouter keys inside the{' '}
-                <button type="button" onClick={() => onNavigate('research')} className="underline underline-offset-4 hover:text-white">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('research')}
+                  className="underline underline-offset-4 hover:text-white"
+                >
                   Research
                 </button>{' '}
                 page.
@@ -288,12 +376,18 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
         <section className="qt-panel p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="qt-h2">Saved interview reports</h2>
-            <button type="button" onClick={() => onNavigate('history')} className="qt-caption underline underline-offset-4 hover:text-white">
+            <button
+              type="button"
+              onClick={() => onNavigate('history')}
+              className="qt-caption underline underline-offset-4 hover:text-white"
+            >
               Open Local Video Vault
             </button>
           </div>
           {reports.length === 0 ? (
-            <p className="qt-caption">No reports stored yet. Complete your first mock interview to see results here.</p>
+            <p className="qt-caption">
+              No reports stored yet. Complete your first mock interview to see results here.
+            </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] border-collapse text-left text-[0.9rem]">
@@ -311,8 +405,12 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
                     <tr key={rep.session_id}>
                       <td className="py-2.5 pr-3 text-white">{rep.role || 'Mock Interview'}</td>
                       <td className="py-2.5 pr-3 capitalize">{rep.difficulty || 'mid'}</td>
-                      <td className="py-2.5 pr-3">{rep.saved_at ? dateFmt.format(new Date(rep.saved_at)) : 'Recent'}</td>
-                      <td className="py-2.5 pr-3 tabular-nums text-white">{rep.overall_score ?? '—'}/100</td>
+                      <td className="py-2.5 pr-3">
+                        {rep.saved_at ? dateFmt.format(new Date(rep.saved_at)) : 'Recent'}
+                      </td>
+                      <td className="py-2.5 pr-3 tabular-nums text-white">
+                        {rep.overall_score ?? '—'}/100
+                      </td>
                       <td className="py-2.5 text-right">
                         <button
                           type="button"

@@ -47,7 +47,9 @@ export default function Navbar({
         <div className="glass-pill pointer-events-auto flex items-center gap-3.5 rounded-[10px] px-3 py-1.5 text-[12px] text-white">
           <Logo size={20} />
           <span className="h-3.5 w-px bg-white/15" />
-          <span className="font-medium tabular-nums text-[#E1F534]">{interviewMeta.questionLabel}</span>
+          <span className="font-medium tabular-nums text-[#E1F534]">
+            {interviewMeta.questionLabel}
+          </span>
           <span className="h-3.5 w-px bg-white/15" />
           <div className="flex items-center gap-1.5 whitespace-nowrap">
             <span

@@ -28,7 +28,9 @@ export default function SignalGauge({
     <div className="rounded-xl border border-white/[0.08] bg-black/30 p-3.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[12px] text-[#C8C6D2]">{label}</span>
-        <span className={`text-[15px] font-medium tabular-nums ${!hasVal ? 'text-[#9A97A6]' : inZone ? 'text-[#5FD6A8]' : 'text-[#F5B942]'}`}>
+        <span
+          className={`text-[15px] font-medium tabular-nums ${!hasVal ? 'text-[#9A97A6]' : inZone ? 'text-[#5FD6A8]' : 'text-[#F5B942]'}`}
+        >
           {hasVal ? `${Number.isInteger(num) ? num : num.toFixed(1)}${unit}` : 'n/a'}
         </span>
       </div>
@@ -53,7 +55,9 @@ export default function SignalGauge({
 
       <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-[#9A97A6]">
         <span>{hint || `Ideal ${idealMin}–${idealMax}${unit}`}</span>
-        <span className={inZone ? 'text-[#5FD6A8]' : ''}>{!hasVal ? 'Unmeasured' : inZone ? 'On target' : 'Adjust'}</span>
+        <span className={inZone ? 'text-[#5FD6A8]' : ''}>
+          {!hasVal ? 'Unmeasured' : inZone ? 'On target' : 'Adjust'}
+        </span>
       </div>
     </div>
   );

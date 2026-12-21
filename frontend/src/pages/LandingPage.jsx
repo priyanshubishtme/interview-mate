@@ -197,9 +197,9 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
       const transPulse =
         Math.sin(clamp((p - 0.06) / 0.14) * Math.PI) * 0.25 +
         Math.sin(clamp((p - 0.22) / 0.12) * Math.PI) * 0.55 +
-        Math.sin(clamp((p - 0.47) / 0.14) * Math.PI) * 0.50;
+        Math.sin(clamp((p - 0.47) / 0.14) * Math.PI) * 0.5;
       scrollStateRef.current.wave = clamp(transPulse, 0, 0.65);
-      scrollStateRef.current.tiltY = (activeShrink * -0.09) + (expand * 0.05);
+      scrollStateRef.current.tiltY = activeShrink * -0.09 + expand * 0.05;
 
       if (stageRef.current) {
         stageRef.current.style.backgroundColor = activeShrink > 0.04 ? '#100E17' : '#000000';
@@ -265,7 +265,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
       setFloat(floatLeftRef.current, 0.28, -1, 0, 8);
       setFloat(floatTopRightRef.current, 0.29, 1, -0.35, -7);
-      setFloat(floatChartRef.current, 0.30, 1, 0, -9);
+      setFloat(floatChartRef.current, 0.3, 1, 0, -9);
       setFloat(floatToastRef.current, 0.32, 1, 0.4, -6);
 
       if (floatInputRef.current) {
@@ -276,7 +276,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         floatInputRef.current.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       }
 
-      const barGrowth = easeOut((p - 0.30) / 0.08);
+      const barGrowth = easeOut((p - 0.3) / 0.08);
       const barTargets = [38, 48, 55, 62, 70, 78, 90];
       barRefs.current.forEach((bar, i) => {
         if (bar) {
@@ -291,7 +291,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         featureARef.current.style.pointerEvents = featAOp > 0.25 ? 'auto' : 'none';
       }
 
-      const featBOp = easeOut((p - 0.80) / 0.06);
+      const featBOp = easeOut((p - 0.8) / 0.06);
       if (featureBRef.current) {
         featureBRef.current.style.opacity = featBOp.toFixed(3);
         featureBRef.current.style.transform = `translate3d(0, calc(-50% + ${(1 - featBOp) * 24}px), 0)`;
@@ -330,7 +330,12 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         <section className="relative flex min-h-screen flex-col justify-between overflow-hidden px-5 pb-12 pt-24">
           <div className="pixel-greeting text-center text-[13vw] text-[#A8A4B3]/70">INTERVIEW</div>
           <div className="relative mx-auto -mt-8 h-[360px] w-full max-w-md">
-            <ParticleBust persona={persona} mode="interview" state="ready" className="h-full w-full" />
+            <ParticleBust
+              persona={persona}
+              mode="interview"
+              state="ready"
+              className="h-full w-full"
+            />
           </div>
           <div className="space-y-3">
             <span className="inline-block rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium">
@@ -421,7 +426,9 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                     type="button"
                     onClick={() => setPersona('female')}
                     className={`rounded-[6px] px-2.5 py-0.5 transition ${
-                      persona === 'female' ? 'bg-[#CBA6E8] font-medium text-[#111114]' : 'text-[#A8A4B3] hover:text-white'
+                      persona === 'female'
+                        ? 'bg-[#CBA6E8] font-medium text-[#111114]'
+                        : 'text-[#A8A4B3] hover:text-white'
                     }`}
                   >
                     Female
@@ -430,7 +437,9 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                     type="button"
                     onClick={() => setPersona('male')}
                     className={`rounded-[6px] px-2.5 py-0.5 transition ${
-                      persona === 'male' ? 'bg-[#E1F534] font-medium text-[#111114]' : 'text-[#A8A4B3] hover:text-white'
+                      persona === 'male'
+                        ? 'bg-[#E1F534] font-medium text-[#111114]'
+                        : 'text-[#A8A4B3] hover:text-white'
                     }`}
                   >
                     Male
@@ -499,10 +508,26 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               </div>
               <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                 {[
-                  ['01', 'Upload Resume', 'Parse PDF/DOCX or paste text so every question stays grounded in your actual projects.'],
-                  ['02', 'Device & Audio Check', 'Verify webcam, live mic meter, speaker chime, lighting, and face framing before entry.'],
-                  ['03', 'Full-Screen Call', 'Converse hands-free with your female or male 3D pixel interviewer and live captions.'],
-                  ['04', 'Scored Report & Vault', 'Review decoded vocal/body telemetry, factual verdicts, and local IndexedDB video replay.'],
+                  [
+                    '01',
+                    'Upload Resume',
+                    'Parse PDF/DOCX or paste text so every question stays grounded in your actual projects.',
+                  ],
+                  [
+                    '02',
+                    'Device & Audio Check',
+                    'Verify webcam, live mic meter, speaker chime, lighting, and face framing before entry.',
+                  ],
+                  [
+                    '03',
+                    'Full-Screen Call',
+                    'Converse hands-free with your female or male 3D pixel interviewer and live captions.',
+                  ],
+                  [
+                    '04',
+                    'Scored Report & Vault',
+                    'Review decoded vocal/body telemetry, factual verdicts, and local IndexedDB video replay.',
+                  ],
                 ].map(([num, title, desc]) => (
                   <div
                     key={num}
@@ -533,14 +558,16 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                 spoken arc with follow-ups — blocking missing resumes by default.
               </p>
               <div className="flex flex-wrap gap-1.5">
-                {['Introduction', 'Resume Projects', 'Technical', 'Behavioral', 'Follow-ups'].map((chip) => (
-                  <span
-                    key={chip}
-                    className="rounded-[8px] bg-[#3A383F]/75 px-2.5 py-1 text-[11px] text-white/90"
-                  >
-                    {chip}
-                  </span>
-                ))}
+                {['Introduction', 'Resume Projects', 'Technical', 'Behavioral', 'Follow-ups'].map(
+                  (chip) => (
+                    <span
+                      key={chip}
+                      className="rounded-[8px] bg-[#3A383F]/75 px-2.5 py-1 text-[11px] text-white/90"
+                    >
+                      {chip}
+                    </span>
+                  ),
+                )}
               </div>
 
               <div className="dark-card p-4">
@@ -558,7 +585,9 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                         type="button"
                         onClick={() => setTimeframe(tf)}
                         className={`rounded-[6px] px-2.5 py-1 transition ${
-                          timeframe === tf ? 'bg-[#3A383F] text-white' : 'text-[#A8A4B3] hover:text-white'
+                          timeframe === tf
+                            ? 'bg-[#3A383F] text-white'
+                            : 'text-[#A8A4B3] hover:text-white'
                         }`}
                       >
                         {tf}
@@ -595,8 +624,8 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                 <span className="block text-[#A8A4B3]">Honest when unmeasured.</span>
               </h2>
               <p className="text-[14px] leading-relaxed text-[#A8A4B3]">
-                Four rubric scores — Confidence, Technical Depth, Body Language, and Relevance — each
-                paired with quoted moments, one concrete fix, and local replay.
+                Four rubric scores — Confidence, Technical Depth, Body Language, and Relevance —
+                each paired with quoted moments, one concrete fix, and local replay.
               </p>
 
               <div className="dark-card p-4">
@@ -866,7 +895,10 @@ const FAQ_ITEMS = [
 
 function HowItWorksCards({ onNavigate }) {
   return (
-    <section id="how-it-works" className="border-t border-white/10 bg-[#07060b] px-5 py-14 text-white">
+    <section
+      id="how-it-works"
+      className="border-t border-white/10 bg-[#07060b] px-5 py-14 text-white"
+    >
       <div className="mx-auto max-w-6xl">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -888,10 +920,26 @@ function HowItWorksCards({ onNavigate }) {
         </div>
         <div className="grid gap-3.5 sm:grid-cols-2">
           {[
-            ['01', 'Upload Resume', 'Parse PDF/DOCX or paste text so every question stays grounded in your real work.'],
-            ['02', 'Device & Audio Check', 'Live mic meter, speaker chime, lighting & face framing gate before entry.'],
-            ['03', 'Full-Screen Call', 'Female or male 3D pixel interviewer speaks aloud with live captions.'],
-            ['04', 'Report & Local Vault', 'Decoded vocal/body metrics, factual verdicts, and local WebM video replay.'],
+            [
+              '01',
+              'Upload Resume',
+              'Parse PDF/DOCX or paste text so every question stays grounded in your real work.',
+            ],
+            [
+              '02',
+              'Device & Audio Check',
+              'Live mic meter, speaker chime, lighting & face framing gate before entry.',
+            ],
+            [
+              '03',
+              'Full-Screen Call',
+              'Female or male 3D pixel interviewer speaks aloud with live captions.',
+            ],
+            [
+              '04',
+              'Report & Local Vault',
+              'Decoded vocal/body metrics, factual verdicts, and local WebM video replay.',
+            ],
           ].map(([num, title, desc]) => (
             <div key={num} className="rounded-[16px] border border-white/10 bg-[#121118] p-5">
               <span className="font-mono text-[12px] text-[#E1F534]">{num}</span>
@@ -920,7 +968,9 @@ function PrivacyAndFaqSection({ onNavigate }) {
               </span>
               <h2 className="mt-3 text-[clamp(26px,3.4vw,40px)] font-normal leading-[1.1] tracking-[-0.03em]">
                 <span className="block text-white">Your video stays inside your browser.</span>
-                <span className="block text-[#A8A4B3]">Only plain text reaches the AI backend.</span>
+                <span className="block text-[#A8A4B3]">
+                  Only plain text reaches the AI backend.
+                </span>
               </h2>
             </div>
             <button
@@ -942,10 +992,14 @@ function PrivacyAndFaqSection({ onNavigate }) {
                   key={pillar.title}
                   className="rounded-[18px] border border-white/10 bg-[#121118] p-5"
                 >
-                  <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] ${pillar.accent}`}>
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] ${pillar.accent}`}
+                  >
                     <Icon size={14} /> {pillar.badge}
                   </span>
-                  <h3 className="mt-2.5 text-[16px] font-medium tracking-tight text-white">{pillar.title}</h3>
+                  <h3 className="mt-2.5 text-[16px] font-medium tracking-tight text-white">
+                    {pillar.title}
+                  </h3>
                   <p className="mt-1.5 text-[13px] leading-relaxed text-[#B4B0BF]">{pillar.body}</p>
                 </article>
               );
@@ -964,7 +1018,8 @@ function PrivacyAndFaqSection({ onNavigate }) {
               <span className="block text-[#A8A4B3]">before you hit record.</span>
             </h2>
             <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-[#9CA3AF]">
-              Plain-English answers on privacy, API quotas, F11 fullscreen proctoring, and how zero-base keyword scoring works.
+              Plain-English answers on privacy, API quotas, F11 fullscreen proctoring, and how
+              zero-base keyword scoring works.
             </p>
           </div>
 
@@ -984,7 +1039,12 @@ function PrivacyAndFaqSection({ onNavigate }) {
                     <span className="faq-question">{item.q}</span>
                     <ChevronDown size={17} className="faq-chevron" />
                   </button>
-                  <div id={`faq-panel-${idx}`} className="faq-panel" role="region" aria-hidden={!isOpen}>
+                  <div
+                    id={`faq-panel-${idx}`}
+                    className="faq-panel"
+                    role="region"
+                    aria-hidden={!isOpen}
+                  >
                     <div className="faq-panel-inner">
                       <div className="faq-answer-wrap">
                         <p className="faq-answer">{item.a}</p>
@@ -1013,7 +1073,8 @@ function SiteFooter({ onNavigate }) {
           <div className="md:col-span-5">
             <Logo size={32} showText />
             <p className="mt-4 max-w-sm text-[13px] leading-relaxed text-[#9CA3AF]">
-              Free-tier-first AI video interview simulator with local MediaPipe face/posture telemetry, Edge neural voices, and browser-only WebM recording.
+              Free-tier-first AI video interview simulator with local MediaPipe face/posture
+              telemetry, Edge neural voices, and browser-only WebM recording.
             </p>
             <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#5FD6A8]/25 bg-[#5FD6A8]/10 px-3 py-1.5 text-[11.5px] text-[#5FD6A8]">
               <ShieldCheck size={14} /> Zero video uploaded · Local IndexedDB storage
@@ -1025,32 +1086,56 @@ function SiteFooter({ onNavigate }) {
               <div className="text-[11px] uppercase tracking-[0.18em] text-[#9CA3AF]">Workflow</div>
               <ul className="mt-3 space-y-2.5 text-[#D6D2E0]">
                 <li>
-                  <button type="button" onClick={() => onNavigate('setup')} className="hover:text-[#E1F534]">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('setup')}
+                    className="hover:text-[#E1F534]"
+                  >
                     Setup &amp; Resume
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('questions')} className="hover:text-[#E1F534]">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('questions')}
+                    className="hover:text-[#E1F534]"
+                  >
                     Question Prep Sheet
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('check')} className="hover:text-[#E1F534]">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('check')}
+                    className="hover:text-[#E1F534]"
+                  >
                     Device Gate
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('report')} className="hover:text-[#E1F534]">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('report')}
+                    className="hover:text-[#E1F534]"
+                  >
                     Coaching Report
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('research')} className="hover:text-[#E1F534]">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('research')}
+                    className="hover:text-[#E1F534]"
+                  >
                     Research &amp; API Keys
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('profile')} className="hover:text-[#E1F534]">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('profile')}
+                    className="hover:text-[#E1F534]"
+                  >
                     Candidate Profile
                   </button>
                 </li>
@@ -1061,7 +1146,11 @@ function SiteFooter({ onNavigate }) {
               <div className="text-[11px] uppercase tracking-[0.18em] text-[#9CA3AF]">Storage</div>
               <ul className="mt-3 space-y-2.5 text-[#D6D2E0]">
                 <li>
-                  <button type="button" onClick={() => onNavigate('history')} className="hover:text-[#E1F534]">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('history')}
+                    className="hover:text-[#E1F534]"
+                  >
                     Local Recording Vault
                   </button>
                 </li>
@@ -1075,7 +1164,9 @@ function SiteFooter({ onNavigate }) {
             </div>
 
             <div>
-              <div className="text-[11px] uppercase tracking-[0.18em] text-[#9CA3AF]">Free Stack</div>
+              <div className="text-[11px] uppercase tracking-[0.18em] text-[#9CA3AF]">
+                Free Stack
+              </div>
               <ul className="mt-3 space-y-2.5 text-[#9CA3AF]">
                 <li>1 optional Gemini key</li>
                 <li>0 keys for Edge TTS</li>

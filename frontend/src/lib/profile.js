@@ -68,7 +68,9 @@ export function recordSessionMemory(report) {
     body_language: dims.body_language?.measured ? dims.body_language.score : null,
   };
 
-  const sessions = [...cur.sessions.filter((s) => s.session_id !== report.session_id), point].slice(-30);
+  const sessions = [...cur.sessions.filter((s) => s.session_id !== report.session_id), point].slice(
+    -30,
+  );
 
   const counts = { ...cur.missing_keyword_counts };
   for (const rev of report.question_reviews || []) {

@@ -95,8 +95,7 @@ export function prefetchTTS(text, voice) {
 
 export function isSpeechRecognitionSupported() {
   return Boolean(
-    typeof window !== 'undefined' &&
-      (window.SpeechRecognition || window.webkitSpeechRecognition),
+    typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition),
   );
 }
 
@@ -197,7 +196,12 @@ export function createSpeaker() {
     }
   }
 
-  async function speakWithBrowserTTS(text, voice, myToken, { onAudioPlay, onMouthUpdate, finishNormally }) {
+  async function speakWithBrowserTTS(
+    text,
+    voice,
+    myToken,
+    { onAudioPlay, onMouthUpdate, finishNormally },
+  ) {
     if (typeof window === 'undefined' || !window.speechSynthesis) {
       finishNormally();
       return { interrupted: false };
@@ -316,7 +320,9 @@ export function createSpeaker() {
         4000,
         Math.min(
           34000,
-          words.length > 0 ? (words[words.length - 1].end + 3.0) * 1000 : text.split(/\s+/).length * 480 + 3000,
+          words.length > 0
+            ? (words[words.length - 1].end + 3.0) * 1000
+            : text.split(/\s+/).length * 480 + 3000,
         ),
       );
 
@@ -352,7 +358,11 @@ export function createSpeaker() {
           el.onended = finishNormally;
           el.onerror = () => {
             if (myToken !== runToken) return;
-            speakWithBrowserTTS(text, voice, myToken, { onAudioPlay, onMouthUpdate, finishNormally });
+            speakWithBrowserTTS(text, voice, myToken, {
+              onAudioPlay,
+              onMouthUpdate,
+              finishNormally,
+            });
           };
           // Mirror decoded MP3 into local recording mix (never to live speakers!)
           if (mixDest) mirrorIntoRecorder(bytes, mixDest, myToken);
@@ -375,12 +385,20 @@ export function createSpeaker() {
                     if (myToken === runToken) armEndAndPlay();
                   })
                   .catch(() => {
-                    speakWithBrowserTTS(text, voice, myToken, { onAudioPlay, onMouthUpdate, finishNormally });
+                    speakWithBrowserTTS(text, voice, myToken, {
+                      onAudioPlay,
+                      onMouthUpdate,
+                      finishNormally,
+                    });
                   });
               });
             } else {
               if (onProvider) onProvider('browser-tts');
-              speakWithBrowserTTS(text, voice, myToken, { onAudioPlay, onMouthUpdate, finishNormally });
+              speakWithBrowserTTS(text, voice, myToken, {
+                onAudioPlay,
+                onMouthUpdate,
+                finishNormally,
+              });
             }
           });
       });
@@ -398,7 +416,10 @@ export function createSpeaker() {
   return { speak, stop };
 }
 
-export function playVoicePreview(voice, text = 'Hi, I will be your interviewer today. Ready when you are.') {
+export function playVoicePreview(
+  voice,
+  text = 'Hi, I will be your interviewer today. Ready when you are.',
+) {
   unlockAudio();
   const speaker = createSpeaker();
   return speaker.speak(text, { voice });

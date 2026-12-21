@@ -9,7 +9,8 @@ export function getScoreBand(score) {
       stroke: '#9A97A6',
       bar: '#9A97A6',
       Icon: Info,
-      summary: 'Too little spoken audio was captured to calculate a fair score, so no number was guessed.',
+      summary:
+        'Too little spoken audio was captured to calculate a fair score, so no number was guessed.',
     };
   }
   const n = Number(score);
@@ -62,7 +63,10 @@ export default function ScoreRing({ score, size = 124, label = 'Zero-base strict
 
   const [displayVal, setDisplayVal] = useState(() => {
     if (!measured) return 0;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
       return target;
     }
     return 0;
@@ -74,7 +78,8 @@ export default function ScoreRing({ score, size = 124, label = 'Zero-base strict
       return undefined;
     }
     const reduced =
-      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
       setDisplayVal(target);
       return undefined;
@@ -114,7 +119,14 @@ export default function ScoreRing({ score, size = 124, label = 'Zero-base strict
               <stop offset="100%" stopColor={target >= 75 ? '#E1F534' : band.stroke} />
             </linearGradient>
           </defs>
-          <circle cx="58" cy="58" r={r} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="7.5" />
+          <circle
+            cx="58"
+            cy="58"
+            r={r}
+            fill="none"
+            stroke="rgba(255,255,255,0.10)"
+            strokeWidth="7.5"
+          />
           {measured && (
             <circle
               cx="58"

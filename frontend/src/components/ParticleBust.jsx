@@ -228,15 +228,15 @@ function buildPortraitPointsFromImage(img, isLowPower) {
       const uLip = Math.exp(-Math.pow(x / 0.14, 2) - Math.pow((v - 0.424) / 0.016, 2));
       const eyeL = Math.exp(-Math.pow((x + 0.165) / 0.075, 2) - Math.pow((v - 0.558) / 0.025, 2));
       const eyeR = Math.exp(-Math.pow((x - 0.165) / 0.075, 2) - Math.pow((v - 0.558) / 0.025, 2));
-      const browL = Math.exp(-Math.pow((x + 0.17) / 0.10, 2) - Math.pow((v - 0.625) / 0.028, 2));
-      const browR = Math.exp(-Math.pow((x - 0.17) / 0.10, 2) - Math.pow((v - 0.625) / 0.028, 2));
+      const browL = Math.exp(-Math.pow((x + 0.17) / 0.1, 2) - Math.pow((v - 0.625) / 0.028, 2));
+      const browR = Math.exp(-Math.pow((x - 0.17) / 0.1, 2) - Math.pow((v - 0.625) / 0.028, 2));
 
       const lit = smoothstep(0.05, 0.92, lum);
       const shoulderLime = 1 - smoothstep(0.18, 0.34, v);
       const neckFade = 1 - smoothstep(0.28, 0.42, v);
 
       tmp.copy(cDeep).lerp(cLavender, Math.min(1, 0.36 + Math.pow(lit, 0.7) * 0.76));
-      tmp.lerp(cWhite, Math.pow(lit, 1.75) * 0.90 * (1 - shoulderLime * 0.82));
+      tmp.lerp(cWhite, Math.pow(lit, 1.75) * 0.9 * (1 - shoulderLime * 0.82));
 
       if (neckFade > 0.02) {
         const boostedShoulder = Math.pow(lum, 0.46);
@@ -293,7 +293,8 @@ export default function ParticleBust({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isLowPower =
       typeof window !== 'undefined' &&
-      (window.innerWidth < 768 || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4));
+      (window.innerWidth < 768 ||
+        (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4));
 
     let renderer;
     try {
@@ -373,7 +374,10 @@ export default function ParticleBust({
       portraitPoints = new THREE.Points(portraitGeo, material);
       scene.add(portraitPoints);
     };
-    img.src = persona === 'male' ? '/models/interviewer-bust-male.jpg' : '/models/interviewer-bust-female.jpg';
+    img.src =
+      persona === 'male'
+        ? '/models/interviewer-bust-male.jpg'
+        : '/models/interviewer-bust-female.jpg';
 
     const mouseTarget = new THREE.Vector2(99, 99);
     const gazeTarget = { x: 0, y: 0 };
@@ -498,7 +502,8 @@ export default function ParticleBust({
       const camZ = 4.35 - smoothZoom * 1.85 - listenZ;
       const camY = 0.04 + smoothZoom * 0.22;
       camera.position.set(0, camY, camZ);
-      uniforms.uPointSize.value = (isLowPower ? 2.05 : 2.95) + smoothZoom * (isLowPower ? 0.9 : 1.65);
+      uniforms.uPointSize.value =
+        (isLowPower ? 2.05 : 2.95) + smoothZoom * (isLowPower ? 0.9 : 1.65);
 
       if (portraitPoints) {
         portraitPoints.position.x = smoothShiftX * (1.22 - smoothZoom * 0.15);
@@ -574,7 +579,9 @@ export default function ParticleBust({
   }, [persona, mode, mouthOpenRef, scrollStateRef, onCharacterClick]);
 
   return (
-    <div className={`relative overflow-hidden ${mode === 'landing' ? 'cursor-pointer' : ''} ${className}`}>
+    <div
+      className={`relative overflow-hidden ${mode === 'landing' ? 'cursor-pointer' : ''} ${className}`}
+    >
       <div
         className="pointer-events-none absolute inset-0"
         style={{

@@ -14,7 +14,12 @@ import {
 } from 'lucide-react';
 import EdgeCaseBanner from '../components/EdgeCaseBanner';
 import { checkHealth } from '../lib/api';
-import { isSpeechRecognitionSupported, playTestChime, playVoicePreview, unlockAudio } from '../lib/speech';
+import {
+  isSpeechRecognitionSupported,
+  playTestChime,
+  playVoicePreview,
+  unlockAudio,
+} from '../lib/speech';
 import { analyzeFrame, loadVisionModels, measureBrightness } from '../lib/vision';
 
 export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStatusChange }) {
@@ -24,7 +29,13 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   const streamRef = useRef(null);
   const modelsRef = useRef(null);
   const micRecTimerRef = useRef(null);
-  const micStatsRef = useRef({ peak: 0, lastUiTs: 0, lastLabelTs: 0, label: 'Speak to test mic', rmsSmooth: 0 });
+  const micStatsRef = useRef({
+    peak: 0,
+    lastUiTs: 0,
+    lastLabelTs: 0,
+    label: 'Speak to test mic',
+    rmsSmooth: 0,
+  });
   const micClipUrlRef = useRef(null);
 
   const [cameraOk, setCameraOk] = useState(false);
@@ -70,7 +81,13 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
 
   const requestDevices = async () => {
     setPermissionError('');
-    micStatsRef.current = { peak: 0, lastUiTs: 0, lastLabelTs: 0, label: 'Speak to test mic', rmsSmooth: 0 };
+    micStatsRef.current = {
+      peak: 0,
+      lastUiTs: 0,
+      lastLabelTs: 0,
+      label: 'Speak to test mic',
+      rmsSmooth: 0,
+    };
     setMicPeak(0);
     setMicLevelNow(0);
     setMicQuality('Speak to test mic');
@@ -157,12 +174,12 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
           setMicLevelNow((prev) => (Math.abs(prev - pct) >= 3 ? pct : prev));
           setMicPeak((prev) => (stats.peak > prev ? stats.peak : prev));
 
-          let nextLabel = stats.label;
+          let nextLabel;
           if (maxAbs > 0.94) {
             nextLabel = 'Clipping — slightly lower mic gain';
           } else if (stats.rmsSmooth > 0.028) {
             nextLabel = 'Clear speech signal detected';
-          } else if (stats.rmsSmooth > 0.010) {
+          } else if (stats.rmsSmooth > 0.01) {
             nextLabel = 'Quiet signal — speak a bit louder';
           } else if (stats.peak > 0) {
             nextLabel = 'Listening — speak to check level';
@@ -170,10 +187,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
             nextLabel = 'Speak to test mic';
           }
 
-          if (
-            nextLabel !== stats.label &&
-            (maxAbs > 0.94 || now - stats.lastLabelTs >= 900)
-          ) {
+          if (nextLabel !== stats.label && now - stats.lastLabelTs >= 1100) {
             stats.label = nextLabel;
             stats.lastLabelTs = now;
             setMicQuality(nextLabel);
@@ -214,7 +228,8 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
             if (alive) modelsRef.current = models;
           })
           .catch(() => {
-            if (alive) setFaceState({ ok: false, label: 'Tracker unavailable (lighting check active)' });
+            if (alive)
+              setFaceState({ ok: false, label: 'Tracker unavailable (lighting check active)' });
           });
       }
     });
@@ -261,7 +276,12 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
         );
       }
       if (modelsRef.current?.faceLandmarker) {
-        const res = analyzeFrame(video, modelsRef.current, brightCanvasRef.current, performance.now());
+        const res = analyzeFrame(
+          video,
+          modelsRef.current,
+          brightCanvasRef.current,
+          performance.now(),
+        );
         const nextFace = !res?.faceDetected
           ? { ok: false, label: 'Center your face in the oval' }
           : !res.framingOk
@@ -327,7 +347,9 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   const handleTestStt = () => {
     if (testingStt) return;
     if (!isSpeechRecognitionSupported()) {
-      setSttTestText('Browser STT unsupported here — use Chrome/Edge or Type Answer during the call.');
+      setSttTestText(
+        'Browser STT unsupported here — use Chrome/Edge or Type Answer during the call.',
+      );
       return;
     }
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -350,7 +372,9 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
       rec.onend = () => setTestingStt(false);
       rec.start();
     } catch {
-      setSttTestText('Could not start speech test — try Chrome/Edge or Type Answer inside the room.');
+      setSttTestText(
+        'Could not start speech test — try Chrome/Edge or Type Answer inside the room.',
+      );
       setTestingStt(false);
     }
   };
@@ -466,7 +490,9 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                 <div className="flex items-center gap-2">
                   <Mic size={15} className={micPeak > 10 ? 'text-[#5FD6A8]' : 'text-[#CBA6E8]'} />
                   <span className="text-white">{micQuality}</span>
-                  <span className="text-[11px] tabular-nums text-[#A8A4B3]">(Peak hold {micPeak}%)</span>
+                  <span className="text-[11px] tabular-nums text-[#A8A4B3]">
+                    (Peak hold {micPeak}%)
+                  </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -489,8 +515,16 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                   </button>
                 </div>
               </div>
-              <canvas ref={waveCanvasRef} width={540} height={44} className="h-11 w-full rounded bg-black/50" />
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
+              <canvas
+                ref={waveCanvasRef}
+                width={540}
+                height={44}
+                className="h-11 w-full rounded bg-black/50"
+              />
+              <div
+                className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]"
+                aria-hidden="true"
+              >
                 <div
                   className="h-full rounded-full transition-[width] duration-200"
                   style={{
@@ -519,14 +553,20 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                   title: 'Microphone',
                   required: true,
                   ok: micOk,
-                  detail: micOk ? (micPeak > 10 ? 'Audio processed cleanly' : 'Speak briefly to see waveform') : 'Blocked or missing',
+                  detail: micOk
+                    ? micPeak > 10
+                      ? 'Audio processed cleanly'
+                      : 'Speak briefly to see waveform'
+                    : 'Blocked or missing',
                 },
                 {
                   icon: Volume2,
                   title: 'Speaker test',
                   required: false,
                   ok: speakerOk,
-                  detail: voiceTestNote || (speakerOk ? 'Audio output verified' : 'Hear chime & real AI voice'),
+                  detail:
+                    voiceTestNote ||
+                    (speakerOk ? 'Audio output verified' : 'Hear chime & real AI voice'),
                   action: (
                     <div className="flex gap-1.5">
                       <button
@@ -564,7 +604,10 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
               ].map((item) => {
                 const Icon = item.icon;
                 return (
-                  <div key={item.title} className="flex items-start justify-between gap-3 rounded-[10px] bg-[#0b0b0e] p-3">
+                  <div
+                    key={item.title}
+                    className="flex items-start justify-between gap-3 rounded-[10px] bg-[#0b0b0e] p-3"
+                  >
                     <div className="flex items-start gap-2.5">
                       <Icon size={15} className="mt-0.5 shrink-0 text-[#CBA6E8]" />
                       <div>
@@ -616,7 +659,9 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                     type="button"
                     onClick={() => setRecordingMode('screen')}
                     className={`rounded-[6px] px-3 py-1 transition ${
-                      recordingMode === 'screen' ? 'bg-[#E1F534] font-medium text-[#111114]' : 'text-[#A8A4B3]'
+                      recordingMode === 'screen'
+                        ? 'bg-[#E1F534] font-medium text-[#111114]'
+                        : 'text-[#A8A4B3]'
                     }`}
                   >
                     On
@@ -663,7 +708,9 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
               )}
 
               <p className="rounded-[8px] border border-amber-400/20 bg-amber-500/5 px-3 py-2 text-[11px] leading-snug text-amber-200">
-                <strong>Proctored Mode:</strong> Interview runs fullscreen. Pressing <strong>F11</strong> exits &amp; locks the session immediately; tab switches, focus loss, and copy/paste are logged in your report.
+                <strong>Proctored Mode:</strong> Interview runs fullscreen. Pressing{' '}
+                <strong>F11</strong> exits &amp; locks the session immediately; tab switches, focus
+                loss, and copy/paste are logged in your report.
               </p>
             </div>
 

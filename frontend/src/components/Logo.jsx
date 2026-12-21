@@ -11,7 +11,15 @@ export default function Logo({ size = 22, showText = false }) {
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
       >
-        <rect x="1.5" y="1.5" width="25" height="25" rx="7" fill="#16161A" stroke="rgba(255,255,255,0.16)" />
+        <rect
+          x="1.5"
+          y="1.5"
+          width="25"
+          height="25"
+          rx="7"
+          fill="#16161A"
+          stroke="rgba(255,255,255,0.16)"
+        />
         {/* Pixel aperture / acoustic wave mark */}
         <rect x="7" y="11" width="3" height="6" rx="1" fill="#CBA6E8" />
         <rect x="12.5" y="7" width="3" height="14" rx="1" fill="#FFFFFF" />

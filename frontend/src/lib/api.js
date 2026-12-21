@@ -158,7 +158,9 @@ async function fetchJson(url, options = {}) {
     return data;
   } catch (err) {
     if (err.name === 'AbortError') {
-      throw new Error('Server request timed out. Please check your connection and try again.');
+      throw new Error('Server request timed out. Please check your connection and try again.', {
+        cause: err,
+      });
     }
     throw err;
   } finally {
@@ -205,7 +207,8 @@ export async function startInterview(config, resume, customQuestions = null) {
     body: JSON.stringify({
       config,
       resume,
-      custom_questions: Array.isArray(customQuestions) && customQuestions.length > 0 ? customQuestions : null,
+      custom_questions:
+        Array.isArray(customQuestions) && customQuestions.length > 0 ? customQuestions : null,
     }),
   });
 }

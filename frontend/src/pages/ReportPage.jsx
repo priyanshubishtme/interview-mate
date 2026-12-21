@@ -88,11 +88,13 @@ export default function ReportPage({
       activeReport.overall_summary || '',
       '',
       '## Dimensions',
-      ...['technical_depth', 'relevance', 'confidence', 'body_language'].map((k) => {
-        const d = dims[k];
-        if (!d) return null;
-        return `- **${d.label}:** ${d.measured && d.score !== null ? `${d.score}/100` : 'Unmeasured'} — Fix: ${d.one_fix || '—'}`;
-      }).filter(Boolean),
+      ...['technical_depth', 'relevance', 'confidence', 'body_language']
+        .map((k) => {
+          const d = dims[k];
+          if (!d) return null;
+          return `- **${d.label}:** ${d.measured && d.score !== null ? `${d.score}/100` : 'Unmeasured'} — Fix: ${d.one_fix || '—'}`;
+        })
+        .filter(Boolean),
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -130,7 +132,8 @@ export default function ReportPage({
             <span className="text-[#A8A4B3]">Pick a session below.</span>
           </h1>
           <p className="qt-body mt-3 max-w-[62ch]">
-            Finish a live mock interview or open a saved session to explore your animated radar chart, turn-by-turn trajectory, delivery gauges, and exact scoring math.
+            Finish a live mock interview or open a saved session to explore your animated radar
+            chart, turn-by-turn trajectory, delivery gauges, and exact scoring math.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <button type="button" onClick={() => onPracticeAgain?.()} className="qt-btn-primary">
@@ -153,9 +156,12 @@ export default function ReportPage({
                       className="qt-panel flex w-full items-center justify-between gap-4 p-5 text-left transition hover:border-white/25"
                     >
                       <div>
-                        <p className="text-[1rem] font-medium text-white">{item.role || 'Mock Interview'}</p>
+                        <p className="text-[1rem] font-medium text-white">
+                          {item.role || 'Mock Interview'}
+                        </p>
                         <p className="qt-caption mt-1">
-                          {item.difficulty} · {formatDuration(item.total_duration_sec)} · {item.question_reviews?.length || 0} Qs
+                          {item.difficulty} · {formatDuration(item.total_duration_sec)} ·{' '}
+                          {item.question_reviews?.length || 0} Qs
                         </p>
                       </div>
                       <span className="text-[1.125rem] font-medium tabular-nums text-white">
@@ -178,7 +184,9 @@ export default function ReportPage({
   const confSignals = dimensions.confidence?.signals || {};
   const bodySignals = dimensions.body_language?.signals || {};
   const reviews = Array.isArray(activeReport.question_reviews) ? activeReport.question_reviews : [];
-  const integrityEvents = Array.isArray(activeReport.integrity_events) ? activeReport.integrity_events : [];
+  const integrityEvents = Array.isArray(activeReport.integrity_events)
+    ? activeReport.integrity_events
+    : [];
   const integritySummary = activeReport.integrity_summary || {
     status: integrityEvents.length > 0 ? 'Warnings Logged' : 'Clean Proctored Session',
     total_violations: integrityEvents.length,
@@ -204,7 +212,9 @@ export default function ReportPage({
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="qt-caption">Session complete</p>
-                <h2 id="report-done-title" className="qt-h2 mt-1">Your debrief is ready</h2>
+                <h2 id="report-done-title" className="qt-h2 mt-1">
+                  Your debrief is ready
+                </h2>
               </div>
               <button
                 type="button"
@@ -243,7 +253,9 @@ export default function ReportPage({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="qt-chip">{activeReport.role || 'Mock Interview'}</span>
                 <span className="qt-caption">
-                  {activeReport.difficulty || 'mid'} · {formatDuration(activeReport.total_duration_sec)} · {activeReport.provider || 'offline_fallback'}
+                  {activeReport.difficulty || 'mid'} ·{' '}
+                  {formatDuration(activeReport.total_duration_sec)} ·{' '}
+                  {activeReport.provider || 'offline_fallback'}
                 </span>
               </div>
               <h1 className="qt-display print:text-black">
@@ -274,30 +286,61 @@ export default function ReportPage({
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4 print:hidden">
             <div className="flex flex-wrap items-center gap-2.5">
-              <button type="button" onClick={() => onPracticeAgain?.()} className="qt-btn-primary min-h-[40px]">
+              <button
+                type="button"
+                onClick={() => onPracticeAgain?.()}
+                className="qt-btn-primary min-h-[40px]"
+              >
                 Practice again
               </button>
-              <button type="button" onClick={() => onOpenHistory?.()} className="qt-btn-secondary min-h-[40px]">
+              <button
+                type="button"
+                onClick={() => onOpenHistory?.()}
+                className="qt-btn-secondary min-h-[40px]"
+              >
                 Replay Video
               </button>
               <button
                 type="button"
-                onClick={() => downloadJson(activeReport, `interview-report-${(activeReport.session_id || 'session').slice(0, 8)}.json`)}
+                onClick={() =>
+                  downloadJson(
+                    activeReport,
+                    `interview-report-${(activeReport.session_id || 'session').slice(0, 8)}.json`,
+                  )
+                }
                 className="qt-btn-secondary min-h-[40px]"
               >
                 <Download size={14} aria-hidden="true" /> JSON
               </button>
-              <button type="button" onClick={handleCopySummary} className="qt-btn-secondary min-h-[40px]">
-                {copiedSummary ? <Check size={14} className="text-[#5FD6A8]" aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="qt-btn-secondary min-h-[40px]"
+              >
+                {copiedSummary ? (
+                  <Check size={14} className="text-[#5FD6A8]" aria-hidden="true" />
+                ) : (
+                  <Copy size={14} aria-hidden="true" />
+                )}
                 {copiedSummary ? 'Copied' : 'Copy Summary'}
               </button>
-              <button type="button" onClick={() => window.print()} className="qt-btn-secondary min-h-[40px]">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="qt-btn-secondary min-h-[40px]"
+              >
                 <Printer size={14} aria-hidden="true" /> PDF
               </button>
             </div>
             <div className="flex items-center gap-4">
-              <span className={`inline-flex items-center gap-1.5 text-[12px] ${hasViolations ? 'text-[var(--status-danger)]' : 'text-[var(--status-success)]'}`}>
-                {hasViolations ? <ShieldAlert size={14} aria-hidden="true" /> : <ShieldCheck size={14} aria-hidden="true" />}
+              <span
+                className={`inline-flex items-center gap-1.5 text-[12px] ${hasViolations ? 'text-[var(--status-danger)]' : 'text-[var(--status-success)]'}`}
+              >
+                {hasViolations ? (
+                  <ShieldAlert size={14} aria-hidden="true" />
+                ) : (
+                  <ShieldCheck size={14} aria-hidden="true" />
+                )}
                 {integritySummary.status}
               </span>
               <button
@@ -312,13 +355,18 @@ export default function ReportPage({
 
           {showMethod && (
             <p className="qt-caption mt-3 border-l-2 border-[var(--data-secondary)] pl-3 text-[var(--text-secondary)]">
-              Zero-base grading starts every turn at 0/100. Weights: Technical Depth 35% · Relevance 30% · Confidence 20% · Body Language 15% (auto-reweighted across measured dimensions only).
+              Zero-base grading starts every turn at 0/100. Weights: Technical Depth 35% · Relevance
+              30% · Confidence 20% · Body Language 15% (auto-reweighted across measured dimensions
+              only).
             </p>
           )}
           {integrityEvents.length > 0 && (
             <ul className="mt-3 space-y-1 border-t border-[var(--border-subtle)] pt-2.5">
               {integrityEvents.slice(0, 5).map((ev, i) => (
-                <li key={i} className="qt-caption flex justify-between gap-4 text-[var(--status-danger)]">
+                <li
+                  key={i}
+                  className="qt-caption flex justify-between gap-4 text-[var(--status-danger)]"
+                >
                   <span>{ev.detail}</span>
                   <span className="shrink-0 tabular-nums">{formatDuration(ev.time_sec)}</span>
                 </li>
@@ -328,7 +376,10 @@ export default function ReportPage({
         </header>
 
         {/* Visual Analytics Row: 4-Axis Radar + Turn Trajectory + Signal Gauges */}
-        <section className="grid gap-5 lg:grid-cols-12" aria-label="Visual score charts and signal gauges">
+        <section
+          className="grid gap-5 lg:grid-cols-12"
+          aria-label="Visual score charts and signal gauges"
+        >
           <div className="qt-panel flex flex-col justify-between p-5 lg:col-span-5">
             <div className="mb-1 flex items-baseline justify-between gap-2">
               <h2 className="text-[1rem] font-medium text-white">Dimension profile</h2>
@@ -340,7 +391,9 @@ export default function ReportPage({
           <div className="qt-panel flex flex-col justify-between p-5 lg:col-span-7">
             <div className="mb-1 flex items-baseline justify-between gap-2">
               <h2 className="text-[1rem] font-medium text-white">Turn-by-turn accuracy</h2>
-              <span className="qt-caption">{reviews.length} evaluated turn{reviews.length === 1 ? '' : 's'}</span>
+              <span className="qt-caption">
+                {reviews.length} evaluated turn{reviews.length === 1 ? '' : 's'}
+              </span>
             </div>
             <TurnTrajectoryChart reviews={reviews} />
           </div>
@@ -392,7 +445,9 @@ export default function ReportPage({
         {/* Compact 2x2 Rubric Cards (prose tucked inside expandable details!) */}
         <section aria-labelledby="score-breakdown-heading">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="score-breakdown-heading" className="qt-h2 print:text-black">Dimension highlights</h2>
+            <h2 id="score-breakdown-heading" className="qt-h2 print:text-black">
+              Dimension highlights
+            </h2>
             <p className="qt-caption">Observable practice signals — never judgments of emotion</p>
           </div>
 
@@ -416,8 +471,12 @@ export default function ReportPage({
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h3 className="text-[1rem] font-medium text-white print:text-black">{d.label}</h3>
-                        <p className="qt-caption mt-0.5">{measured ? d.rubric_anchor : 'Not guessed'}</p>
+                        <h3 className="text-[1rem] font-medium text-white print:text-black">
+                          {d.label}
+                        </h3>
+                        <p className="qt-caption mt-0.5">
+                          {measured ? d.rubric_anchor : 'Not guessed'}
+                        </p>
                       </div>
                       <div className="text-right">
                         <p className="flex items-baseline justify-end gap-1">
@@ -427,14 +486,19 @@ export default function ReportPage({
                           {measured && <span className="qt-caption">/100</span>}
                         </p>
                         {delta !== null && (
-                          <p className={`text-[11px] tabular-nums ${delta > 0 ? 'text-[#5FD6A8]' : delta < 0 ? 'text-[#FF8A9B]' : 'text-[#9A97A6]'}`}>
+                          <p
+                            className={`text-[11px] tabular-nums ${delta > 0 ? 'text-[#5FD6A8]' : delta < 0 ? 'text-[#FF8A9B]' : 'text-[#9A97A6]'}`}
+                          >
                             {delta > 0 ? `↑ +${delta}` : delta < 0 ? `↓ ${delta}` : '→ 0'} vs last
                           </p>
                         )}
                       </div>
                     </div>
 
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                    <div
+                      className="h-2 w-full overflow-hidden rounded-full bg-white/10"
+                      aria-hidden="true"
+                    >
                       <div
                         className="h-full rounded-full transition-all duration-700"
                         style={{
@@ -444,11 +508,14 @@ export default function ReportPage({
                       />
                     </div>
 
-                    {signalsText && <p className="qt-caption text-[var(--text-secondary)]">{signalsText}</p>}
+                    {signalsText && (
+                      <p className="qt-caption text-[var(--text-secondary)]">{signalsText}</p>
+                    )}
 
                     {!measured && (
                       <p className="qt-caption text-[var(--status-warning)]">
-                        {d.unmeasured_reason || 'Insufficient signal was captured to score this dimension honestly.'}
+                        {d.unmeasured_reason ||
+                          'Insufficient signal was captured to score this dimension honestly.'}
                       </p>
                     )}
 
@@ -465,11 +532,17 @@ export default function ReportPage({
                         Details &amp; exact scoring math
                       </summary>
                       <div className="mt-3 space-y-2.5">
-                        {d.why_it_mattered && <p className="qt-caption text-[var(--text-secondary)]">{d.why_it_mattered}</p>}
+                        {d.why_it_mattered && (
+                          <p className="qt-caption text-[var(--text-secondary)]">
+                            {d.why_it_mattered}
+                          </p>
+                        )}
                         {evidenceList.length > 0 && (
                           <ul className="list-disc space-y-1 pl-4">
                             {evidenceList.slice(0, 3).map((ev, i) => (
-                              <li key={i} className="qt-caption text-[var(--text-secondary)]">{ev}</li>
+                              <li key={i} className="qt-caption text-[var(--text-secondary)]">
+                                {ev}
+                              </li>
                             ))}
                           </ul>
                         )}
@@ -487,10 +560,14 @@ export default function ReportPage({
                               <tbody className="divide-y divide-[var(--border-subtle)] text-[var(--text-secondary)]">
                                 {formula.map((row, idx) => (
                                   <tr key={idx}>
-                                    <td className="py-1 pr-2 text-white">{row.metric || row.factor}</td>
+                                    <td className="py-1 pr-2 text-white">
+                                      {row.metric || row.factor}
+                                    </td>
                                     <td className="py-1 pr-2 tabular-nums">{row.weight}</td>
                                     <td className="py-1 pr-2 tabular-nums">{row.actual}</td>
-                                    <td className="py-1 text-right tabular-nums text-white">{row.score}</td>
+                                    <td className="py-1 text-right tabular-nums text-white">
+                                      {row.score}
+                                    </td>
                                   </tr>
                                 ))}
                               </tbody>
@@ -510,7 +587,9 @@ export default function ReportPage({
         <section aria-labelledby="qa-review-heading">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 id="qa-review-heading" className="qt-h2 print:text-black">Question-by-question review</h2>
+              <h2 id="qa-review-heading" className="qt-h2 print:text-black">
+                Question-by-question review
+              </h2>
               {reviews.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5 print:hidden">
                   {reviews.map((q, idx) => (
@@ -520,7 +599,9 @@ export default function ReportPage({
                       onClick={() => {
                         setQaFilter('all');
                         setTimeout(() => {
-                          document.getElementById(`question-review-${q.question_id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          document
+                            .getElementById(`question-review-${q.question_id}`)
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         }, 40);
                       }}
                       className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-[#C8C6D2] transition hover:border-[#E1F534]/50 hover:text-white"
@@ -543,7 +624,9 @@ export default function ReportPage({
                   type="button"
                   onClick={() => setQaFilter(id)}
                   className={`rounded-[6px] px-2.5 py-1 transition ${
-                    qaFilter === id ? 'bg-[#E1F534] font-medium text-[#111114]' : 'text-[#9A97A6] hover:text-white'
+                    qaFilter === id
+                      ? 'bg-[#E1F534] font-medium text-[#111114]'
+                      : 'text-[#9A97A6] hover:text-white'
                   }`}
                 >
                   {lbl}
@@ -553,7 +636,9 @@ export default function ReportPage({
           </div>
 
           {reviews.length === 0 ? (
-            <p className="qt-panel qt-body p-6 text-[var(--text-muted)]">No answers were submitted before this session ended.</p>
+            <p className="qt-panel qt-body p-6 text-[var(--text-muted)]">
+              No answers were submitted before this session ended.
+            </p>
           ) : (
             <ol className="space-y-4">
               {reviews
@@ -565,76 +650,101 @@ export default function ReportPage({
                       : true,
                 )
                 .map((q, idx) => {
-                const verdictText = q.correctness_verdict || q.verdict || 'Reviewed';
-                const vLower = String(verdictText).toLowerCase();
-                const isBad = vLower.includes('incorrect') || vLower.includes('off-topic') || vLower.includes('unanswered');
-                const isMid = vLower.includes('partial') || vLower.includes('weak') || vLower.includes('incomplete');
-                const VIcon = isBad ? XCircle : isMid ? AlertTriangle : CheckCircle2;
-                const vColor = isBad
-                  ? 'text-[var(--status-danger)]'
-                  : isMid
-                    ? 'text-[var(--status-warning)]'
-                    : 'text-[var(--status-success)]';
-                const matched = Array.isArray(q.matched_keywords) ? q.matched_keywords : [];
-                const missing = Array.isArray(q.missing_keywords) ? q.missing_keywords : [];
+                  const verdictText = q.correctness_verdict || q.verdict || 'Reviewed';
+                  const vLower = String(verdictText).toLowerCase();
+                  const isBad =
+                    vLower.includes('incorrect') ||
+                    vLower.includes('off-topic') ||
+                    vLower.includes('unanswered');
+                  const isMid =
+                    vLower.includes('partial') ||
+                    vLower.includes('weak') ||
+                    vLower.includes('incomplete');
+                  const VIcon = isBad ? XCircle : isMid ? AlertTriangle : CheckCircle2;
+                  const vColor = isBad
+                    ? 'text-[var(--status-danger)]'
+                    : isMid
+                      ? 'text-[var(--status-warning)]'
+                      : 'text-[var(--status-success)]';
+                  const matched = Array.isArray(q.matched_keywords) ? q.matched_keywords : [];
+                  const missing = Array.isArray(q.missing_keywords) ? q.missing_keywords : [];
 
-                return (
-                  <li key={q.question_id || idx} id={`question-review-${q.question_id}`} className="qt-panel p-6">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[0.75rem] text-[var(--data-secondary)]">{String(idx + 1).padStart(2, '0')}</span>
-                        <span className="qt-caption tabular-nums">{formatDuration(q.timestamp_sec)}</span>
-                      </div>
-                      <p className={`inline-flex items-center gap-1.5 text-[0.95rem] tabular-nums ${vColor}`}>
-                        <VIcon size={15} aria-hidden="true" />
-                        <span className="text-white">{q.score ?? '—'}/100</span>
-                        <span>· {verdictText}</span>
-                      </p>
-                    </div>
-
-                    <div className="mt-4 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-                      <div>
-                        <h3 className="text-[1.0625rem] font-medium leading-[1.4] text-white print:text-black">
-                          {q.question_text}
-                        </h3>
-                        <blockquote className="mt-3 border-l-2 border-[var(--border-strong)] pl-4 qt-body italic">
-                          {q.answer_snippet || q.answer_excerpt || '(No spoken answer captured)'}
-                        </blockquote>
-                      </div>
-
-                      <div className="space-y-2.5 lg:border-l lg:border-[var(--border-subtle)] lg:pl-6">
-                        <p className="qt-body text-[0.95rem]">
-                          <span className="text-white">Verdict note: </span>
-                          {q.evidence_note || q.reason || 'Evaluated against expected concepts.'}
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {matched.map((kw) => (
-                            <span key={`m-${kw}`} className="rounded-md border border-[#5FD6A8]/30 bg-[#5FD6A8]/10 px-2 py-0.5 text-[11px] text-[#5FD6A8]">
-                              ✓ {kw}
-                            </span>
-                          ))}
-                          {missing.map((kw) => (
-                            <span key={`x-${kw}`} className="rounded-md border border-[#FF8A9B]/30 bg-[#FF8A9B]/10 px-2 py-0.5 text-[11px] text-[#FF8A9B]">
-                              ✕ {kw}
-                            </span>
-                          ))}
+                  return (
+                    <li
+                      key={q.question_id || idx}
+                      id={`question-review-${q.question_id}`}
+                      className="qt-panel p-6"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[0.75rem] text-[var(--data-secondary)]">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <span className="qt-caption tabular-nums">
+                            {formatDuration(q.timestamp_sec)}
+                          </span>
                         </div>
-                        {(q.reference_answer || q.ideal_answer_hint) && (
-                          <p className="qt-caption text-[var(--text-secondary)]">
-                            <span className="text-white">Strong outline: </span>
-                            {q.reference_answer || q.ideal_answer_hint}
-                          </p>
-                        )}
-                        {(q.one_fix || q.improvement) && (
-                          <p className="qt-caption text-white">
-                            Improve next: <span className="text-[var(--text-secondary)]">{q.one_fix || q.improvement}</span>
-                          </p>
-                        )}
+                        <p
+                          className={`inline-flex items-center gap-1.5 text-[0.95rem] tabular-nums ${vColor}`}
+                        >
+                          <VIcon size={15} aria-hidden="true" />
+                          <span className="text-white">{q.score ?? '—'}/100</span>
+                          <span>· {verdictText}</span>
+                        </p>
                       </div>
-                    </div>
-                  </li>
-                );
-              })}
+
+                      <div className="mt-4 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+                        <div>
+                          <h3 className="text-[1.0625rem] font-medium leading-[1.4] text-white print:text-black">
+                            {q.question_text}
+                          </h3>
+                          <blockquote className="mt-3 border-l-2 border-[var(--border-strong)] pl-4 qt-body italic">
+                            {q.answer_snippet || q.answer_excerpt || '(No spoken answer captured)'}
+                          </blockquote>
+                        </div>
+
+                        <div className="space-y-2.5 lg:border-l lg:border-[var(--border-subtle)] lg:pl-6">
+                          <p className="qt-body text-[0.95rem]">
+                            <span className="text-white">Verdict note: </span>
+                            {q.evidence_note || q.reason || 'Evaluated against expected concepts.'}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {matched.map((kw) => (
+                              <span
+                                key={`m-${kw}`}
+                                className="rounded-md border border-[#5FD6A8]/30 bg-[#5FD6A8]/10 px-2 py-0.5 text-[11px] text-[#5FD6A8]"
+                              >
+                                ✓ {kw}
+                              </span>
+                            ))}
+                            {missing.map((kw) => (
+                              <span
+                                key={`x-${kw}`}
+                                className="rounded-md border border-[#FF8A9B]/30 bg-[#FF8A9B]/10 px-2 py-0.5 text-[11px] text-[#FF8A9B]"
+                              >
+                                ✕ {kw}
+                              </span>
+                            ))}
+                          </div>
+                          {(q.reference_answer || q.ideal_answer_hint) && (
+                            <p className="qt-caption text-[var(--text-secondary)]">
+                              <span className="text-white">Strong outline: </span>
+                              {q.reference_answer || q.ideal_answer_hint}
+                            </p>
+                          )}
+                          {(q.one_fix || q.improvement) && (
+                            <p className="qt-caption text-white">
+                              Improve next:{' '}
+                              <span className="text-[var(--text-secondary)]">
+                                {q.one_fix || q.improvement}
+                              </span>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
             </ol>
           )}
         </section>

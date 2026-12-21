@@ -2,20 +2,25 @@ import React, { useEffect, useState } from 'react';
 
 function verdictColor(verdict = '') {
   const lower = String(verdict).toLowerCase();
-  if (lower.includes('incorrect') || lower.includes('off-topic') || lower.includes('unanswered')) return '#FF8A9B';
-  if (lower.includes('partial') || lower.includes('weak') || lower.includes('incomplete')) return '#F5B942';
+  if (lower.includes('incorrect') || lower.includes('off-topic') || lower.includes('unanswered'))
+    return '#FF8A9B';
+  if (lower.includes('partial') || lower.includes('weak') || lower.includes('incomplete'))
+    return '#F5B942';
   return '#5FD6A8';
 }
 
 /** Animated Q1 -> Qn score trajectory chart with target line and verdict color markers. */
 export default function TurnTrajectoryChart({ reviews = [] }) {
   const [reveal, setReveal] = useState(() =>
-    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 1 : 0,
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ? 1
+      : 0,
   );
 
   useEffect(() => {
     const reduced =
-      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
       setReveal(1);
       return undefined;
@@ -37,7 +42,9 @@ export default function TurnTrajectoryChart({ reviews = [] }) {
   if (!Array.isArray(reviews) || reviews.length === 0) {
     return (
       <div className="flex h-[220px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-black/25 p-5 text-center">
-        <p className="qt-caption">Submit at least one spoken answer to plot your turn-by-turn trajectory.</p>
+        <p className="qt-caption">
+          Submit at least one spoken answer to plot your turn-by-turn trajectory.
+        </p>
       </div>
     );
   }
@@ -53,10 +60,14 @@ export default function TurnTrajectoryChart({ reviews = [] }) {
 
   const xFor = (i) =>
     reviews.length === 1 ? padL + innerW / 2 : padL + (i / (reviews.length - 1)) * innerW;
-  const yFor = (score) => padT + innerH - (Math.max(0, Math.min(100, Number(score) || 0)) / 100) * innerH;
+  const yFor = (score) =>
+    padT + innerH - (Math.max(0, Math.min(100, Number(score) || 0)) / 100) * innerH;
 
   const linePath = reviews
-    .map((q, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i).toFixed(1)} ${yFor((q.score ?? 0) * reveal).toFixed(1)}`)
+    .map(
+      (q, i) =>
+        `${i === 0 ? 'M' : 'L'} ${xFor(i).toFixed(1)} ${yFor((q.score ?? 0) * reveal).toFixed(1)}`,
+    )
     .join(' ');
   const areaPath =
     reviews.length >= 2
@@ -88,7 +99,13 @@ export default function TurnTrajectoryChart({ reviews = [] }) {
               stroke={tick === 70 ? 'rgba(95,214,168,0.45)' : 'rgba(255,255,255,0.08)'}
               strokeDasharray={tick === 70 ? '4 4' : undefined}
             />
-            <text x={padL - 8} y={yFor(tick) + 4} textAnchor="end" fontSize="10.5" fill={tick === 70 ? '#5FD6A8' : '#9A97A6'}>
+            <text
+              x={padL - 8}
+              y={yFor(tick) + 4}
+              textAnchor="end"
+              fontSize="10.5"
+              fill={tick === 70 ? '#5FD6A8' : '#9A97A6'}
+            >
               {tick}
             </text>
           </g>
@@ -96,7 +113,14 @@ export default function TurnTrajectoryChart({ reviews = [] }) {
 
         {areaPath && <path d={areaPath} fill="url(#turnAreaGrad)" />}
         {reviews.length >= 2 && (
-          <path d={linePath} fill="none" stroke="#E1F534" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d={linePath}
+            fill="none"
+            stroke="#E1F534"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         )}
 
         {reviews.map((q, i) => {
@@ -106,9 +130,23 @@ export default function TurnTrajectoryChart({ reviews = [] }) {
           const color = verdictColor(q.correctness_verdict || q.verdict);
           return (
             <g key={q.question_id || i}>
-              <line x1={cx} y1={padT + innerH} x2={cx} y2={cy} stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
+              <line
+                x1={cx}
+                y1={padT + innerH}
+                x2={cx}
+                y2={cy}
+                stroke="rgba(255,255,255,0.07)"
+                strokeWidth="1"
+              />
               <circle cx={cx} cy={cy} r="5.5" fill={color} stroke="#0b0b0f" strokeWidth="1.5" />
-              <text x={cx} y={Math.max(14, cy - 11)} textAnchor="middle" fontSize="11" fontWeight="500" fill="#F4F4F6">
+              <text
+                x={cx}
+                y={Math.max(14, cy - 11)}
+                textAnchor="middle"
+                fontSize="11"
+                fontWeight="500"
+                fill="#F4F4F6"
+              >
                 {val}
               </text>
               <text x={cx} y={H - 10} textAnchor="middle" fontSize="11" fill="#9A97A6">

@@ -26,14 +26,41 @@ export function countFillers(text) {
  * waits longer instead of cutting the candidate off prematurely.
  */
 export function isTrailingIncomplete(text = '') {
-  const clean = String(text).trim().toLowerCase().replace(/[.,!?;:]+$/, '');
+  const clean = String(text)
+    .trim()
+    .toLowerCase()
+    .replace(/[.,!?;:]+$/, '');
   if (!clean) return false;
   const words = clean.split(/\s+/);
   const last = words[words.length - 1] || '';
   const continuations = new Set([
-    'and', 'or', 'but', 'because', 'so', 'then', 'if', 'when', 'where', 'while',
-    'which', 'that', 'to', 'of', 'in', 'with', 'for', 'the', 'a', 'an', 'um',
-    'uh', 'like', 'well', 'also', 'actually', 'basically',
+    'and',
+    'or',
+    'but',
+    'because',
+    'so',
+    'then',
+    'if',
+    'when',
+    'where',
+    'while',
+    'which',
+    'that',
+    'to',
+    'of',
+    'in',
+    'with',
+    'for',
+    'the',
+    'a',
+    'an',
+    'um',
+    'uh',
+    'like',
+    'well',
+    'also',
+    'actually',
+    'basically',
   ]);
   return continuations.has(last);
 }

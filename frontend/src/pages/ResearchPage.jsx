@@ -51,7 +51,8 @@ const RESEARCH_ARTICLES = [
       'MediaPipe WASM computes gaze, posture, and framing locally inside your browser — zero video uploaded.',
       'Report & History link each metric to exact questions and one concrete next fix.',
     ],
-    takeaway: 'Replay 60 seconds of one saved session and focus on a single habit (e.g., silent pause instead of “um”) before retrying.',
+    takeaway:
+      'Replay 60 seconds of one saved session and focus on a single habit (e.g., silent pause instead of “um”) before retrying.',
   },
   {
     id: 'roediger-2006',
@@ -74,7 +75,8 @@ const RESEARCH_ARTICLES = [
       'Question Prep lives in its own separate page (?view=questions) so live calls remain unspoiled.',
       'Smart follow-ups push you to retrieve trade-offs and measurable outcomes on the fly.',
     ],
-    takeaway: 'Skim tricky concepts inside Questions, close it, then take the live mock call cold to test real spoken recall.',
+    takeaway:
+      'Skim tricky concepts inside Questions, close it, then take the live mock call cold to test real spoken recall.',
   },
   {
     id: 'ericsson-1993',
@@ -96,7 +98,8 @@ const RESEARCH_ARTICLES = [
       'Each review tags Matched vs. Missing expected keywords clearly so gaps are obvious at a glance.',
       'Candidate Profile tracks recurring missed concepts across sessions so you drill what matters most.',
     ],
-    takeaway: 'Before your next call, open Profile and explain your top 3 recurring missed concepts aloud in one crisp sentence each.',
+    takeaway:
+      'Before your next call, open Profile and explain your top 3 recurring missed concepts aloud in one crisp sentence each.',
   },
   {
     id: 'mccarthy-2004',
@@ -117,7 +120,8 @@ const RESEARCH_ARTICLES = [
       'Zero video uploads: webcam processing stays in browser RAM, removing the discomfort of storing video on remote servers.',
       'Observable signal framing: reports never diagnose personality, honesty, or emotion — only pace, fillers, framing, and concept coverage.',
     ],
-    takeaway: 'Start with a 5-minute Junior warm-up purely to normalize hearing your voice aloud before tackling a 20-minute Senior loop.',
+    takeaway:
+      'Start with a 5-minute Junior warm-up purely to normalize hearing your voice aloud before tackling a 20-minute Senior loop.',
   },
   {
     id: 'bandura-1977',
@@ -138,7 +142,8 @@ const RESEARCH_ARTICLES = [
       'Difficulty ladder: progress cleanly from 5-min Junior warm-ups to 10-min Mid and 20-min Senior interviews.',
       'History & Profile plot your real score progression chart so growth is tangible across sessions.',
     ],
-    takeaway: 'Complete 3 short sessions across a week and watch your pace, filler rate, and concept coverage climb together.',
+    takeaway:
+      'Complete 3 short sessions across a week and watch your pace, filler rate, and concept coverage climb together.',
   },
   {
     id: 'zero-base-engine',
@@ -159,22 +164,28 @@ const RESEARCH_ARTICLES = [
       'Live AI mode (Gemini → Groq → OpenRouter): custom resume-grounded plans, contextual follow-ups, semantic grading, and server voice STT.',
       'Offline mode (0 keys): deterministic resume parsing, 7 role banks, metric-aware follow-ups, stem-aware keyword checking, and free Edge neural voices.',
     ],
-    takeaway: 'Upload or paste a free Gemini key in the API Keys panel below whenever you want live LLM follow-ups and server STT backup.',
+    takeaway:
+      'Upload or paste a free Gemini key in the API Keys panel below whenever you want live LLM follow-ups and server STT backup.',
   },
 ];
 
 function parseDotEnvText(raw) {
   const out = {};
-  String(raw || '').split(/\r?\n/).forEach((line) => {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) return;
-    const eq = trimmed.indexOf('=');
-    const key = trimmed.slice(0, eq).trim();
-    const val = trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
-    if (key === 'GEMINI_API_KEY' && val) out.gemini_api_key = val;
-    if (key === 'GROQ_API_KEY' && val) out.groq_api_key = val;
-    if (key === 'OPENROUTER_API_KEY' && val) out.openrouter_api_key = val;
-  });
+  String(raw || '')
+    .split(/\r?\n/)
+    .forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) return;
+      const eq = trimmed.indexOf('=');
+      const key = trimmed.slice(0, eq).trim();
+      const val = trimmed
+        .slice(eq + 1)
+        .trim()
+        .replace(/^["']|["']$/g, '');
+      if (key === 'GEMINI_API_KEY' && val) out.gemini_api_key = val;
+      if (key === 'GROQ_API_KEY' && val) out.groq_api_key = val;
+      if (key === 'OPENROUTER_API_KEY' && val) out.openrouter_api_key = val;
+    });
   return out;
 }
 
@@ -258,8 +269,14 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
     }
     setFeedback(
       found.length
-        ? { kind: 'ok', text: `Loaded ${found.join(', ')} from ${file.name}. Click Save Keys to activate.` }
-        : { kind: 'warn', text: `No GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY found in ${file.name}.` },
+        ? {
+            kind: 'ok',
+            text: `Loaded ${found.join(', ')} from ${file.name}. Click Save Keys to activate.`,
+          }
+        : {
+            kind: 'warn',
+            text: `No GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY found in ${file.name}.`,
+          },
     );
     e.target.value = '';
   };
@@ -278,7 +295,10 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
         });
         return;
       }
-      setFeedback({ kind: 'warn', text: 'Paste at least one API key or upload a .env file first.' });
+      setFeedback({
+        kind: 'warn',
+        text: 'Paste at least one API key or upload a .env file first.',
+      });
       return;
     }
     setSavingKeys(true);
@@ -350,12 +370,20 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
       if (localInfo?.configured || serverInfo?.source === 'browser_session') {
         saveSessionByokKeys({ [provider]: null }, rememberInBrowser);
         refreshLocalSnapshot();
-        getApiKeyStatus().then((r) => setKeyStatus(r)).catch(() => {});
-        setFeedback({ kind: 'ok', text: `Removed your personal ${provider.toUpperCase()} key from this browser.` });
+        getApiKeyStatus()
+          .then((r) => setKeyStatus(r))
+          .catch(() => {});
+        setFeedback({
+          kind: 'ok',
+          text: `Removed your personal ${provider.toUpperCase()} key from this browser.`,
+        });
       } else {
         const res = await saveApiKeys({ clear_provider: provider });
         setKeyStatus(res);
-        setFeedback({ kind: 'ok', text: `Cleared ${provider.toUpperCase()} key from backend/.env.` });
+        setFeedback({
+          kind: 'ok',
+          text: `Cleared ${provider.toUpperCase()} key from backend/.env.`,
+        });
       }
     } catch (err) {
       setFeedback({ kind: 'err', text: err.message || 'Failed to clear key.' });
@@ -424,7 +452,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
           <section className="space-y-4">
             <h2 className="qt-h2">Why it works</h2>
             {selectedArticle.whyItWorks.map((para, i) => (
-              <p key={i} className="qt-body max-w-[65ch]">{para}</p>
+              <p key={i} className="qt-body max-w-[65ch]">
+                {para}
+              </p>
             ))}
           </section>
 
@@ -433,7 +463,11 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
             <ul className="space-y-2.5">
               {selectedArticle.howWeUseIt.map((item, i) => (
                 <li key={i} className="qt-body flex items-start gap-2.5 max-w-[65ch]">
-                  <CheckCircle2 size={17} className="mt-1 shrink-0 text-[var(--status-success)]" aria-hidden="true" />
+                  <CheckCircle2
+                    size={17}
+                    className="mt-1 shrink-0 text-[var(--status-success)]"
+                    aria-hidden="true"
+                  />
                   <span>{item}</span>
                 </li>
               ))}
@@ -441,12 +475,18 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
           </section>
 
           <section className="border-l-2 border-[var(--interactive)] pl-5">
-            <p className="qt-caption uppercase tracking-[0.1em] text-[var(--interactive)]">Practical takeaway</p>
+            <p className="qt-caption uppercase tracking-[0.1em] text-[var(--interactive)]">
+              Practical takeaway
+            </p>
             <p className="qt-body mt-1.5 max-w-[65ch] text-white">{selectedArticle.takeaway}</p>
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-8">
-            <button type="button" onClick={() => setSelectedArticleId(null)} className="qt-btn-secondary">
+            <button
+              type="button"
+              onClick={() => setSelectedArticleId(null)}
+              className="qt-btn-secondary"
+            >
               <ArrowLeft size={15} aria-hidden="true" /> All articles
             </button>
             <button type="button" onClick={() => onNavigate('setup')} className="qt-btn-primary">
@@ -473,12 +513,20 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
               <span className="text-[#A8A4B3]">Transparent by design.</span>
             </h1>
             <p className="qt-body mt-3 max-w-[62ch]">
-              Explore clickable peer-reviewed summaries with conceptual diagrams, and configure optional free-tier API keys directly below without editing files by hand.
+              Explore clickable peer-reviewed summaries with conceptual diagrams, and configure
+              optional free-tier API keys directly below without editing files by hand.
             </p>
           </div>
-          <nav className="flex flex-wrap gap-5 text-[0.875rem] text-[var(--text-muted)]" aria-label="Page sections">
-            <a href="#evidence-papers" className="underline underline-offset-4 hover:text-white">Articles</a>
-            <a href="#api-keys" className="underline underline-offset-4 hover:text-white">API Keys</a>
+          <nav
+            className="flex flex-wrap gap-5 text-[0.875rem] text-[var(--text-muted)]"
+            aria-label="Page sections"
+          >
+            <a href="#evidence-papers" className="underline underline-offset-4 hover:text-white">
+              Articles
+            </a>
+            <a href="#api-keys" className="underline underline-offset-4 hover:text-white">
+              API Keys
+            </a>
           </nav>
         </header>
 
@@ -486,7 +534,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
         <section id="evidence-papers" className="scroll-mt-24">
           <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="qt-h2">Research articles &amp; figures</h2>
-            <span className="qt-caption">Click any card to read the article &amp; view its diagram</span>
+            <span className="qt-caption">
+              Click any card to read the article &amp; view its diagram
+            </span>
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
@@ -546,7 +596,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
               </span>
               <h2 className="qt-h2">Use your own free API key</h2>
               <p className="qt-body max-w-[65ch] text-[0.95rem]">
-                Every user brings their own free key. When you apply your key here, InterviewMate uses <strong>your key solely for your own requests</strong> — it is stored only in your browser and never saved on the shared server or exposed to other visitors.
+                Every user brings their own free key. When you apply your key here, InterviewMate
+                uses <strong>your key solely for your own requests</strong> — it is stored only in
+                your browser and never saved on the shared server or exposed to other visitors.
               </p>
 
               <div className="inline-flex flex-wrap gap-1.5 rounded-[10px] border border-white/10 bg-black/40 p-1">
@@ -577,11 +629,25 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={loadStatus} disabled={checkingBackend} className="qt-btn-secondary min-h-[40px]">
-                <RefreshCw size={14} className={checkingBackend ? 'animate-spin' : ''} aria-hidden="true" />
+              <button
+                type="button"
+                onClick={loadStatus}
+                disabled={checkingBackend}
+                className="qt-btn-secondary min-h-[40px]"
+              >
+                <RefreshCw
+                  size={14}
+                  className={checkingBackend ? 'animate-spin' : ''}
+                  aria-hidden="true"
+                />
                 {checkingBackend ? 'Checking...' : 'Refresh'}
               </button>
-              <button type="button" onClick={handleTestKeys} disabled={testingKeys} className="qt-btn-secondary min-h-[40px] border-[var(--status-success)]/45 text-[var(--status-success)]">
+              <button
+                type="button"
+                onClick={handleTestKeys}
+                disabled={testingKeys}
+                className="qt-btn-secondary min-h-[40px] border-[var(--status-success)]/45 text-[var(--status-success)]"
+              >
                 <ShieldCheck size={14} aria-hidden="true" />
                 {testingKeys ? 'Testing...' : 'Test Live AI'}
               </button>
@@ -613,7 +679,10 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
                     : 'Server Env Var (Render)'
                   : 'Not configured';
               return (
-                <div key={id} className="rounded-xl border border-[var(--border-subtle)] bg-black/35 p-4">
+                <div
+                  key={id}
+                  className="rounded-xl border border-[var(--border-subtle)] bg-black/35 p-4"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[0.9rem] font-medium text-white">{title}</span>
                     {configured && (
@@ -627,7 +696,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
                       </button>
                     )}
                   </div>
-                  <p className={`mt-1.5 text-[12px] font-mono ${configured ? 'text-[var(--status-success)]' : 'text-[var(--text-muted)]'}`}>
+                  <p
+                    className={`mt-1.5 text-[12px] font-mono ${configured ? 'text-[var(--status-success)]' : 'text-[var(--text-muted)]'}`}
+                  >
                     {configured ? `Active ${hint || ''}` : 'Not set'}
                   </p>
                   <p className="mt-1 text-[11px] text-[#C8C6D2]">{locationLabel}</p>
@@ -644,7 +715,11 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
                 Where your real data lives right now
               </span>
               <span className="text-[11px] text-[#9A97A6]">
-                Mode: <strong className="text-white">{runningLocal ? 'Localhost Dev' : 'Deployed (Vercel + Render)'}</strong> · API: <code className="text-[#C8C6D2]">{getApiBaseUrl()}</code>
+                Mode:{' '}
+                <strong className="text-white">
+                  {runningLocal ? 'Localhost Dev' : 'Deployed (Vercel + Render)'}
+                </strong>{' '}
+                · API: <code className="text-[#C8C6D2]">{getApiBaseUrl()}</code>
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -663,7 +738,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
                     <td className="py-2 pr-3 tabular-nums">
                       {Object.values(localByok).filter((x) => x.configured).length} browser key(s)
                     </td>
-                    <td className="py-2 pr-3 text-[#5FD6A8]">Yes (localStorage or sessionStorage)</td>
+                    <td className="py-2 pr-3 text-[#5FD6A8]">
+                      Yes (localStorage or sessionStorage)
+                    </td>
                     <td className="py-2 text-[#9A97A6]">No — passed per request only</td>
                   </tr>
                   <tr>
@@ -674,22 +751,47 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
                   </tr>
                   <tr>
                     <td className="py-2 pr-3 text-white">Account &amp; Profile</td>
-                    <td className="py-2 pr-3">{loadProfile().display_name || 'Anonymous'} ({loadProfile().sessions?.length || 0} sessions)</td>
+                    <td className="py-2 pr-3">
+                      {loadProfile().display_name || 'Anonymous'} (
+                      {loadProfile().sessions?.length || 0} sessions)
+                    </td>
                     <td className="py-2 pr-3 text-[#5FD6A8]">Yes (localStorage)</td>
                     <td className="py-2 text-[#9A97A6]">No (0 saved on server)</td>
                   </tr>
                   <tr>
                     <td className="py-2 pr-3 text-white">Video Recordings (.webm)</td>
-                    <td className="py-2 pr-3 tabular-nums">{vaultStats.videoCount} video(s) · {formatBytes(vaultStats.bytes)}</td>
+                    <td className="py-2 pr-3 tabular-nums">
+                      {vaultStats.videoCount} video(s) · {formatBytes(vaultStats.bytes)}
+                    </td>
                     <td className="py-2 pr-3 text-[#5FD6A8]">Yes (IndexedDB, max 3)</td>
                     <td className="py-2 text-[#9A97A6]">No (0 bytes uploaded)</td>
                   </tr>
                 </tbody>
               </table>
             </div>
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.08] pt-3">
+              {[
+                'Per-User HTTPS BYOK Headers',
+                'X-Frame-Options: DENY',
+                'nosniff · Referrer-Policy',
+                'Per-IP Rate Limiting (429)',
+                'Non-Root Docker Container',
+                '0 Video Bytes Uploaded',
+              ].map((badge) => (
+                <span
+                  key={badge}
+                  className="inline-flex items-center gap-1 rounded-md border border-[#5FD6A8]/25 bg-[#5FD6A8]/[0.07] px-2 py-0.5 text-[11px] text-[#5FD6A8]"
+                >
+                  <ShieldCheck size={11} aria-hidden="true" /> {badge}
+                </span>
+              ))}
+            </div>
           </div>
 
-          <form onSubmit={handleSaveKeys} className="space-y-4 border-t border-[var(--border-subtle)] pt-5">
+          <form
+            onSubmit={handleSaveKeys}
+            className="space-y-4 border-t border-[var(--border-subtle)] pt-5"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="qt-caption">
                 Active chain:{' '}
@@ -719,7 +821,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
 
             <div className="grid gap-4 md:grid-cols-3">
               <div>
-                <label htmlFor="key-gemini" className="qt-caption block">GEMINI_API_KEY</label>
+                <label htmlFor="key-gemini" className="qt-caption block">
+                  GEMINI_API_KEY
+                </label>
                 <input
                   id="key-gemini"
                   type="password"
@@ -731,7 +835,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
                 />
               </div>
               <div>
-                <label htmlFor="key-groq" className="qt-caption block">GROQ_API_KEY (optional)</label>
+                <label htmlFor="key-groq" className="qt-caption block">
+                  GROQ_API_KEY (optional)
+                </label>
                 <input
                   id="key-groq"
                   type="password"
@@ -743,7 +849,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
                 />
               </div>
               <div>
-                <label htmlFor="key-openrouter" className="qt-caption block">OPENROUTER_API_KEY (optional)</label>
+                <label htmlFor="key-openrouter" className="qt-caption block">
+                  OPENROUTER_API_KEY (optional)
+                </label>
                 <input
                   id="key-openrouter"
                   type="password"
@@ -806,12 +914,20 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
         {/* Honest Limitations Strip */}
         <section className="qt-panel flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-[65ch]">
-            <p className="qt-caption uppercase tracking-[0.1em] text-[var(--status-warning)]">Honest Limitations</p>
+            <p className="qt-caption uppercase tracking-[0.1em] text-[var(--status-warning)]">
+              Honest Limitations
+            </p>
             <p className="qt-body mt-1 text-[0.95rem]">
-              Observable practice signals only (pace, fillers, pauses, framing, concept coverage). Never claims to measure emotion, honesty, or personality, and never guarantees hiring outcomes.
+              Observable practice signals only (pace, fillers, pauses, framing, concept coverage).
+              Never claims to measure emotion, honesty, or personality, and never guarantees hiring
+              outcomes.
             </p>
           </div>
-          <button type="button" onClick={() => onNavigate('setup')} className="qt-btn-primary shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('setup')}
+            className="qt-btn-primary shrink-0"
+          >
             Start practice session
           </button>
         </section>
