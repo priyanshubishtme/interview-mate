@@ -32,8 +32,14 @@ def _fallback_next_turn(req: NextTurnRequest) -> NextTurnResponse:
         expected = [k.lower() for k in (current.expected_keywords or [])]
         mentioned = [k for k in expected if re.search(rf"(?<![a-z0-9]){re.escape(k[:4])}", ans_low)]
         missing = [k for k in expected if k not in mentioned]
+        has_metric = bool(re.search(r"\b\d+\s*(%|percent|ms|s|sec|x|users|req|k|m)\b", ans_low))
 
-        if mentioned and missing:
+        if has_metric and missing:
+            spoken = (
+                f"Nice — I noticed you shared a measurable result there. "
+                f"How did you validate that outcome and handle {missing[0]}-related trade-offs?"
+            )
+        elif mentioned and missing:
             spoken = (
                 f"Got it — you touched on {mentioned[0]}. "
                 f"How did you think about {missing[0]}"
@@ -59,10 +65,13 @@ def _fallback_next_turn(req: NextTurnRequest) -> NextTurnResponse:
     next_idx = idx + 1
     if next_idx < len(req.plan):
         nxt = req.plan[next_idx]
+        has_metric = bool(re.search(r"\b\d+\s*(%|percent|ms|s|sec|x|users|req|k|m)\b", ans_low))
         if answer_words < 4:
-            ack = "Okay, no problem — let's move to the next one. "
+            ack = "Okay, no problem — let's move ahead. "
+        elif has_metric:
+            ack = "Good concrete numbers — thank you. "
         elif answer_words >= 20:
-            ack = "Thanks for walking me through that. "
+            ack = "Thanks for walking me through that clearly. "
         else:
             ack = "Got it, thank you. "
         return NextTurnResponse(

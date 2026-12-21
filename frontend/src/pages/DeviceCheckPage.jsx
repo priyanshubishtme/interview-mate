@@ -312,14 +312,9 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   };
 
   return (
-    <main
-      className="min-h-screen px-5 pb-12 pt-20 text-white"
-      style={{
-        background:
-          'radial-gradient(ellipse 65% 45% at 50% 0%, rgba(203,166,232,0.10) 0%, transparent 65%), #000000',
-      }}
-    >
-      <div className="mx-auto max-w-6xl">
+    <main className="qt-page overflow-x-clip px-5 pb-12 pt-24 text-white">
+      <div className="film-grain pointer-events-none fixed inset-0" />
+      <div className="relative z-10 mx-auto max-w-6xl">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">

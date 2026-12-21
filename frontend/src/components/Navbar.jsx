@@ -96,44 +96,32 @@ export default function Navbar({
           <span className="text-[12px] text-white/90">{meta.label}</span>
         </div>
 
-        {/* Clean merged nav links: Showcase · Report · History */}
-        <div className="hidden items-center gap-4 md:flex">
-          <span className="h-3.5 w-px bg-white/15" />
-          <button
-            type="button"
-            onClick={jumpToShowcase}
-            className="text-[#D4D0DC] transition hover:text-white"
-          >
-            Showcase
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('questions')}
-            className={`transition hover:text-white ${route === 'questions' ? 'text-white' : 'text-[#D4D0DC]'}`}
-          >
-            Questions
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('report')}
-            className={`transition hover:text-white ${route === 'report' ? 'text-white' : 'text-[#D4D0DC]'}`}
-          >
-            Report
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('history')}
-            className={`transition hover:text-white ${route === 'history' ? 'text-white' : 'text-[#D4D0DC]'}`}
-          >
-            History
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('research')}
-            className={`transition hover:text-white ${route === 'research' ? 'text-white' : 'text-[#D4D0DC]'}`}
-          >
-            Research
-          </button>
+        {/* Clean nav links: Showcase · Questions · Report · History · Research */}
+        <div className="hidden items-center gap-1 md:flex">
+          <span className="mr-2 h-3.5 w-px bg-white/15" />
+          {[
+            ['showcase', 'Showcase', jumpToShowcase],
+            ['questions', 'Questions', () => onNavigate('questions')],
+            ['report', 'Report', () => onNavigate('report')],
+            ['history', 'History', () => onNavigate('history')],
+            ['research', 'Research', () => onNavigate('research')],
+          ].map(([key, label, fn]) => {
+            const active = key === 'showcase' ? route === 'landing' : route === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={fn}
+                className={`rounded-[7px] px-2.5 py-1 text-[12px] transition ${
+                  active
+                    ? 'bg-white/12 font-medium text-white'
+                    : 'text-[#C8C5D4] hover:bg-white/[0.06] hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Mobile menu button */}
@@ -151,8 +139,8 @@ export default function Navbar({
           <button
             type="button"
             onClick={() => onNavigate('setup')}
-            className={`hidden rounded-[8px] px-2.5 py-1 transition hover:bg-white/10 hover:text-white sm:inline-block ${
-              route === 'setup' ? 'text-white' : 'text-[#D4D0DC]'
+            className={`hidden rounded-[7px] px-2.5 py-1 text-[12px] transition hover:bg-white/10 hover:text-white sm:inline-block ${
+              route === 'setup' ? 'bg-white/12 font-medium text-white' : 'text-[#C8C5D4]'
             }`}
           >
             Setup

@@ -408,7 +408,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
             <div
               ref={heroCopyRef}
-              className="gpu-layer absolute bottom-8 left-8 z-20 max-w-lg space-y-3 rounded-[20px] bg-black/55 p-5 backdrop-blur-md sm:bottom-10 sm:left-10"
+              className="gpu-layer absolute bottom-8 left-8 z-20 max-w-lg space-y-3.5 rounded-[22px] border border-white/10 bg-black/60 p-5 shadow-[0_24px_64px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:bottom-10 sm:left-10"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
@@ -874,7 +874,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'What happens if my browser blocks microphone SpeechRecognition or fullscreen exits?',
-    a: 'InterviewMate uses continuous Web Speech Recognition so you can speak naturally without pressing keys. If speech recognition is unavailable or blocked on a browser, an emergency text response bar unlocks automatically. Exiting fullscreen pauses cleanly with a one-click re-enter prompt so you never lose your session.',
+    a: 'InterviewMate runs in pure voice-only mode using continuous Web Speech Recognition plus live voice transmit. If a browser blocks speech recognition, you get a one-click Retry Mic control — and with GEMINI_API_KEY or GROQ_API_KEY configured in backend/.env, your spoken audio transmits automatically to server transcription (/api/stt). Exiting fullscreen pauses cleanly with a one-click re-enter prompt.',
   },
 ];
 
@@ -1048,7 +1048,12 @@ function SiteFooter({ onNavigate }) {
               <ul className="mt-3 space-y-2.5 text-[#D6D2E0]">
                 <li>
                   <button type="button" onClick={() => onNavigate('setup')} className="hover:text-[#E1F534]">
-                    Setup & Resume
+                    Setup &amp; Resume
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => onNavigate('questions')} className="hover:text-[#E1F534]">
+                    Question Prep Sheet
                   </button>
                 </li>
                 <li>

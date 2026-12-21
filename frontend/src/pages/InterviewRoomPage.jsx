@@ -122,9 +122,6 @@ export default function InterviewRoomPage({
   const [voiceLoading, setVoiceLoading] = useState(false);
   const [voiceProvider, setVoiceProvider] = useState('');
   const [audioBlockedFn, setAudioBlockedFn] = useState(null);
-  const [manualTypeMode, setManualTypeMode] = useState(false);
-  const manualTypeModeRef = useRef(false);
-  manualTypeModeRef.current = manualTypeMode;
   const [bannerError, setBannerError] = useState(null);
   const [cameraError, setCameraError] = useState('');
   const [isRecordingLocal, setIsRecordingLocal] = useState(false);
@@ -366,7 +363,6 @@ export default function InterviewRoomPage({
     setFinalAnswer('');
     setInterimText('');
     setFallbackTypedText('');
-    setManualTypeMode(false);
     setSilenceSec(0);
     setAutoSendCountdown(null);
     autoSendPausedRef.current = false;
@@ -414,11 +410,11 @@ export default function InterviewRoomPage({
             sttDisabledRef.current = true;
             setSttBlocked(true);
             if (ev.error === 'not-allowed') {
-              setSttNotice('Microphone speech permission blocked — allow mic or type below.');
+              setSttNotice('Microphone permission blocked — allow microphone access in your browser bar, then click Retry Mic.');
             } else if (ev.error === 'network') {
-              setSttNotice('Browser speech-to-text service unreachable (common in Brave/offline) — type below or use Chrome/Edge.');
+              setSttNotice('Speech service unreachable — use Chrome/Edge or configure GEMINI_API_KEY/GROQ_API_KEY for server voice transmit.');
             } else if (sttFallbackEnabledRef.current && streamRef.current?.getAudioTracks().length) {
-              setSttNotice('Live captions unavailable — recording spoken audio for automatic AI transcription.');
+              setSttNotice('Live captions unavailable — transmitting spoken audio to server transcription when you finish.');
               try {
                 const cloned = new MediaStream(streamRef.current.getAudioTracks().map((t) => t.clone()));
                 turnAudioChunksRef.current = [];
@@ -433,7 +429,7 @@ export default function InterviewRoomPage({
                 // ignore
               }
             } else {
-              setSttNotice('Browser speech-to-text unavailable — enter your answer below.');
+              setSttNotice('Browser speech-to-text unavailable — open this call in Chrome/Edge or add GEMINI_API_KEY in backend/.env for server voice transcription.');
             }
           };
 
@@ -458,10 +454,9 @@ export default function InterviewRoomPage({
           try {
             rec.start();
           } catch {
-            // InvalidStateError / busy mic — gracefully offer manual input instead of crashing silently
             sttDisabledRef.current = true;
             setSttBlocked(true);
-            setSttNotice('Browser voice recognition could not start — type your response below or click Retry Mic.');
+            setSttNotice('Voice recognition could not start — click Retry Mic or open in Chrome/Edge.');
           }
         };
 
@@ -474,7 +469,7 @@ export default function InterviewRoomPage({
 
     setSttBlocked(true);
     if (sttFallbackEnabledRef.current && streamRef.current?.getAudioTracks().length) {
-      setSttNotice('Speak aloud — audio will transcribe automatically when you finish this turn.');
+      setSttNotice('Voice transmit active — your audio is transcribed on the server when you click Finish Answer.');
       try {
         const cloned = new MediaStream(streamRef.current.getAudioTracks().map((t) => t.clone()));
         turnAudioChunksRef.current = [];
@@ -489,7 +484,7 @@ export default function InterviewRoomPage({
         // ignore
       }
     } else {
-      setSttNotice('Browser speech-to-text unavailable here — enter your answer below.');
+      setSttNotice('Voice-only mode requires Chrome/Edge live captions or a backend GEMINI_API_KEY / GROQ_API_KEY for server voice transcription.');
     }
   }, [stopListening]);
 
@@ -793,12 +788,16 @@ export default function InterviewRoomPage({
             const idleSec = speechTrackerRef.current.pushLevel(rms);
             if (phaseRef.current === 'listening') {
               setSilenceSec(Math.floor(idleSec));
-              // Detect real spoken mic audio with ZERO transcribed words -> auto-reveal Type Answer!
-              if (!sttBlockedRef.current && !manualTypeModeRef.current && !liveSpokenRef.current && rms > 0.025) {
+              // Detect real spoken mic audio with ZERO transcribed words -> notify user cleanly (voice-only!)
+              if (!sttBlockedRef.current && !liveSpokenRef.current && rms > 0.025) {
                 voicedNoWordsFramesRef.current += 1;
                 if (voicedNoWordsFramesRef.current >= 140) {
                   setSttBlocked(true);
-                  setSttNotice('Mic hears audio, but browser speech-to-text returned no words — try Chrome/Edge or type below.');
+                  setSttNotice(
+                    sttFallbackEnabledRef.current
+                      ? 'Live captions stalled — recording your spoken voice for server transcription.'
+                      : 'Mic hears audio, but browser speech-to-text returned no words. Click Retry Mic or use Chrome/Edge.',
+                  );
                 }
               }
               // Smart VAD + semantic continuation auto-endpointing (hands-free voice mode only)
@@ -806,7 +805,6 @@ export default function InterviewRoomPage({
                 autoSendEnabledRef.current &&
                 !autoSendPausedRef.current &&
                 !sttBlockedRef.current &&
-                !manualTypeModeRef.current &&
                 !proctorLockedRef.current
               ) {
                 const spokenNow = liveSpokenRef.current;
@@ -1327,27 +1325,14 @@ export default function InterviewRoomPage({
             )}
 
             {phase === 'listening' && (
-              <div className="glass-hud w-full max-w-2xl space-y-2.5 rounded-[18px] px-4 py-3.5">
+              <div className="glass-hud w-full max-w-2xl space-y-2.5 rounded-[20px] px-4 py-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <p className="line-clamp-2 text-[13px] leading-snug text-[#C8C6D2]">{currentQuestion}</p>
                   <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (manualTypeMode) {
-                          setManualTypeMode(false);
-                          sttDisabledRef.current = false;
-                          setSttBlocked(!isSpeechRecognitionSupported());
-                          startListening();
-                        } else {
-                          setManualTypeMode(true);
-                        }
-                      }}
-                      className="rounded-md border border-white/20 px-2.5 py-1 text-[12px] text-[#E4E2EC] transition hover:bg-white/10"
-                    >
-                      {manualTypeMode ? 'Use Mic' : 'Type Answer'}
-                    </button>
-                    {!sttBlocked && !manualTypeMode && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#5FD6A8]/25 bg-[#5FD6A8]/10 px-2 py-0.5 text-[11px] text-[#5FD6A8]">
+                      {sttFallbackEnabledRef.current && sttBlocked ? 'Voice Transmit · Server STT' : 'Voice Live'}
+                    </span>
+                    {!sttBlocked && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1355,7 +1340,7 @@ export default function InterviewRoomPage({
                           setAutoSendCountdown(null);
                         }}
                         title="Automatically advance after you finish speaking and pause"
-                        className={`shrink-0 rounded-md border px-2.5 py-1 text-[12px] transition ${
+                        className={`shrink-0 rounded-md border px-2.5 py-0.5 text-[11px] transition ${
                           autoSendEnabled
                             ? 'border-[#5FD6A8]/45 bg-[#5FD6A8]/12 text-[#5FD6A8]'
                             : 'border-white/20 bg-white/5 text-[#C8C6D2]'
@@ -1409,28 +1394,33 @@ export default function InterviewRoomPage({
                     </span>
                   </div>
 
-                  {sttBlocked || manualTypeMode ? (
-                    <input
-                      type="text"
-                      value={fallbackTypedText}
-                      disabled={Boolean(proctorLock)}
-                      onChange={(e) => setFallbackTypedText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && fallbackTypedText.trim()) {
-                          e.preventDefault();
-                          handleSubmitAnswer();
-                        }
-                      }}
-                      placeholder={sttNotice || 'Type your answer and press Enter or Finish Answer...'}
-                      className="min-w-[200px] flex-1 rounded-lg border border-white/20 bg-black/60 px-3.5 py-2 text-[15px] text-white placeholder:text-[#9A97A6] focus:border-[#E1F534] focus:outline-none"
-                    />
+                  {sttBlocked ? (
+                    <div className="flex min-w-[200px] flex-1 flex-wrap items-center justify-between gap-2 text-[13px]">
+                      <span className="leading-snug text-amber-200">
+                        {sttNotice || 'Speak aloud — transmitting voice.'}
+                      </span>
+                      {isSpeechRecognitionSupported() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sttDisabledRef.current = false;
+                            setSttBlocked(false);
+                            setSttNotice('');
+                            startListening();
+                          }}
+                          className="shrink-0 rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-[11.5px] text-white hover:bg-white/20"
+                        >
+                          Retry Mic
+                        </button>
+                      )}
+                    </div>
                   ) : (
                     <div className="min-w-[180px] flex-1 break-words line-clamp-3 text-[15px] leading-snug text-white">
                       {liveSpoken || (
                         <span className="text-[#9A97A6]">
                           {silenceSec >= 8
-                            ? 'No words transcribed yet — click Type Answer if your browser blocks speech recognition.'
-                            : 'Listening to your voice — speak naturally, pause when done...'}
+                            ? 'Listening — take your time and speak clearly whenever you are ready...'
+                            : 'Voice transmit live — speak your answer naturally, pause when done...'}
                         </span>
                       )}
                     </div>
