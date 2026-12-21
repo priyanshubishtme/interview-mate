@@ -169,11 +169,12 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
     let lastTime = performance.now();
 
     const applyFrame = (p) => {
-      const shrink = easeInOut((p - 0.10) / 0.13);
-      const expand = easeInOut((p - 0.43) / 0.12);
-      const dissolve = p < 0.76 ? clamp((p - 0.68) / 0.08) : 0;
-      const reform = p >= 0.76 ? 1 - easeOut((p - 0.76) / 0.12) : 0;
-      const mirror = p >= 0.75 ? 1 : 0;
+      // Snappy 460vh keyframes — every scroll notch reveals clear motion!
+      const shrink = easeInOut((p - 0.08) / 0.14);
+      const expand = easeInOut((p - 0.42) / 0.13);
+      const dissolve = p < 0.73 ? clamp((p - 0.65) / 0.08) : 0;
+      const reform = p >= 0.73 ? 1 - easeOut((p - 0.73) / 0.12) : 0;
+      const mirror = p >= 0.72 ? 1 : 0;
 
       scrollStateRef.current.zoomProgress = expand * 0.92;
       scrollStateRef.current.shiftX = expand * (-0.54 + mirror * 1.18);
@@ -197,7 +198,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         panelRingRef.current.style.borderRadius = `${radius}px`;
       }
 
-      const heroFade = 1 - easeOut((p - 0.04) / 0.09);
+      const heroFade = 1 - easeOut((p - 0.02) / 0.09);
       if (heroTitleRef.current) {
         heroTitleRef.current.style.opacity = heroFade.toFixed(3);
         heroTitleRef.current.style.transform = `translate3d(0, ${(1 - heroFade) * -32}px, 0)`;
@@ -211,7 +212,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         scrollHintRef.current.style.opacity = clamp(1 - p * 16).toFixed(3);
       }
 
-      const showcaseOp = easeOut((p - 0.17) / 0.06) * (1 - easeOut((p - 0.40) / 0.06));
+      const showcaseOp = easeOut((p - 0.16) / 0.06) * (1 - easeOut((p - 0.39) / 0.06));
       if (showcaseTitleRef.current) {
         showcaseTitleRef.current.style.opacity = showcaseOp.toFixed(3);
         showcaseTitleRef.current.style.transform = `translate3d(0, ${(1 - showcaseOp) * 14}px, 0)`;
@@ -228,20 +229,20 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         el.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       };
 
-      setFloat(floatLeftRef.current, 0.18, -1, 0);
-      setFloat(floatTopRightRef.current, 0.19, 1, -0.35);
-      setFloat(floatChartRef.current, 0.20, 1, 0);
-      setFloat(floatToastRef.current, 0.22, 1, 0.4);
+      setFloat(floatLeftRef.current, 0.17, -1, 0);
+      setFloat(floatTopRightRef.current, 0.18, 1, -0.35);
+      setFloat(floatChartRef.current, 0.19, 1, 0);
+      setFloat(floatToastRef.current, 0.21, 1, 0.4);
 
       if (floatInputRef.current) {
-        const enter = easeOut((p - 0.21) / 0.05);
+        const enter = easeOut((p - 0.20) / 0.05);
         const op = enter * outOp;
         floatInputRef.current.style.opacity = op.toFixed(3);
         floatInputRef.current.style.transform = `translate3d(-50%, ${(1 - enter) * 18 + drift * 0.7}px, 0)`;
         floatInputRef.current.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       }
 
-      const barGrowth = easeOut((p - 0.20) / 0.09);
+      const barGrowth = easeOut((p - 0.19) / 0.09);
       const barTargets = [38, 48, 55, 62, 70, 78, 90];
       barRefs.current.forEach((bar, i) => {
         if (bar) {
@@ -249,14 +250,14 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         }
       });
 
-      const featAOp = easeOut((p - 0.51) / 0.07) * (1 - easeOut((p - 0.67) / 0.06));
+      const featAOp = easeOut((p - 0.49) / 0.07) * (1 - easeOut((p - 0.65) / 0.06));
       if (featureARef.current) {
         featureARef.current.style.opacity = featAOp.toFixed(3);
         featureARef.current.style.transform = `translate3d(0, calc(-50% + ${(1 - featAOp) * 24}px), 0)`;
         featureARef.current.style.pointerEvents = featAOp > 0.25 ? 'auto' : 'none';
       }
 
-      const featBOp = easeOut((p - 0.78) / 0.07);
+      const featBOp = easeOut((p - 0.75) / 0.07);
       if (featureBRef.current) {
         featureBRef.current.style.opacity = featBOp.toFixed(3);
         featureBRef.current.style.transform = `translate3d(0, calc(-50% + ${(1 - featBOp) * 24}px), 0)`;
@@ -323,7 +324,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
   return (
     <div className="bg-black text-white">
-      <div ref={trackRef} className="relative" style={{ height: '620vh' }}>
+      <div ref={trackRef} className="relative" style={{ height: '440vh' }}>
         <div
           ref={stageRef}
           className="sticky top-0 h-screen w-full overflow-hidden transition-colors duration-300"
@@ -682,8 +683,72 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             <span>Scroll to explore</span>
             <span className="inline-block h-6 w-px bg-gradient-to-b from-[#E1F534] to-transparent" />
           </div>
+
+          {/* Clickable Chapter Progress Rail */}
+          <div className="fixed right-5 top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-2.5 lg:flex">
+            {[
+              [0.0, 'Hero'],
+              [0.27, 'Showcase'],
+              [0.57, 'Resume AI'],
+              [0.85, 'Scoring'],
+            ].map(([frac, title]) => (
+              <button
+                key={title}
+                type="button"
+                title={title}
+                onClick={() => {
+                  const el = trackRef.current;
+                  if (!el) return;
+                  const y = el.offsetTop + (el.offsetHeight - window.innerHeight) * frac;
+                  window.scrollTo({ top: y, behavior: 'smooth' });
+                }}
+                className="group flex items-center justify-end gap-2"
+              >
+                <span className="rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-[#A8A4B3] opacity-0 transition group-hover:opacity-100">
+                  {title}
+                </span>
+                <span className="h-2 w-2 rounded-full bg-white/30 transition group-hover:scale-125 group-hover:bg-[#E1F534]" />
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+
+      {/* Rich Structured Architectural Sections Below Scroll Story for Smooth Continuous Exploration */}
+      <section className="border-t border-white/10 bg-[#07060b] px-6 py-20 text-white">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-12 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px]">How It Works</span>
+              <h2 className="mt-3 text-[clamp(28px,3.6vw,42px)] font-normal leading-[1.1] tracking-[-0.03em]">
+                <span className="block text-white">Four calm steps.</span>
+                <span className="block text-[#A8A4B3]">Built like a real video interview.</span>
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('setup')}
+              className="inline-flex items-center gap-2 rounded-[8px] bg-[#E1F534] px-4 py-2.5 text-[13px] font-medium text-[#111114]"
+            >
+              Start Setup <ArrowUpRight size={15} />
+            </button>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ['01', 'Upload Resume', 'Extract real skills & projects with zero invented claims.'],
+              ['02', 'Device & Audio Check', 'Live mic waveform, speaker chime, lighting & face framing gate.'],
+              ['03', 'Full-Screen Call', 'Female/male 3D pixel interviewer speaks aloud with live captions.'],
+              ['04', 'Report & Local Video', 'Rubric scores, timestamps, concrete fixes, and local IndexedDB replay.'],
+            ].map(([num, title, desc]) => (
+              <div key={num} className="dark-card space-y-2 p-5">
+                <span className="text-[12px] font-medium tabular-nums text-[#E1F534]">{num}</span>
+                <h3 className="text-[16px] font-medium text-white">{title}</h3>
+                <p className="text-[13px] leading-relaxed text-[#A8A4B3]">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <SiteFooter onNavigate={onNavigate} />
     </div>

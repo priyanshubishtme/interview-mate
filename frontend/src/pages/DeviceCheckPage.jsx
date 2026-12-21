@@ -443,7 +443,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                 <div>
                   <p className="text-[13px] font-medium text-white">Local Session Recording</p>
                   <p className="mt-0.5 text-[11px] text-[#A8A4B3]">
-                    Captures Screen + Camera PiP + Mic locally (keeps 1 latest video; auto-deletes old).
+                    Captures AI Interviewer + Your Camera + Audio in one local `.webm` without leaving fullscreen.
                   </p>
                 </div>
                 <div className="flex rounded-[8px] bg-[#0b0b0e] p-0.5 text-[12px]">

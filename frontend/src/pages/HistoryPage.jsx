@@ -197,7 +197,7 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
                     <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#A19DAA]">
                       <span>
                         {s.has_video
-                          ? `${s.recording_type === 'screen' ? 'Screen' : 'Camera'} · ${formatBytes(s.video_size_bytes)}`
+                          ? `${s.recording_type === 'studio_composite' ? 'Studio Video' : s.recording_type === 'screen' ? 'Screen' : 'Camera'} · ${formatBytes(s.video_size_bytes)}`
                           : 'Transcript only'}
                       </span>
                       <button

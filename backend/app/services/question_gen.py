@@ -226,4 +226,4 @@ async def create_question_plan(
 
     fallback = _fallback_questions(config, resume)
     notice = error or "Using grounded offline question plan because no live LLM responded."
-    return fallback, f"Welcome! Let's jump into your {config.role} mock interview.", "offline_fallback", True, notice
+    return fallback, "Hi, glad you could join.", "offline_fallback", True, notice

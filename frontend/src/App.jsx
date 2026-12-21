@@ -48,12 +48,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-black text-white">
-      <Navbar
-        route={route}
-        onNavigate={navigate}
-        status={status}
-        interviewMeta={route === 'interview' ? interviewMeta : null}
-      />
+      {route !== 'interview' && (
+        <Navbar
+          route={route}
+          onNavigate={navigate}
+          status={status}
+          interviewMeta={null}
+        />
+      )}
 
       {route === 'landing' && (
         <LandingPage onNavigate={navigate} onStatusChange={setStatus} />

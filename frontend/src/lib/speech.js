@@ -8,20 +8,21 @@ export function isSpeechRecognitionSupported() {
 }
 
 /**
- * Bulletproof audio speaker using backend edge-tts (with WordBoundary lip-sync timings)
- * + automatic browser SpeechSynthesis fallback.
- * Includes guaranteed completion safety timers so an interview can NEVER freeze in 'speaking'.
+ * StrictMode-safe audio speaker:
+ * - Uses monotonic run tokens so double-mount cleanup NEVER stalls a new speak() call.
+ * - Uses 6.5s timeout on edge-tts so slow network falls back immediately to local speechSynthesis.
+ * - Optionally routes edge-tts audio into a MediaStreamAudioDestinationNode for local recording mix.
  */
 export function createSpeaker() {
+  let runToken = 0;
   let audioEl = null;
   let audioCtx = null;
   let rafId = null;
   let safetyTimer = null;
-  let cancelled = false;
-  let finishCallback = null;
+  let activeResolve = null;
 
   function stop(onMouthUpdate) {
-    cancelled = true;
+    runToken += 1;
     if (safetyTimer) {
       clearTimeout(safetyTimer);
       safetyTimer = null;
@@ -32,6 +33,8 @@ export function createSpeaker() {
     }
     if (audioEl) {
       try {
+        audioEl.onended = null;
+        audioEl.onerror = null;
         audioEl.pause();
         audioEl.src = '';
       } catch {
@@ -43,22 +46,42 @@ export function createSpeaker() {
       window.speechSynthesis.cancel();
     }
     if (onMouthUpdate) onMouthUpdate(0);
-    if (finishCallback) {
-      const cb = finishCallback;
-      finishCallback = null;
-      cb();
+    if (activeResolve) {
+      const r = activeResolve;
+      activeResolve = null;
+      r({ interrupted: true });
     }
   }
 
-  async function speak(text, { voice, onStart, onMouthUpdate, onEnd, onProvider } = {}) {
+  async function speak(text, { voice, mixDest = null, onStart, onMouthUpdate, onEnd, onProvider } = {}) {
     stop(onMouthUpdate);
-    cancelled = false;
+    const myToken = runToken;
     if (onStart) onStart();
 
-    // 1. Try neural edge-tts with exact WordBoundary timings
+    const finishNormally = () => {
+      if (myToken !== runToken) return;
+      if (safetyTimer) {
+        clearTimeout(safetyTimer);
+        safetyTimer = null;
+      }
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (onMouthUpdate) onMouthUpdate(0);
+      const r = activeResolve;
+      activeResolve = null;
+      if (onEnd) onEnd();
+      if (r) r({ interrupted: false });
+    };
+
+    // 1. Try neural edge-tts with a crisp 6.5s timeout so it NEVER lags
     try {
-      const tts = await synthesizeTTS(text, voice);
-      if (cancelled) return;
+      const tts = await Promise.race([
+        synthesizeTTS(text, voice),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('TTS timeout')), 6500)),
+      ]);
+      if (myToken !== runToken) return { interrupted: true };
       if (onProvider) onProvider(`edge-tts (${tts.voice})`);
 
       const bin = atob(tts.audio_base64);
@@ -67,62 +90,60 @@ export function createSpeaker() {
       const blob = new Blob([bytes], { type: tts.mime_type || 'audio/mpeg' });
       const url = URL.createObjectURL(blob);
 
-      audioEl = new Audio(url);
+      const el = new Audio(url);
+      audioEl = el;
       let analyser = null;
       let freqData = null;
 
       try {
         audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') {
-          await Promise.race([
-            audioCtx.resume(),
-            new Promise((r) => setTimeout(r, 350)),
-          ]);
+          await Promise.race([audioCtx.resume(), new Promise((r) => setTimeout(r, 250))]);
         }
-        const source = audioCtx.createMediaElementSource(audioEl);
-        analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 256;
-        freqData = new Uint8Array(analyser.frequencyBinCount);
-        source.connect(analyser);
-        analyser.connect(audioCtx.destination);
+        if (myToken !== runToken) {
+          URL.revokeObjectURL(url);
+          return { interrupted: true };
+        }
+        // CRITICAL: Only attach WebAudio MediaElementSource if AudioContext is actually RUNNING!
+        // Attaching to a 'suspended' AudioContext freezes <audio>.currentTime and stops playback/onended!
+        if (audioCtx.state === 'running') {
+          const source = audioCtx.createMediaElementSource(el);
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          freqData = new Uint8Array(analyser.frequencyBinCount);
+          source.connect(analyser);
+          analyser.connect(audioCtx.destination);
+          if (mixDest && mixDest.context === audioCtx) {
+            source.connect(mixDest);
+          }
+        }
       } catch {
-        // Play natively without Web Audio if AudioContext fails
+        // Native audio playback fallback
       }
 
       const words = Array.isArray(tts.words) ? tts.words : [];
-      const estDurationMs = Math.max(
-        4000,
-        (words.length > 0 ? (words[words.length - 1].end + 2.5) * 1000 : text.split(/\s+/).length * 480 + 2500),
+      const estMs = Math.max(
+        3500,
+        Math.min(
+          26000,
+          words.length > 0 ? (words[words.length - 1].end + 2.2) * 1000 : text.split(/\s+/).length * 460 + 2500,
+        ),
       );
 
       return await new Promise((resolve) => {
-        let done = false;
-        const cleanup = () => {
-          if (done) return;
-          done = true;
-          finishCallback = null;
-          if (safetyTimer) {
-            clearTimeout(safetyTimer);
-            safetyTimer = null;
-          }
-          if (rafId) {
-            cancelAnimationFrame(rafId);
-            rafId = null;
-          }
+        activeResolve = resolve;
+        const done = () => {
           URL.revokeObjectURL(url);
-          if (onMouthUpdate) onMouthUpdate(0);
-          if (onEnd) onEnd();
-          resolve();
+          finishNormally();
         };
 
-        finishCallback = cleanup;
-        safetyTimer = setTimeout(cleanup, estDurationMs + 3000);
-        audioEl.onended = cleanup;
-        audioEl.onerror = cleanup;
+        safetyTimer = setTimeout(done, estMs);
+        el.onended = done;
+        el.onerror = done;
 
         const tick = () => {
-          if (cancelled || done || !audioEl) return;
-          const t = audioEl.currentTime;
+          if (myToken !== runToken || !audioEl) return;
+          const t = el.currentTime;
           let energy = 0;
 
           if (analyser && freqData) {
@@ -130,7 +151,7 @@ export function createSpeaker() {
             let sum = 0;
             const limit = Math.min(freqData.length, 32);
             for (let i = 2; i < limit; i++) sum += freqData[i];
-            energy = Math.min(1, sum / (limit * 110));
+            energy = Math.min(1, sum / (limit * 105));
           }
 
           let wordBoost = 0;
@@ -144,48 +165,29 @@ export function createSpeaker() {
           rafId = requestAnimationFrame(tick);
         };
 
-        audioEl
-          .play()
+        el.play()
           .then(() => {
-            if (!cancelled && !done) rafId = requestAnimationFrame(tick);
+            if (myToken === runToken) rafId = requestAnimationFrame(tick);
           })
           .catch(() => {
-            // Autoplay blocked -> switch seamlessly to browser SpeechSynthesis or resolve
-            cleanup();
+            done();
           });
       });
     } catch {
-      if (cancelled) return;
-      if (onProvider) onProvider('browser-tts fallback');
+      if (myToken !== runToken) return { interrupted: true };
+      if (onProvider) onProvider('browser-tts');
 
       if (typeof window === 'undefined' || !window.speechSynthesis) {
-        if (onEnd) onEnd();
-        return;
+        finishNormally();
+        return { interrupted: false };
       }
 
       return await new Promise((resolve) => {
-        let finished = false;
-        const finishOnce = () => {
-          if (finished) return;
-          finished = true;
-          finishCallback = null;
-          if (safetyTimer) {
-            clearTimeout(safetyTimer);
-            safetyTimer = null;
-          }
-          if (rafId) {
-            cancelAnimationFrame(rafId);
-            rafId = null;
-          }
-          if (onMouthUpdate) onMouthUpdate(0);
-          if (onEnd) onEnd();
-          resolve();
-        };
-
-        finishCallback = finishOnce;
+        activeResolve = resolve;
         const utter = new SpeechSynthesisUtterance(text);
-        utter.rate = 1.0;
+        utter.rate = 1.02;
         utter.pitch = 1.0;
+
         if (voice && window.speechSynthesis.getVoices) {
           const voices = window.speechSynthesis.getVoices();
           const wantFemale = /Aria|Sonia|Neerja/i.test(voice);
@@ -199,27 +201,26 @@ export function createSpeaker() {
 
         let pulsePhase = 0;
         const animateMouth = () => {
-          if (cancelled || finished) return;
+          if (myToken !== runToken) return;
           pulsePhase += 0.24;
-          const val = 0.22 + Math.abs(Math.sin(pulsePhase)) * 0.58;
-          if (onMouthUpdate) onMouthUpdate(val);
+          if (onMouthUpdate) onMouthUpdate(0.2 + Math.abs(Math.sin(pulsePhase)) * 0.55);
           rafId = requestAnimationFrame(animateMouth);
         };
 
-        const estMs = Math.max(3500, Math.min(20000, text.split(/\s+/).length * 460 + 2500));
-        safetyTimer = setTimeout(finishOnce, estMs);
+        const estMs = Math.max(3000, Math.min(18000, text.split(/\s+/).length * 430 + 2000));
+        safetyTimer = setTimeout(finishNormally, estMs);
 
         utter.onstart = () => {
-          if (!cancelled && !finished) rafId = requestAnimationFrame(animateMouth);
+          if (myToken === runToken && !rafId) rafId = requestAnimationFrame(animateMouth);
         };
-        utter.onend = finishOnce;
-        utter.onerror = finishOnce;
+        utter.onend = finishNormally;
+        utter.onerror = finishNormally;
 
         try {
           rafId = requestAnimationFrame(animateMouth);
           window.speechSynthesis.speak(utter);
         } catch {
-          finishOnce();
+          finishNormally();
         }
       });
     }
