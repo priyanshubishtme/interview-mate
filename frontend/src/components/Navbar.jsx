@@ -110,6 +110,13 @@ export default function Navbar({
             >
               Report
             </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('history')}
+              className={`transition hover:text-white ${route === 'history' ? 'text-white' : 'text-[#D4D0DC]'}`}
+            >
+              History
+            </button>
           </div>
         )}
 
@@ -141,7 +148,8 @@ export default function Navbar({
             ['landing', 'Landing'],
             ['setup', 'Setup & Resume'],
             ['check', 'Device Check'],
-            ['report', 'Past Reports'],
+            ['report', 'Latest Report'],
+            ['history', 'Local Recordings & Vault'],
           ].map(([key, label]) => (
             <button
               key={key}

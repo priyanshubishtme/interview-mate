@@ -100,17 +100,25 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
     if (onStatusChange) onStatusChange('ready');
   }, [onStatusChange]);
 
-  // Continuous scroll progress over the sticky story track
+  // Frame-rate-independent inertia smooth scrolling over the sticky story track
   useEffect(() => {
     if (isMobile || prefersReduced) return undefined;
     let rafId = null;
-    const update = () => {
+    let smoothP = 0;
+    let last = performance.now();
+
+    const update = (now) => {
+      const dt = Math.min(50, now - last);
+      last = now;
       const el = trackRef.current;
       if (el) {
         const rect = el.getBoundingClientRect();
         const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
-        const p = clamp(-rect.top / scrollable, 0, 1);
-        setProgress(p);
+        const targetP = clamp(-rect.top / scrollable, 0, 1);
+        const weight = 1 - Math.pow(1 - 0.082, dt / 16.67);
+        smoothP += (targetP - smoothP) * weight;
+        if (Math.abs(targetP - smoothP) < 0.0002) smoothP = targetP;
+        setProgress(smoothP);
       }
       rafId = requestAnimationFrame(update);
     };
@@ -296,14 +304,16 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
           <div id="showcase" className="pointer-events-none absolute top-[14%] h-px w-px" />
           <div id="feature-a" className="pointer-events-none absolute top-[56%] h-px w-px" />
 
-          {/* Shrinking / Expanding Black Panel */}
+          {/* Shrinking / Expanding Black Panel with rich atmospheric studio background */}
           <div
-            className="absolute left-1/2 top-1/2 overflow-hidden bg-black"
+            className="absolute left-1/2 top-1/2 overflow-hidden"
             style={{
               width: `${phases.panelW}%`,
               height: `${phases.panelH}%`,
               borderRadius: `${phases.panelR}px`,
               transform: 'translate(-50%, -50%)',
+              background:
+                'radial-gradient(ellipse 75% 65% at 50% 42%, #15111e 0%, #07060b 55%, #000000 100%)',
             }}
           >
             {/* Subtle film grain inside black stage */}
@@ -736,6 +746,13 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               className="inline-flex items-center gap-2 rounded-[8px] bg-[#E1F534] px-5 py-2.5 text-[14px] font-medium text-[#111114] transition hover:brightness-95"
             >
               Setup Interview <ArrowUpRight size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('history')}
+              className="rounded-[8px] bg-[#161618] px-5 py-2.5 text-[14px] text-white transition hover:bg-[#232328]"
+            >
+              Local Recordings
             </button>
             <button
               type="button"
