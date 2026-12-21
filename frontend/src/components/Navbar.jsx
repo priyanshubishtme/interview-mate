@@ -105,6 +105,7 @@ export default function Navbar({
             ['report', 'Report', () => onNavigate('report')],
             ['history', 'History', () => onNavigate('history')],
             ['research', 'Research', () => onNavigate('research')],
+            ['profile', 'Profile', () => onNavigate('profile')],
           ].map(([key, label, fn]) => {
             const active = key === 'showcase' ? route === 'landing' : route === key;
             return (
@@ -163,7 +164,8 @@ export default function Navbar({
             ['setup', 'Live Interview Setup'],
             ['report', 'Report'],
             ['history', 'History Vault'],
-            ['research', 'Research & API Guide'],
+            ['research', 'Research & API Keys'],
+            ['profile', 'Candidate Profile'],
           ].map(([key, label]) => (
             <button
               key={key}

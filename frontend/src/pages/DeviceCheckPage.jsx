@@ -24,21 +24,23 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   const streamRef = useRef(null);
   const modelsRef = useRef(null);
   const micRecTimerRef = useRef(null);
+  const micStatsRef = useRef({ peak: 0, lastUiTs: 0, lastLabelTs: 0, label: 'Speak to test mic', rmsSmooth: 0 });
+  const micClipUrlRef = useRef(null);
 
   const [cameraOk, setCameraOk] = useState(false);
   const [micOk, setMicOk] = useState(false);
   const [speakerOk, setSpeakerOk] = useState(false);
-  const [lightingState, setLightingState] = useState({ ok: false, label: 'Checking...' });
+  const [lightingState, setLightingState] = useState({ ok: false, label: 'Checking lighting...' });
   const [faceState, setFaceState] = useState({ ok: false, label: 'Loading face tracker...' });
   const [netState, setNetState] = useState({ ok: false, label: 'Pinging backend...' });
   const [micQuality, setMicQuality] = useState('Speak to test mic');
   const [micPeak, setMicPeak] = useState(0);
+  const [micLevelNow, setMicLevelNow] = useState(0);
   const [testingMicClip, setTestingMicClip] = useState(false);
   const [testingVoice, setTestingVoice] = useState(false);
   const [voiceTestNote, setVoiceTestNote] = useState('');
   const [testingStt, setTestingStt] = useState(false);
   const [sttTestText, setSttTestText] = useState('');
-  const [micClipUrl, setMicClipUrl] = useState(null);
   const [recordingMode, setRecordingMode] = useState('screen'); // 'screen' | 'off'
   const [recordingQuality, setRecordingQuality] = useState(
     (setupData?.config?.length_minutes || 10) >= 20 ? 'compact' : 'standard',
@@ -48,10 +50,13 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   useEffect(() => {
     if (onStatusChange) onStatusChange('ready');
     return () => {
-      if (micClipUrl) URL.revokeObjectURL(micClipUrl);
+      if (micClipUrlRef.current) {
+        URL.revokeObjectURL(micClipUrlRef.current);
+        micClipUrlRef.current = null;
+      }
       if (micRecTimerRef.current) clearTimeout(micRecTimerRef.current);
     };
-  }, [onStatusChange, micClipUrl]);
+  }, [onStatusChange]);
 
   const handedOffRef = useRef(false);
 
@@ -65,7 +70,9 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
 
   const requestDevices = async () => {
     setPermissionError('');
+    micStatsRef.current = { peak: 0, lastUiTs: 0, lastLabelTs: 0, label: 'Speak to test mic', rmsSmooth: 0 };
     setMicPeak(0);
+    setMicLevelNow(0);
     setMicQuality('Speak to test mic');
     stopStream();
     try {
@@ -94,7 +101,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
       const timeData = new Uint8Array(analyser.fftSize);
 
       let active = true;
-      const renderWave = () => {
+      const renderWave = (now) => {
         if (!active || !streamRef.current) {
           audioCtx.close().catch(() => {});
           return;
@@ -106,34 +113,73 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
         for (let i = 0; i < timeData.length; i++) {
           const v = (timeData[i] - 128) / 128;
           sumSq += v * v;
-          if (Math.abs(v) > maxAbs) maxAbs = Math.abs(v);
+          const a = Math.abs(v);
+          if (a > maxAbs) maxAbs = a;
         }
         const rms = Math.sqrt(sumSq / timeData.length);
-        const pct = Math.min(100, Math.round(rms * 360));
-        setMicPeak((prev) => Math.max(prev, pct));
+        const stats = micStatsRef.current;
+        // Exponential smoothing removes noisy frame-to-frame jitter
+        stats.rmsSmooth = stats.rmsSmooth * 0.82 + rms * 0.18;
+        const pct = Math.min(100, Math.round(stats.rmsSmooth * 360));
+        if (pct > stats.peak) stats.peak = pct;
 
-        if (maxAbs > 0.94) setMicQuality('Clipping — slightly lower mic gain');
-        else if (rms > 0.03) setMicQuality('Clear speech signal detected');
-        else if (rms > 0.006) setMicQuality('Quiet signal — speak a bit louder');
-        else setMicQuality(pct > 0 ? 'Listening — speak to check level' : 'Speak to test mic');
-
+        // Draw oscilloscope imperatively on canvas — ZERO React re-renders per frame!
         const canvas = waveCanvasRef.current;
         if (canvas) {
           const ctx = canvas.getContext('2d');
           const w = canvas.width;
           const h = canvas.height;
           ctx.clearRect(0, 0, w, h);
-          ctx.strokeStyle = rms > 0.03 ? '#E1F534' : '#CBA6E8';
+          // Calm baseline rule
+          ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, h / 2);
+          ctx.lineTo(w, h / 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = stats.rmsSmooth > 0.028 ? '#5FD6A8' : '#CBA6E8';
           ctx.lineWidth = 2;
           ctx.beginPath();
           const slice = w / timeData.length;
           for (let i = 0; i < timeData.length; i++) {
-            const y = (timeData[i] / 255) * h;
+            const centered = (timeData[i] - 128) / 128;
+            const y = h / 2 + centered * (h * 0.42);
             if (i === 0) ctx.moveTo(0, y);
             else ctx.lineTo(i * slice, y);
           }
           ctx.stroke();
         }
+
+        // Throttle React UI updates to ~4 fps max + hysteresis so text NEVER flickers!
+        if (now - stats.lastUiTs >= 250) {
+          stats.lastUiTs = now;
+          setMicLevelNow((prev) => (Math.abs(prev - pct) >= 3 ? pct : prev));
+          setMicPeak((prev) => (stats.peak > prev ? stats.peak : prev));
+
+          let nextLabel = stats.label;
+          if (maxAbs > 0.94) {
+            nextLabel = 'Clipping — slightly lower mic gain';
+          } else if (stats.rmsSmooth > 0.028) {
+            nextLabel = 'Clear speech signal detected';
+          } else if (stats.rmsSmooth > 0.010) {
+            nextLabel = 'Quiet signal — speak a bit louder';
+          } else if (stats.peak > 0) {
+            nextLabel = 'Listening — speak to check level';
+          } else {
+            nextLabel = 'Speak to test mic';
+          }
+
+          if (
+            nextLabel !== stats.label &&
+            (maxAbs > 0.94 || now - stats.lastLabelTs >= 900)
+          ) {
+            stats.label = nextLabel;
+            stats.lastLabelTs = now;
+            setMicQuality(nextLabel);
+          }
+        }
+
         requestAnimationFrame(renderWave);
       };
       requestAnimationFrame(renderWave);
@@ -203,17 +249,29 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
       if (!video || video.readyState < 2) return;
       const bright = measureBrightness(video, brightCanvasRef.current);
       if (bright !== null) {
-        if (bright < 50) setLightingState({ ok: false, label: `Dim (${bright}/255) — add front light` });
-        else if (bright > 228) setLightingState({ ok: false, label: `Overexposed (${bright}/255)` });
-        else setLightingState({ ok: true, label: `Good lighting (${bright}/255)` });
+        const rounded = Math.round(bright / 5) * 5;
+        const nextLight =
+          bright < 50
+            ? { ok: false, label: `Dim (${rounded}/255) — add front light` }
+            : bright > 228
+              ? { ok: false, label: `Overexposed (${rounded}/255)` }
+              : { ok: true, label: `Good lighting (${rounded}/255)` };
+        setLightingState((prev) =>
+          prev.ok === nextLight.ok && prev.label === nextLight.label ? prev : nextLight,
+        );
       }
       if (modelsRef.current?.faceLandmarker) {
         const res = analyzeFrame(video, modelsRef.current, brightCanvasRef.current, performance.now());
-        if (!res?.faceDetected) setFaceState({ ok: false, label: 'Center your face in the oval' });
-        else if (!res.framingOk) setFaceState({ ok: false, label: 'Adjust distance inside oval' });
-        else setFaceState({ ok: true, label: 'Centered & clearly visible' });
+        const nextFace = !res?.faceDetected
+          ? { ok: false, label: 'Center your face in the oval' }
+          : !res.framingOk
+            ? { ok: false, label: 'Adjust distance inside oval' }
+            : { ok: true, label: 'Centered & clearly visible' };
+        setFaceState((prev) =>
+          prev.ok === nextFace.ok && prev.label === nextFace.label ? prev : nextFace,
+        );
       }
-    }, 600);
+    }, 900);
     return () => clearInterval(id);
   }, [cameraOk]);
 
@@ -232,8 +290,9 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
         setTestingMicClip(false);
         if (chunks.length > 0) {
           const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+          if (micClipUrlRef.current) URL.revokeObjectURL(micClipUrlRef.current);
           const url = URL.createObjectURL(blob);
-          setMicClipUrl(url);
+          micClipUrlRef.current = url;
           const audio = new Audio(url);
           audio.play().catch(() => {});
         }
@@ -431,6 +490,15 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                 </div>
               </div>
               <canvas ref={waveCanvasRef} width={540} height={44} className="h-11 w-full rounded bg-black/50" />
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
+                <div
+                  className="h-full rounded-full transition-[width] duration-200"
+                  style={{
+                    width: `${micLevelNow}%`,
+                    backgroundColor: micLevelNow > 30 ? '#5FD6A8' : '#CBA6E8',
+                  }}
+                />
+              </div>
               {sttTestText && <p className="mt-2 text-[12px] text-[#5FD6A8]">{sttTestText}</p>}
             </div>
           </div>

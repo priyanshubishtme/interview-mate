@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import Logo from '../components/Logo';
 import ParticleBust from '../components/ParticleBust';
+import ArchitectureDiagram from '../components/charts/ArchitectureDiagram';
 
 const TYPING_PROMPTS = [
   'Walk me through your FastAPI caching architecture...',
@@ -819,39 +820,24 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 const PRIVACY_PILLARS = [
   {
     icon: EyeOff,
-    badge: '100% On Your Device',
+    badge: 'Local-Only Media',
     accent: 'text-[#5FD6A8]',
-    title: 'Zero Video or Raw Audio Uploaded',
-    body: 'Your camera feed never leaves Chrome or Edge. Face framing, lighting checks, eye contact %, and posture symmetry run locally via MediaPipe WASM in browser memory.',
-    bullets: [
-      'Webcam frames are analyzed locally at ~8–10 fps — zero video upload endpoints exist.',
-      'Full-screen studio + camera recordings (.webm) are written directly into your browser IndexedDB.',
-      'Inspect, download, or permanently wipe any local recording inside Local Vault anytime.',
-    ],
+    title: 'Webcam Stays In Browser RAM',
+    body: 'Face framing, lighting, eye contact %, and posture run locally via MediaPipe WASM. Recorded WebM replays are saved straight to browser IndexedDB — never uploaded.',
   },
   {
     icon: Server,
-    badge: 'API Transparency',
+    badge: 'Text-Only API Flow',
     accent: 'text-[#CBA6E8]',
-    title: 'Exact Data Sent to External APIs',
-    body: 'Only lightweight text travels over HTTPS so the AI can plan resume-grounded questions, synthesize spoken audio, and grade factual accuracy.',
-    bullets: [
-      'To Backend LLM (Gemini / Groq / OpenRouter free tier): extracted resume text, job role, and your spoken text transcripts + aggregate metric numbers.',
-      'To Microsoft Edge TTS (no API key): only the interviewer question sentence to stream spoken MP3 audio.',
-      'No raw video frames, face landmarks arrays, or personal API keys ever sit in frontend JS.',
-    ],
+    title: 'Only Lightweight Text Crosses HTTPS',
+    body: 'Your FastAPI proxy sends only extracted resume text, job role, and spoken transcripts to the LLM. Microsoft Edge TTS receives only the spoken question sentence.',
   },
   {
     icon: Lock,
-    badge: 'Beginner-Friendly Budget',
+    badge: 'Free-Tier First',
     accent: 'text-[#E1F534]',
-    title: 'Minimal Keys & Honest Fallbacks',
-    body: 'Designed so students and job seekers can run full video interviews with zero paid subscriptions or credit cards.',
-    bullets: [
-      '0 keys required for local testing: offline resume parser, deterministic scorer & neural voices still work.',
-      '1 free Google AI Studio key (GEMINI_API_KEY) stored solely in backend/.env unlocks live adaptive follow-ups.',
-      'If any metric cannot be reliably measured (e.g. camera occluded), the report flags it as Unmeasured.',
-    ],
+    title: 'Zero Mandatory Keys or Login',
+    body: 'Run full offline practice with 0 keys, or add a free GEMINI_API_KEY right inside the Research page for adaptive follow-ups and server transcription.',
   },
 ];
 
@@ -920,21 +906,21 @@ function HowItWorksCards({ onNavigate }) {
 }
 
 function PrivacyAndFaqSection({ onNavigate }) {
-  const [openFaq, setOpenFaq] = useState(0);
+  const [openFaq, setOpenFaq] = useState(-1);
 
   return (
     <section className="border-t border-white/10 bg-[#07060b] px-6 py-24 text-white">
       <div className="mx-auto max-w-6xl space-y-20">
-        {/* Zero Video Upload & Exact External API Flow */}
-        <div>
-          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        {/* Visual Data-Flow Architecture Blueprint */}
+        <div className="space-y-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#5FD6A8]/12 px-2.5 py-1 text-[11px] font-medium text-[#5FD6A8]">
-                <ShieldCheck size={13} /> Zero Video Upload Architecture
+                <ShieldCheck size={13} /> Privacy by Architecture
               </span>
               <h2 className="mt-3 text-[clamp(26px,3.4vw,40px)] font-normal leading-[1.1] tracking-[-0.03em]">
-                <span className="block text-white">Your camera never hits a server.</span>
-                <span className="block text-[#A8A4B3]">Here is the exact boundary of every byte.</span>
+                <span className="block text-white">Your video stays inside your browser.</span>
+                <span className="block text-[#A8A4B3]">Only plain text reaches the AI backend.</span>
               </h2>
             </div>
             <button
@@ -946,29 +932,21 @@ function PrivacyAndFaqSection({ onNavigate }) {
             </button>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-3">
+          <ArchitectureDiagram />
+
+          <div className="grid gap-4 md:grid-cols-3">
             {PRIVACY_PILLARS.map((pillar) => {
               const Icon = pillar.icon;
               return (
                 <article
                   key={pillar.title}
-                  className="flex flex-col rounded-[20px] border border-white/10 bg-[#121118] p-6"
+                  className="rounded-[18px] border border-white/10 bg-[#121118] p-5"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] ${pillar.accent}`}>
-                      <Icon size={14} /> {pillar.badge}
-                    </span>
-                  </div>
-                  <h3 className="mt-3 text-[18px] font-medium tracking-tight text-white">{pillar.title}</h3>
-                  <p className="mt-2 text-[13px] leading-relaxed text-[#B4B0BF]">{pillar.body}</p>
-                  <ul className="mt-4 space-y-2 border-t border-white/8 pt-4 text-[12px] leading-relaxed text-[#9CA3AF]">
-                    {pillar.bullets.map((line) => (
-                      <li key={line} className="flex items-start gap-2">
-                        <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[#5FD6A8]" />
-                        <span>{line}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] ${pillar.accent}`}>
+                    <Icon size={14} /> {pillar.badge}
+                  </span>
+                  <h3 className="mt-2.5 text-[16px] font-medium tracking-tight text-white">{pillar.title}</h3>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-[#B4B0BF]">{pillar.body}</p>
                 </article>
               );
             })}
@@ -1068,7 +1046,12 @@ function SiteFooter({ onNavigate }) {
                 </li>
                 <li>
                   <button type="button" onClick={() => onNavigate('research')} className="hover:text-[#E1F534]">
-                    Research &amp; Evidence
+                    Research &amp; API Keys
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => onNavigate('profile')} className="hover:text-[#E1F534]">
+                    Candidate Profile
                   </button>
                 </li>
               </ul>

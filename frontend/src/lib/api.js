@@ -109,3 +109,23 @@ export async function transcribeFallbackAudio(blob) {
     timeoutMs: 28000,
   });
 }
+
+export async function getApiKeyStatus() {
+  return fetchJson('/api/settings/keys', { timeoutMs: 6000 });
+}
+
+export async function saveApiKeys(payload) {
+  return fetchJson('/api/settings/keys', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    timeoutMs: 10000,
+  });
+}
+
+export async function testApiKeys() {
+  return fetchJson('/api/settings/keys/test', {
+    method: 'POST',
+    timeoutMs: 20000,
+  });
+}

@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Download,
   Film,
-  Info,
   Printer,
   ShieldAlert,
   ShieldCheck,
@@ -13,6 +12,10 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import RubricRadarChart from '../components/charts/RubricRadarChart';
+import ScoreRing, { getScoreBand } from '../components/charts/ScoreRing';
+import SignalGauge from '../components/charts/SignalGauge';
+import TurnTrajectoryChart from '../components/charts/TurnTrajectoryChart';
 import { downloadJson, loadReports } from '../lib/storage';
 
 const numFmt = new Intl.NumberFormat(undefined);
@@ -22,128 +25,31 @@ function formatDuration(sec) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function getBand(score) {
-  if (score === null || score === undefined || Number.isNaN(Number(score))) {
-    return {
-      label: 'Insufficient audio',
-      color: 'text-[var(--text-secondary)]',
-      stroke: '#9A97A6',
-      bar: '#9A97A6',
-      Icon: Info,
-      summary: 'Too little spoken audio was captured to calculate a fair score, so no number was guessed.',
-    };
-  }
-  const n = Number(score);
-  if (n >= 80) {
-    return {
-      label: 'Interview ready',
-      color: 'text-[var(--status-success)]',
-      stroke: '#5FD6A8',
-      bar: '#5FD6A8',
-      Icon: CheckCircle2,
-      summary: 'Consistent technical accuracy and steady vocal delivery across evaluated turns.',
-    };
-  }
-  if (n >= 65) {
-    return {
-      label: 'Solid foundation',
-      color: 'text-[var(--status-success)]',
-      stroke: '#5FD6A8',
-      bar: '#5FD6A8',
-      Icon: CheckCircle2,
-      summary: 'Core concepts covered well. Tightening the missed items below will raise accuracy further.',
-    };
-  }
-  if (n >= 40) {
-    return {
-      label: 'Developing',
-      color: 'text-[var(--status-warning)]',
-      stroke: '#F5B942',
-      bar: '#F5B942',
-      Icon: AlertTriangle,
-      summary: 'Partial coverage observed. Name concrete mechanisms, trade-offs, and measurable outcomes.',
-    };
-  }
-  return {
-    label: 'Needs focus',
-    color: 'text-[var(--status-danger)]',
-    stroke: '#FF8A9B',
-    bar: '#FF8A9B',
-    Icon: XCircle,
-    summary: 'Most answers missed expected concepts, were too brief, or drifted off-topic.',
-  };
-}
-
-function ScoreRing({ score }) {
-  const band = getBand(score);
-  const measured = score !== null && score !== undefined && !Number.isNaN(Number(score));
-  const val = measured ? Math.max(0, Math.min(100, Number(score))) : 0;
-  const r = 46;
-  const circ = 2 * Math.PI * r;
-  const offset = circ * (1 - val / 100);
-  const BandIcon = band.Icon;
-
-  return (
-    <div className="flex items-center gap-5">
-      <div className="relative h-[116px] w-[116px] shrink-0">
-        <svg viewBox="0 0 116 116" className="h-full w-full -rotate-90" role="img" aria-label={measured ? `Overall score ${val} out of 100` : 'Score unmeasured'}>
-          <circle cx="58" cy="58" r={r} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="7" />
-          {measured && (
-            <circle
-              cx="58"
-              cy="58"
-              r={r}
-              fill="none"
-              stroke={band.stroke}
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeDasharray={circ}
-              strokeDashoffset={offset}
-            />
-          )}
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[1.75rem] font-medium leading-none tabular-nums text-white">
-            {measured ? val : '—'}
-          </span>
-          <span className="qt-caption mt-0.5">{measured ? '/ 100' : 'n/a'}</span>
-        </div>
-      </div>
-      <div>
-        <p className={`inline-flex items-center gap-1.5 text-[1rem] font-medium ${band.color}`}>
-          <BandIcon size={16} aria-hidden="true" />
-          <span>{band.label}</span>
-        </p>
-        <p className="qt-caption mt-1 max-w-[200px]">Zero-base strict rubric</p>
-      </div>
-    </div>
-  );
-}
-
-function formatSignals(signals) {
+function formatSignalsCompact(signals) {
   if (!signals || typeof signals !== 'object') return '';
   const map = {
     wpm: (v) => `${numFmt.format(v)} WPM`,
     fillers: (v) => `${numFmt.format(v)} fillers`,
-    filler_rate_pct: (v) => `${v}% filler rate`,
-    long_pauses: (v) => `${v} long pauses`,
+    filler_rate_pct: (v) => `${v}% filler`,
+    long_pauses: (v) => `${v} pauses`,
     voice_steadiness_cv: (v) => `CV ${Number(v).toFixed(2)}`,
-    face_visible_pct: (v) => `${v}% face visible`,
+    face_visible_pct: (v) => `${v}% visible`,
     eye_contact_pct: (v) => `${v}% gaze`,
     posture_pct: (v) => `${v}% posture`,
-    framing_pct: (v) => `${v}% framing`,
-    head_stability_pct: (v) => `${v}% stability`,
+    framing_pct: (v) => `${v}% framed`,
+    head_stability_pct: (v) => `${v}% steady`,
     fidget_shifts: (v) => `${v} shifts`,
     answers_checked: (v) => `${v} checked`,
-    keywords_matched: (v) => `${v} keywords`,
+    keywords_matched: (v) => `${v} matched`,
     correct_answers: (v) => `${v} correct`,
     off_topic_or_wrong: (v) => `${v} off-topic`,
-    concept_hit_pct: (v) => `${v}% concepts`,
+    concept_hit_pct: (v) => `${v}% hits`,
     total_words: (v) => `${v} words`,
-    active_speech_sec: (v) => `${Number(v).toFixed(1)} s voiced`,
+    active_speech_sec: (v) => `${Number(v).toFixed(1)}s voiced`,
   };
   return Object.entries(signals)
     .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    .slice(0, 4)
     .map(([k, v]) => (map[k] ? map[k](v) : `${k.replace(/_/g, ' ')}: ${v}`))
     .join(' · ');
 }
@@ -188,7 +94,7 @@ export default function ReportPage({
             <span className="text-[#A8A4B3]">Pick a session below.</span>
           </h1>
           <p className="qt-body mt-3 max-w-[62ch]">
-            Finish a live mock interview or open a saved local session to inspect your score ring, dimension bars, matched concepts, and exact scoring math.
+            Finish a live mock interview or open a saved session to explore your animated radar chart, turn-by-turn trajectory, delivery gauges, and exact scoring math.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <button type="button" onClick={() => onPracticeAgain?.()} className="qt-btn-primary">
@@ -230,10 +136,11 @@ export default function ReportPage({
     );
   }
 
-  const band = getBand(activeReport.overall_score);
-  const BandIcon = band.Icon;
+  const band = getScoreBand(activeReport.overall_score);
   const dimensionOrder = ['technical_depth', 'relevance', 'confidence', 'body_language'];
   const dimensions = activeReport.dimensions || {};
+  const confSignals = dimensions.confidence?.signals || {};
+  const bodySignals = dimensions.body_language?.signals || {};
   const reviews = Array.isArray(activeReport.question_reviews) ? activeReport.question_reviews : [];
   const integrityEvents = Array.isArray(activeReport.integrity_events) ? activeReport.integrity_events : [];
   const integritySummary = activeReport.integrity_summary || {
@@ -273,142 +180,191 @@ export default function ReportPage({
               </button>
             </div>
             <div className="my-5 flex items-center justify-center border-y border-[var(--border-subtle)] py-5">
-              <ScoreRing score={activeReport.overall_score} />
+              <ScoreRing score={activeReport.overall_score} size={132} />
             </div>
-            <p className="qt-body">
+            <p className="qt-caption text-center text-[var(--text-secondary)]">
               {savedWithVideo
-                ? 'Your video (interviewer + mic), transcript, and report are saved privately inside browser IndexedDB.'
-                : 'Your transcript and report are saved privately in your browser.'}
+                ? 'AI + mic video saved privately in IndexedDB.'
+                : 'Transcript and report saved privately in your browser.'}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <button type="button" onClick={onDismissPopup} className="qt-btn-primary flex-1">
-                Read full report
+                Explore charts &amp; Q&amp;A
               </button>
               <button type="button" onClick={() => onOpenHistory?.()} className="qt-btn-secondary">
-                Open vault
+                Vault
               </button>
             </div>
           </div>
         </div>
       )}
 
-      <article className="relative z-10 mx-auto max-w-6xl space-y-8">
-        {/* Hero Score Band */}
-        <header className="qt-panel p-7 sm:p-9">
-          <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-3">
+      <article className="relative z-10 mx-auto max-w-6xl space-y-6">
+        {/* Compact Animated Hero Band */}
+        <header className="qt-panel p-6 sm:p-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="qt-chip">{activeReport.role || 'Mock Interview'}</span>
                 <span className="qt-caption">
-                  {activeReport.difficulty || 'mid'} · {formatDuration(activeReport.total_duration_sec)} · Engine: {activeReport.provider || 'offline_fallback'}
+                  {activeReport.difficulty || 'mid'} · {formatDuration(activeReport.total_duration_sec)} · {activeReport.provider || 'offline_fallback'}
                 </span>
               </div>
               <h1 className="qt-display print:text-black">
                 <span className="text-white">Interview debrief.</span>{' '}
-                <span className="text-[#A8A4B3]">Scored from evidence.</span>
+                <span className="text-[#A8A4B3]">Measured, not guessed.</span>
               </h1>
-              <p className="qt-body max-w-[62ch] print:text-neutral-700">
+              <p className="qt-body max-w-[60ch] text-[0.95rem] print:text-neutral-700">
                 {activeReport.overall_summary || band.summary}
               </p>
             </div>
 
             <div className="shrink-0">
-              <ScoreRing score={activeReport.overall_score} />
+              <ScoreRing score={activeReport.overall_score} size={126} />
             </div>
           </div>
 
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-5 print:hidden">
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" onClick={() => onPracticeAgain?.()} className="qt-btn-primary">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4 print:hidden">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button type="button" onClick={() => onPracticeAgain?.()} className="qt-btn-primary min-h-[40px]">
                 Practice again
               </button>
-              <button type="button" onClick={() => onOpenHistory?.()} className="qt-btn-secondary">
-                Local Vault Video
+              <button type="button" onClick={() => onOpenHistory?.()} className="qt-btn-secondary min-h-[40px]">
+                Replay Video
               </button>
               <button
                 type="button"
                 onClick={() => downloadJson(activeReport, `interview-report-${(activeReport.session_id || 'session').slice(0, 8)}.json`)}
-                className="qt-btn-secondary"
+                className="qt-btn-secondary min-h-[40px]"
               >
-                <Download size={15} aria-hidden="true" /> JSON
+                <Download size={14} aria-hidden="true" /> JSON
               </button>
-              <button type="button" onClick={() => window.print()} className="qt-btn-secondary">
-                <Printer size={15} aria-hidden="true" /> Print / PDF
+              <button type="button" onClick={() => window.print()} className="qt-btn-secondary min-h-[40px]">
+                <Printer size={14} aria-hidden="true" /> PDF
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowMethod((v) => !v)}
-              className="qt-caption min-h-[44px] underline underline-offset-4 hover:text-white"
-            >
-              {showMethod ? 'Hide scoring method' : 'Why this scoring?'}
-            </button>
+            <div className="flex items-center gap-4">
+              <span className={`inline-flex items-center gap-1.5 text-[12px] ${hasViolations ? 'text-[var(--status-danger)]' : 'text-[var(--status-success)]'}`}>
+                {hasViolations ? <ShieldAlert size={14} aria-hidden="true" /> : <ShieldCheck size={14} aria-hidden="true" />}
+                {integritySummary.status}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowMethod((v) => !v)}
+                className="qt-caption underline underline-offset-4 hover:text-white"
+              >
+                {showMethod ? 'Hide method' : 'Weights'}
+              </button>
+            </div>
           </div>
 
           {showMethod && (
-            <div className="mt-4 space-y-1.5 border-l-2 border-[var(--data-secondary)] pl-4">
-              <p className="qt-body">
-                Zero-base scoring: every answer starts at 0/100 and earns points strictly from expected concepts, reasoning, and measurable delivery.
-              </p>
-              <p className="qt-caption">
-                Weights: Technical Depth 35% · Relevance 30% · Confidence 20% · Body Language 15% (re-weighted across measured dimensions only). Confidence &amp; body language are observable signals, never judgments of emotion or personality.
-              </p>
-            </div>
+            <p className="qt-caption mt-3 border-l-2 border-[var(--data-secondary)] pl-3 text-[var(--text-secondary)]">
+              Zero-base grading starts every turn at 0/100. Weights: Technical Depth 35% · Relevance 30% · Confidence 20% · Body Language 15% (auto-reweighted across measured dimensions only).
+            </p>
           )}
-        </header>
-
-        {/* Integrity Bar */}
-        <section className="qt-panel px-6 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className={`inline-flex items-center gap-2 text-[1rem] font-medium ${hasViolations ? 'text-[var(--status-danger)]' : 'text-[var(--status-success)]'}`}>
-              {hasViolations ? <ShieldAlert size={18} aria-hidden="true" /> : <ShieldCheck size={18} aria-hidden="true" />}
-              <span>{integritySummary.status}</span>
-            </p>
-            <p className="qt-caption tabular-nums">
-              F11 locks: {integritySummary.f11_violations || 0} · Fullscreen exits: {integritySummary.fullscreen_exits || 0} · Focus loss: {integritySummary.tab_switches || 0} · Blocked actions: {integritySummary.blocked_actions || 0}
-            </p>
-          </div>
           {integrityEvents.length > 0 && (
             <ul className="mt-3 space-y-1 border-t border-[var(--border-subtle)] pt-2.5">
-              {integrityEvents.map((ev, i) => (
-                <li key={i} className="qt-caption flex justify-between gap-4 text-[var(--text-secondary)]">
+              {integrityEvents.slice(0, 5).map((ev, i) => (
+                <li key={i} className="qt-caption flex justify-between gap-4 text-[var(--status-danger)]">
                   <span>{ev.detail}</span>
                   <span className="shrink-0 tabular-nums">{formatDuration(ev.time_sec)}</span>
                 </li>
               ))}
             </ul>
           )}
-        </section>
+        </header>
 
-        {/* Balanced 2x2 Dimension Grid with Progress Bars */}
-        <section aria-labelledby="score-breakdown-heading">
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="score-breakdown-heading" className="qt-h2 print:text-black">Score breakdown and reasons</h2>
-            <p className="qt-caption">Observable signals — never judgments of emotion or personality</p>
+        {/* Visual Analytics Row: 4-Axis Radar + Turn Trajectory + Signal Gauges */}
+        <section className="grid gap-5 lg:grid-cols-12" aria-label="Visual score charts and signal gauges">
+          <div className="qt-panel flex flex-col justify-between p-5 lg:col-span-5">
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <h2 className="text-[1rem] font-medium text-white">Dimension profile</h2>
+              <span className="qt-caption">vs. 75 benchmark</span>
+            </div>
+            <RubricRadarChart dimensions={dimensions} />
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="qt-panel flex flex-col justify-between p-5 lg:col-span-7">
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <h2 className="text-[1rem] font-medium text-white">Turn-by-turn accuracy</h2>
+              <span className="qt-caption">{reviews.length} evaluated turn{reviews.length === 1 ? '' : 's'}</span>
+            </div>
+            <TurnTrajectoryChart reviews={reviews} />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:col-span-12 lg:grid-cols-4">
+            <SignalGauge
+              label="Speaking Pace"
+              value={confSignals.wpm}
+              unit=" WPM"
+              min={60}
+              max={220}
+              idealMin={120}
+              idealMax={160}
+              hint="Target 120–160 WPM"
+            />
+            <SignalGauge
+              label="Filler Rate"
+              value={confSignals.filler_rate_pct}
+              unit="%"
+              min={0}
+              max={12}
+              idealMin={0}
+              idealMax={3}
+              hint="Target ≤ 3%"
+            />
+            <SignalGauge
+              label="Camera Gaze"
+              value={bodySignals.eye_contact_pct}
+              unit="%"
+              min={0}
+              max={100}
+              idealMin={60}
+              idealMax={100}
+              hint="Target ≥ 60%"
+            />
+            <SignalGauge
+              label="Posture Alignment"
+              value={bodySignals.posture_pct}
+              unit="%"
+              min={0}
+              max={100}
+              idealMin={70}
+              idealMax={100}
+              hint="Target ≥ 70%"
+            />
+          </div>
+        </section>
+
+        {/* Compact 2x2 Rubric Cards (prose tucked inside expandable details!) */}
+        <section aria-labelledby="score-breakdown-heading">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="score-breakdown-heading" className="qt-h2 print:text-black">Dimension highlights</h2>
+            <p className="qt-caption">Observable practice signals — never judgments of emotion</p>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
             {dimensionOrder.map((key) => {
               const d = dimensions[key];
               if (!d) return null;
               const measured = d.measured && d.score !== null && d.score !== undefined;
-              const dBand = getBand(measured ? d.score : null);
+              const dBand = getScoreBand(measured ? d.score : null);
               const formula = Array.isArray(d.formula_breakdown) ? d.formula_breakdown : [];
-              const signalsText = formatSignals(d.signals);
+              const signalsText = formatSignalsCompact(d.signals);
               const evidenceList = Array.isArray(d.evidence) ? d.evidence : [];
-              const extraEvidence = d.why_it_mattered ? evidenceList.slice(0, 2) : evidenceList.slice(1, 3);
 
               return (
-                <div key={key} className="qt-panel flex flex-col justify-between gap-4 p-6">
-                  <div className="space-y-3">
+                <div key={key} className="qt-panel flex flex-col justify-between gap-3 p-5">
+                  <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h3 className="text-[1.0625rem] font-medium text-white print:text-black">{d.label}</h3>
+                        <h3 className="text-[1rem] font-medium text-white print:text-black">{d.label}</h3>
                         <p className="qt-caption mt-0.5">{measured ? d.rubric_anchor : 'Not guessed'}</p>
                       </div>
                       <p className="flex items-baseline gap-1">
-                        <span className="text-[1.625rem] font-medium leading-none tabular-nums text-white">
-                          {measured ? d.score : 'Unmeasured'}
+                        <span className="text-[1.5rem] font-medium leading-none tabular-nums text-white">
+                          {measured ? d.score : '—'}
                         </span>
                         {measured && <span className="qt-caption">/100</span>}
                       </p>
@@ -416,7 +372,7 @@ export default function ReportPage({
 
                     <div className="h-2 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
                       <div
-                        className="h-full rounded-full"
+                        className="h-full rounded-full transition-all duration-700"
                         style={{
                           width: measured ? `${Math.max(4, d.score)}%` : '0%',
                           backgroundColor: dBand.bar,
@@ -424,63 +380,62 @@ export default function ReportPage({
                       />
                     </div>
 
-                    <p className="qt-body">
-                      {!measured
-                        ? d.unmeasured_reason || 'Insufficient signal was captured to score this dimension honestly.'
-                        : d.why_it_mattered || evidenceList[0] || `Scored ${d.score}/100 against observed signals.`}
-                    </p>
+                    {signalsText && <p className="qt-caption text-[var(--text-secondary)]">{signalsText}</p>}
 
-                    {signalsText && (
-                      <p className="qt-caption">
-                        Signals: <span className="text-[var(--text-secondary)]">{signalsText}</span>
+                    {!measured && (
+                      <p className="qt-caption text-[var(--status-warning)]">
+                        {d.unmeasured_reason || 'Insufficient signal was captured to score this dimension honestly.'}
                       </p>
                     )}
 
-                    {extraEvidence.length > 0 && (
-                      <ul className="list-disc space-y-1 pl-5">
-                        {extraEvidence.map((ev, i) => (
-                          <li key={i} className="qt-caption text-[var(--text-secondary)]">{ev}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-
-                  <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3.5">
                     {d.one_fix && (
                       <p className="qt-caption text-white">
-                        Next fix: <span className="text-[var(--text-secondary)]">{d.one_fix}</span>
+                        Fix: <span className="text-[var(--text-secondary)]">{d.one_fix}</span>
                       </p>
                     )}
-                    {formula.length > 0 && (
-                      <details>
-                        <summary className="qt-caption min-h-[32px] cursor-pointer underline underline-offset-4 hover:text-white">
-                          Show exact scoring math
-                        </summary>
-                        <div className="mt-2 overflow-x-auto">
-                          <table className="w-full min-w-[340px] border-collapse text-left text-[0.8125rem]">
-                            <thead>
-                              <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
-                                <th className="py-1.5 pr-2 font-medium">Factor</th>
-                                <th className="py-1.5 pr-2 font-medium">Wt</th>
-                                <th className="py-1.5 pr-2 font-medium">Actual</th>
-                                <th className="py-1.5 text-right font-medium">Score</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[var(--border-subtle)] text-[var(--text-secondary)]">
-                              {formula.map((row, idx) => (
-                                <tr key={idx}>
-                                  <td className="py-1.5 pr-2 text-white">{row.metric || row.factor}</td>
-                                  <td className="py-1.5 pr-2 tabular-nums">{row.weight}</td>
-                                  <td className="py-1.5 pr-2 tabular-nums">{row.actual}</td>
-                                  <td className="py-1.5 text-right tabular-nums text-white">{row.score}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </details>
-                    )}
                   </div>
+
+                  {(d.why_it_mattered || evidenceList.length > 0 || formula.length > 0) && (
+                    <details className="border-t border-[var(--border-subtle)] pt-2.5">
+                      <summary className="qt-caption cursor-pointer underline underline-offset-4 hover:text-white">
+                        Details &amp; exact scoring math
+                      </summary>
+                      <div className="mt-3 space-y-2.5">
+                        {d.why_it_mattered && <p className="qt-caption text-[var(--text-secondary)]">{d.why_it_mattered}</p>}
+                        {evidenceList.length > 0 && (
+                          <ul className="list-disc space-y-1 pl-4">
+                            {evidenceList.slice(0, 3).map((ev, i) => (
+                              <li key={i} className="qt-caption text-[var(--text-secondary)]">{ev}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {formula.length > 0 && (
+                          <div className="overflow-x-auto pt-1">
+                            <table className="w-full min-w-[320px] border-collapse text-left text-[0.78rem]">
+                              <thead>
+                                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
+                                  <th className="py-1 pr-2 font-medium">Factor</th>
+                                  <th className="py-1 pr-2 font-medium">Wt</th>
+                                  <th className="py-1 pr-2 font-medium">Actual</th>
+                                  <th className="py-1 text-right font-medium">Score</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-[var(--border-subtle)] text-[var(--text-secondary)]">
+                                {formula.map((row, idx) => (
+                                  <tr key={idx}>
+                                    <td className="py-1 pr-2 text-white">{row.metric || row.factor}</td>
+                                    <td className="py-1 pr-2 tabular-nums">{row.weight}</td>
+                                    <td className="py-1 pr-2 tabular-nums">{row.actual}</td>
+                                    <td className="py-1 text-right tabular-nums text-white">{row.score}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    </details>
+                  )}
                 </div>
               );
             })}
@@ -489,7 +444,7 @@ export default function ReportPage({
 
         {/* Question-by-Question Review */}
         <section aria-labelledby="qa-review-heading">
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="qa-review-heading" className="qt-h2 print:text-black">Question-by-question review</h2>
             <span className="qt-caption">{reviews.length} answer{reviews.length === 1 ? '' : 's'} evaluated</span>
           </div>
@@ -537,20 +492,22 @@ export default function ReportPage({
                       </div>
 
                       <div className="space-y-2.5 lg:border-l lg:border-[var(--border-subtle)] lg:pl-6">
-                        <p className="qt-body">
-                          <span className="text-white">Why this score: </span>
+                        <p className="qt-body text-[0.95rem]">
+                          <span className="text-white">Verdict note: </span>
                           {q.evidence_note || q.reason || 'Evaluated against expected concepts.'}
                         </p>
-                        <p className="qt-caption">
-                          <span className="text-[var(--status-success)]">Matched ({matched.length}): </span>
-                          <span className="text-[var(--text-secondary)]">{matched.length > 0 ? matched.join(', ') : 'None'}</span>
-                        </p>
-                        {missing.length > 0 && (
-                          <p className="qt-caption">
-                            <span className="text-[var(--status-danger)]">Missing ({missing.length}): </span>
-                            <span className="text-[var(--text-secondary)]">{missing.join(', ')}</span>
-                          </p>
-                        )}
+                        <div className="flex flex-wrap gap-1.5">
+                          {matched.map((kw) => (
+                            <span key={`m-${kw}`} className="rounded-md border border-[#5FD6A8]/30 bg-[#5FD6A8]/10 px-2 py-0.5 text-[11px] text-[#5FD6A8]">
+                              ✓ {kw}
+                            </span>
+                          ))}
+                          {missing.map((kw) => (
+                            <span key={`x-${kw}`} className="rounded-md border border-[#FF8A9B]/30 bg-[#FF8A9B]/10 px-2 py-0.5 text-[11px] text-[#FF8A9B]">
+                              ✕ {kw}
+                            </span>
+                          ))}
+                        </div>
                         {(q.reference_answer || q.ideal_answer_hint) && (
                           <p className="qt-caption text-[var(--text-secondary)]">
                             <span className="text-white">Strong outline: </span>

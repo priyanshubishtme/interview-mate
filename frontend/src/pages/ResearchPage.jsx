@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -7,16 +7,14 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  KeyRound,
   RefreshCw,
+  ShieldCheck,
+  Trash2,
+  Upload,
 } from 'lucide-react';
-import { checkHealth } from '../lib/api';
-import {
-  clearProfileMemory,
-  getProgressSummary,
-  getTopWeakKeywords,
-  loadProfile,
-  saveProfile,
-} from '../lib/profile';
+import ResearchFigure from '../components/charts/ResearchDiagrams';
+import { getApiKeyStatus, saveApiKeys, testApiKeys } from '../lib/api';
 
 const RESEARCH_ARTICLES = [
   {
@@ -29,18 +27,18 @@ const RESEARCH_ARTICLES = [
     venue: 'ACM UbiComp ’13, pp. 697–706',
     doi: 'https://doi.org/10.1145/2493432.2493502',
     summary:
-      'In a study of 90 undergraduates, practicing with a 3D virtual interviewer paired with post-session analytics improved expert-rated interview performance.',
+      'In a randomized study of 90 students, practicing with a 3D virtual interviewer plus post-session visual analytics improved counselor-rated interview performance.',
     whyItWorks: [
-      'Most candidates never see how they actually come across on camera — they rely on vague feelings after a mock call rather than observable timing and expression data.',
-      'MIT Media Lab’s randomized study split 90 students into groups: practicing with an automated 3D interviewer plus reviewing visual analytics (speaking rate, filler words, smiling, and head nods) led to measurably higher ratings from professional career counselors than standard preparation alone.',
-      'Seeing specific timestamps removes guesswork, turning nervous self-criticism into concrete micro-adjustments.',
+      'Most candidates rely on vague impressions after practice instead of concrete timing, posture, and phrasing data.',
+      'MIT Media Lab showed that pairing an automated 3D interviewer with objective post-call analytics (pace, fillers, expressions, head nods) led to higher ratings from career counselors than standard prep alone.',
+      'Timestamped visual feedback turns fuzzy anxiety into one actionable adjustment per session.',
     ],
     howWeUseIt: [
-      'The full-screen 3D pixel interviewer reacts while speaking (WordBoundary lip-sync) and leans subtly while listening, recreating social presence without human scheduling friction.',
-      'MediaPipe runs locally inside your browser to measure framing, eye-contact proxy, posture alignment, and head stability without uploading video.',
-      'After the call, the Report and History vault pair every signal with exact moments and one concrete fix.',
+      'A full-screen 3D pixel interviewer speaks aloud with WordBoundary lip-sync and stays attentive while listening.',
+      'MediaPipe WASM computes gaze, posture, and framing locally inside your browser — zero video uploaded.',
+      'Report & History link each metric to exact questions and one concrete next fix.',
     ],
-    takeaway: 'After each mock call, replay 60 seconds of your own recording and pick just ONE delivery habit (e.g., pause instead of “um”) to adjust in the next session.',
+    takeaway: 'Replay 60 seconds of one saved session and focus on a single habit (e.g., silent pause instead of “um”) before retrying.',
   },
   {
     id: 'roediger-2006',
@@ -52,18 +50,18 @@ const RESEARCH_ARTICLES = [
     venue: 'Psychological Science, 17(3), 249–255',
     doi: 'https://doi.org/10.1111/j.1467-9280.2006.01693.x',
     summary:
-      'Actively retrieving knowledge from memory without notes yields stronger retention than passive re-reading, countering the illusion of competence.',
+      'Actively recalling ideas from memory outperforms passive re-reading, avoiding the illusion of competence created by familiar notes.',
     whyItWorks: [
-      'When you silently read resume bullets or model answers, your brain recognizes the words and tricks you into feeling prepared — the “illusion of competence.”',
-      'In controlled experiments, students who practiced recalling material aloud/from scratch outperformed students who repeatedly re-studied the exact same passage days later.',
-      'Forced retrieval strengthens the exact neural pathways you rely on when an interviewer asks an unexpected follow-up.',
+      'Silently re-reading your resume creates familiarity, which feels like mastery even when spoken recall breaks down under follow-up questions.',
+      'Roediger and Karpicke demonstrated that practice testing produced stronger delayed retention than spending equal time re-studying passages.',
+      'Spoken retrieval strengthens the exact pathway used inside real technical interviews.',
     ],
     howWeUseIt: [
-      'Live mock interviews strictly hide upcoming questions until the interviewer speaks them aloud — no text box, no pre-spoiled script.',
-      'Questions remain available in a completely separate Questions Prep window for study beforehand, separated from the live room.',
-      'Voice-only answers force real spoken retrieval under natural time pressure.',
+      'Live mock calls keep upcoming questions hidden until spoken aloud — voice-only, with no text editor box.',
+      'Question Prep lives in its own separate page (?view=questions) so live calls remain unspoiled.',
+      'Smart follow-ups push you to retrieve trade-offs and measurable outcomes on the fly.',
     ],
-    takeaway: 'Use Questions to skim topics you might be shaky on, then close it and take the live call cold to test real recall.',
+    takeaway: 'Skim tricky concepts inside Questions, close it, then take the live mock call cold to test real spoken recall.',
   },
   {
     id: 'ericsson-1993',
@@ -75,17 +73,17 @@ const RESEARCH_ARTICLES = [
     venue: 'Psychological Review, 100(3), 363–406',
     doi: 'https://doi.org/10.1037/0033-295X.100.3.363',
     summary:
-      'Lasting skill gains come from goal-directed repetition paired with immediate diagnostic feedback and targeted correction of weak sub-skills.',
+      'Durable skill growth comes from goal-directed repetition paired with immediate diagnostic feedback targeting the weakest sub-skill.',
     whyItWorks: [
-      'Doing ten unstructured mock calls where you keep giving the same vague answers reinforces habits rather than improving them.',
-      'Expert performers break a skill into measurable sub-components, receive honest diagnostic feedback right after attempting a task, and target their weakest component in the very next repetition.',
+      'Repeating ten unmeasured mock calls locks in the same vague answers instead of sharpening weak areas.',
+      'Deliberate practice splits performance into observable sub-skills, gives honest diagnostic feedback immediately after each rep, and targets gaps directly.',
     ],
     howWeUseIt: [
-      'Every answer starts at 0/100 under our zero-base rubric and earns points strictly from expected concepts, reasoning, and measurable delivery.',
-      'The report explicitly lists Matched Concepts vs. Missing Expected Concepts plus one concrete fix per turn.',
-      'Local Personal AI Memory remembers recurring missed keywords and your weakest rubric dimension so the next mock drills what you need most.',
+      'Zero-base grading starts every turn at 0/100 and rewards concrete mechanisms, reasoning, and verified concepts.',
+      'Each review tags Matched vs. Missing expected keywords clearly so gaps are obvious at a glance.',
+      'Candidate Profile tracks recurring missed concepts across sessions so you drill what matters most.',
     ],
-    takeaway: 'Before your second call, read the 3 most frequent keywords inside your History watchlist and practice explaining each in one clear sentence aloud.',
+    takeaway: 'Before your next call, open Profile and explain your top 3 recurring missed concepts aloud in one crisp sentence each.',
   },
   {
     id: 'mccarthy-2004',
@@ -97,16 +95,16 @@ const RESEARCH_ARTICLES = [
     venue: 'Personnel Psychology, 57(3), 607–637',
     doi: 'https://doi.org/10.1111/j.1744-6570.2004.00002.x',
     summary:
-      'Interview anxiety spans communication, appearance, social, performance, and behavioral dimensions and reduces verbal fluency under evaluation.',
+      'Interview anxiety spans communication, appearance, social, performance, and behavioral dimensions, directly affecting verbal fluency under scrutiny.',
     whyItWorks: [
-      'Candidates frequently know the right technical answer yet blank out or rush at 190 WPM because evaluation anxiety drains working memory.',
-      'McCarthy and Goffin showed interview anxiety isn’t just “nerves” — it specifically interferes with structured communication and composure when you feel judged.',
+      'Strong engineers still blank out or rush above 190 WPM when evaluation pressure saturates working memory.',
+      'Breaking anxiety into concrete observable factors helps candidates rehearse in a calm environment before real stakes arrive.',
     ],
     howWeUseIt: [
-      '100% private local processing: your webcam video never leaves your device, eliminating the self-consciousness of uploading recordings to a server.',
-      'Supportive, observable framing: scores never label your personality, honesty, or emotion — only pace, fillers, framing, and concept coverage.',
+      'Zero video uploads: webcam processing stays in browser RAM, removing the discomfort of storing video on remote servers.',
+      'Observable signal framing: reports never diagnose personality, honesty, or emotion — only pace, fillers, framing, and concept coverage.',
     ],
-    takeaway: 'Run one 5-minute Junior warm-up first purely to normalize hearing your voice aloud before jumping into a 20-minute Senior loop.',
+    takeaway: 'Start with a 5-minute Junior warm-up purely to normalize hearing your voice aloud before tackling a 20-minute Senior loop.',
   },
   {
     id: 'bandura-1977',
@@ -118,93 +116,80 @@ const RESEARCH_ARTICLES = [
     venue: 'Psychological Review, 84(2), 191–215',
     doi: 'https://doi.org/10.1037/0033-295X.84.2.191',
     summary:
-      'Mastery experiences — successfully navigating realistic challenges — are the strongest source of self-efficacy when real stakes arrive.',
+      'Mastery experiences — successfully completing realistic, progressively harder tasks — are the most durable source of confidence.',
     whyItWorks: [
-      'Pep talks and positive affirmations fade fast when an interviewer asks a tough follow-up. Real confidence comes from concrete evidence that you have handled similar situations before.',
-      'Bandura’s research ranks “mastery experiences” (completing progressively harder tasks yourself) as the single strongest driver of self-efficacy.',
+      'Empty affirmations collapse during a hard follow-up question. Grounded confidence comes from proof that you have navigated realistic pressure.',
+      'Bandura places direct mastery experiences at the top of the drivers of self-efficacy.',
     ],
     howWeUseIt: [
-      'Progressive difficulty ladder: start at 5 min Junior, step up to 10 min Mid, then tackle 20 min Senior technical deep dives.',
-      'History plots your exact Starting Score → Latest Score progression chart so you see concrete proof of growth over time.',
+      'Difficulty ladder: progress cleanly from 5-min Junior warm-ups to 10-min Mid and 20-min Senior interviews.',
+      'History & Profile plot your real score progression chart so growth is tangible across sessions.',
     ],
-    takeaway: 'Track at least 3 sessions across a week inside History — seeing a real trend from 42 → 67 → 79 builds calm, grounded confidence.',
+    takeaway: 'Complete 3 short sessions across a week and watch your pace, filler rate, and concept coverage climb together.',
   },
   {
     id: 'zero-base-engine',
     num: '06',
-    tag: 'InterviewMate Deep Dive',
+    tag: 'System Transparency',
     readTime: '3 min read',
     authors: 'InterviewMate Engineering Notes',
     title: 'How Zero-Base Scoring & the Dual AI Brain Work',
-    venue: 'System Architecture · Open Source',
+    venue: 'Open-Source Architecture',
     doi: null,
     summary:
-      'A transparent look at how InterviewMate grades answers fairly from 0/100, prevents inflated scores, and combines live LLMs with smart offline fallbacks.',
+      'How InterviewMate avoids inflated scores, handles missing API keys gracefully, and routes live LLMs with transparent fallback layers.',
     whyItWorks: [
-      'Many mock interview apps hand out 75–85/100 just for speaking polite English, even when the candidate gives vague buzzwords or completely off-topic replies.',
-      'Zero-base grading flips that default: every turn starts at 0/100 and earns points only for verified technical concepts, project depth, reasoning, and measurable outcomes.',
+      'Many mock tools award 75–85/100 for polite grammar even when an answer is vague or off-topic.',
+      'Starting from 0/100 makes every earned point verifiable against concept hits, trade-offs, and measurable delivery gauges.',
     ],
     howWeUseIt: [
-      'Live AI mode (with GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY in backend/.env): the LLM generates tailored questions, probes your exact spoken answer with natural follow-ups, performs semantic grading, and enables server voice transcription (/api/stt).',
-      'Offline fallback mode (0 keys required): extracts facts from your PDF/DOCX, draws from 7 role-specific banks, reacts to metrics/keywords in follow-ups, runs stem-aware keyword verification, and streams free Microsoft Edge neural voices.',
+      'Live AI mode (Gemini → Groq → OpenRouter): custom resume-grounded plans, contextual follow-ups, semantic grading, and server voice STT.',
+      'Offline mode (0 keys): deterministic resume parsing, 7 role banks, metric-aware follow-ups, stem-aware keyword checking, and free Edge neural voices.',
     ],
-    takeaway: 'Add a free Google AI Studio key (GEMINI_API_KEY) whenever you want deep semantic follow-ups and automatic server transcription backup.',
+    takeaway: 'Upload or paste a free Gemini key in the API Keys panel below whenever you want live LLM follow-ups and server STT backup.',
   },
 ];
 
-const API_KEYS_TABLE = [
-  {
-    env: 'GEMINI_API_KEY',
-    req: 'Recommended (free)',
-    role: 'Primary LLM + follow-ups + grading + audio transcription fallback.',
-    source: 'aistudio.google.com/apikey',
-  },
-  {
-    env: 'GROQ_API_KEY',
-    req: 'Optional backup',
-    role: 'Backup LLM (Llama 3.3) & Whisper STT if Gemini hits limits.',
-    source: 'console.groq.com/keys',
-  },
-  {
-    env: 'OPENROUTER_API_KEY',
-    req: 'Optional backup',
-    role: 'Tertiary fallback routing to free-tier community models.',
-    source: 'openrouter.ai/keys',
-  },
-  {
-    env: 'Edge TTS · MediaPipe · IndexedDB',
-    req: 'No key needed',
-    role: '6 neural voices, webcam gaze/posture analysis & WebM vault.',
-    source: 'Built in',
-  },
-];
+function parseDotEnvText(raw) {
+  const out = {};
+  String(raw || '').split(/\r?\n/).forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) return;
+    const eq = trimmed.indexOf('=');
+    const key = trimmed.slice(0, eq).trim();
+    const val = trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+    if (key === 'GEMINI_API_KEY' && val) out.gemini_api_key = val;
+    if (key === 'GROQ_API_KEY' && val) out.groq_api_key = val;
+    if (key === 'OPENROUTER_API_KEY' && val) out.openrouter_api_key = val;
+  });
+  return out;
+}
 
 export default function ResearchPage({ onNavigate, onStatusChange }) {
   const [selectedArticleId, setSelectedArticleId] = useState(null);
-  const [profile, setProfile] = useState(() => loadProfile());
-  const [nameDraft, setNameDraft] = useState(() => loadProfile().display_name || '');
-  const [roleDraft, setRoleDraft] = useState(() => loadProfile().target_role || 'Full-Stack Engineer');
-  const [goalDraft, setGoalDraft] = useState(() => loadProfile().goals || '');
-  const [savedToast, setSavedToast] = useState(false);
+  const [keyStatus, setKeyStatus] = useState(null);
+  const [statusError, setStatusError] = useState('');
+  const [geminiDraft, setGeminiDraft] = useState('');
+  const [groqDraft, setGroqDraft] = useState('');
+  const [openrouterDraft, setOpenrouterDraft] = useState('');
+  const [savingKeys, setSavingKeys] = useState(false);
+  const [testingKeys, setTestingKeys] = useState(false);
+  const [feedback, setFeedback] = useState(null); // { kind: 'ok'|'warn'|'err', text }
+  const envInputRef = useRef(null);
 
-  const [health, setHealth] = useState(null);
-  const [checkingHealth, setCheckingHealth] = useState(false);
-
-  const pingBackend = async () => {
-    setCheckingHealth(true);
+  const loadStatus = async () => {
+    setStatusError('');
     try {
-      const h = await checkHealth();
-      setHealth({ ok: true, ...h });
+      const res = await getApiKeyStatus();
+      setKeyStatus(res);
     } catch (err) {
-      setHealth({ ok: false, error: err.message || 'Backend unreachable' });
-    } finally {
-      setCheckingHealth(false);
+      setStatusError(err.message || 'Backend unreachable on port 8000.');
     }
   };
 
   useEffect(() => {
     onStatusChange?.('ready');
-    pingBackend();
+    loadStatus();
   }, [onStatusChange]);
 
   const openArticle = (id) => {
@@ -212,31 +197,90 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSaveProfile = (e) => {
-    e.preventDefault();
-    const next = saveProfile({
-      display_name: nameDraft.trim(),
-      target_role: roleDraft.trim() || 'Full-Stack Engineer',
-      goals: goalDraft.trim(),
-    });
-    setProfile(next);
-    setSavedToast(true);
-    setTimeout(() => setSavedToast(false), 2400);
+  const handleEnvFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const parsed = parseDotEnvText(text);
+    const found = [];
+    if (parsed.gemini_api_key) {
+      setGeminiDraft(parsed.gemini_api_key);
+      found.push('GEMINI_API_KEY');
+    }
+    if (parsed.groq_api_key) {
+      setGroqDraft(parsed.groq_api_key);
+      found.push('GROQ_API_KEY');
+    }
+    if (parsed.openrouter_api_key) {
+      setOpenrouterDraft(parsed.openrouter_api_key);
+      found.push('OPENROUTER_API_KEY');
+    }
+    setFeedback(
+      found.length
+        ? { kind: 'ok', text: `Loaded ${found.join(', ')} from ${file.name}. Click Save Keys to activate.` }
+        : { kind: 'warn', text: `No GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY found in ${file.name}.` },
+    );
+    e.target.value = '';
   };
 
-  const handleResetMemory = () => {
-    const empty = clearProfileMemory();
-    setProfile(empty);
-    setNameDraft('');
-    setRoleDraft('Full-Stack Engineer');
-    setGoalDraft('');
+  const handleSaveKeys = async (e) => {
+    e.preventDefault();
+    if (!geminiDraft.trim() && !groqDraft.trim() && !openrouterDraft.trim()) {
+      setFeedback({ kind: 'warn', text: 'Paste at least one API key or upload a .env file first.' });
+      return;
+    }
+    setSavingKeys(true);
+    setFeedback(null);
+    try {
+      const res = await saveApiKeys({
+        ...(geminiDraft.trim() ? { gemini_api_key: geminiDraft.trim() } : {}),
+        ...(groqDraft.trim() ? { groq_api_key: groqDraft.trim() } : {}),
+        ...(openrouterDraft.trim() ? { openrouter_api_key: openrouterDraft.trim() } : {}),
+      });
+      setKeyStatus(res);
+      setGeminiDraft('');
+      setGroqDraft('');
+      setOpenrouterDraft('');
+      setFeedback({ kind: 'ok', text: res.message || 'API keys saved securely on the backend.' });
+    } catch (err) {
+      setFeedback({ kind: 'err', text: err.message || 'Failed to save API keys.' });
+    } finally {
+      setSavingKeys(false);
+    }
+  };
+
+  const handleClearKey = async (provider) => {
+    setSavingKeys(true);
+    setFeedback(null);
+    try {
+      const res = await saveApiKeys({ clear_provider: provider });
+      setKeyStatus(res);
+      setFeedback({ kind: 'ok', text: `Cleared ${provider.toUpperCase()} key from backend.` });
+    } catch (err) {
+      setFeedback({ kind: 'err', text: err.message || 'Failed to clear key.' });
+    } finally {
+      setSavingKeys(false);
+    }
+  };
+
+  const handleTestKeys = async () => {
+    setTestingKeys(true);
+    setFeedback(null);
+    try {
+      const res = await testApiKeys();
+      setFeedback({
+        kind: res.ok ? 'ok' : 'warn',
+        text: res.message,
+      });
+    } catch (err) {
+      setFeedback({ kind: 'err', text: err.message || 'Connection test failed.' });
+    } finally {
+      setTestingKeys(false);
+    }
   };
 
   const selectedArticle = RESEARCH_ARTICLES.find((a) => a.id === selectedArticleId) || null;
-  const weakKeywords = getTopWeakKeywords(profile, 8);
-  const progress = getProgressSummary(profile);
 
-  // Full Dedicated Article Reading View!
   if (selectedArticle) {
     return (
       <main className="qt-page overflow-x-clip px-5 pb-24 pt-28">
@@ -272,6 +316,9 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
               </a>
             )}
           </header>
+
+          {/* Conceptual Scientific Figure */}
+          <ResearchFigure articleId={selectedArticle.id} />
 
           <section className="space-y-4">
             <h2 className="qt-h2">Why it works</h2>
@@ -318,34 +365,27 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
           <div>
             <span className="qt-chip">
               <BookOpen size={12} className="text-[var(--data-secondary)]" aria-hidden="true" />
-              Evidence · Articles · Memory · API Keys
+              Evidence · Scientific Figures · API Keys
             </span>
             <h1 className="qt-display mt-3">
-              <span className="text-white">Backed by research.</span>{' '}
-              <span className="text-[#A8A4B3]">Built transparently.</span>
+              <span className="text-white">Grounded in research.</span>{' '}
+              <span className="text-[#A8A4B3]">Transparent by design.</span>
             </h1>
             <p className="qt-body mt-3 max-w-[62ch]">
-              Click any article below to read why it works, how InterviewMate applies it, and the practical habit to try on your next mock call.
+              Explore clickable peer-reviewed summaries with conceptual diagrams, and configure optional free-tier API keys directly below without editing files by hand.
             </p>
           </div>
           <nav className="flex flex-wrap gap-5 text-[0.875rem] text-[var(--text-muted)]" aria-label="Page sections">
-            {[
-              ['#evidence-papers', 'Articles'],
-              ['#ai-memory', 'Coaching memory'],
-              ['#api-key-guide', 'API keys'],
-            ].map(([href, label]) => (
-              <a key={href} href={href} className="underline underline-offset-4 hover:text-white">
-                {label}
-              </a>
-            ))}
+            <a href="#evidence-papers" className="underline underline-offset-4 hover:text-white">Articles</a>
+            <a href="#api-keys" className="underline underline-offset-4 hover:text-white">API Keys</a>
           </nav>
         </header>
 
-        {/* Balanced 2x3 Clickable Research Article Library */}
+        {/* Balanced 2x3 Clickable Article Library */}
         <section id="evidence-papers" className="scroll-mt-24">
           <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="qt-h2">Research articles &amp; deep dives</h2>
-            <span className="qt-caption">Click any article to read why &amp; how it works</span>
+            <h2 className="qt-h2">Research articles &amp; figures</h2>
+            <span className="qt-caption">Click any card to read the article &amp; view its diagram</span>
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
@@ -371,12 +411,12 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
                     {article.title}
                   </h3>
                   <p className="qt-caption mt-1">{article.authors}</p>
-                  <p className="qt-body mt-3">{article.summary}</p>
+                  <p className="qt-body mt-3 text-[0.95rem]">{article.summary}</p>
                 </div>
 
                 <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3.5">
                   <span className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-white group-hover:text-[var(--interactive)]">
-                    Read article <ArrowRight size={14} aria-hidden="true" />
+                    Read article &amp; figure <ArrowRight size={14} aria-hidden="true" />
                   </span>
                   {article.doi && (
                     <a
@@ -395,146 +435,173 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
           </div>
         </section>
 
-        {/* Honest Limitations */}
-        <section className="qt-panel flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+        {/* Dedicated API Keys Upload & Live Status Manager (Strictly inside Research, NOT Profile!) */}
+        <section id="api-keys" className="qt-panel scroll-mt-24 space-y-6 p-6 sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1.5">
+              <span className="qt-chip">
+                <KeyRound size={12} className="text-[#E1F534]" aria-hidden="true" />
+                Backend API Key Manager
+              </span>
+              <h2 className="qt-h2">Upload or paste free-tier API keys</h2>
+              <p className="qt-body max-w-[65ch] text-[0.95rem]">
+                Keys go straight to your local FastAPI backend (<code className="text-white">backend/.env</code>) and activate immediately — raw keys are never returned to the browser or saved in <code className="text-white">localStorage</code>.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={loadStatus} className="qt-btn-secondary min-h-[40px]">
+                <RefreshCw size={14} aria-hidden="true" /> Refresh
+              </button>
+              <button type="button" onClick={handleTestKeys} disabled={testingKeys} className="qt-btn-secondary min-h-[40px] border-[var(--status-success)]/45 text-[var(--status-success)]">
+                <ShieldCheck size={14} aria-hidden="true" />
+                {testingKeys ? 'Testing...' : 'Test Live AI'}
+              </button>
+            </div>
+          </div>
+
+          {statusError && (
+            <p className="qt-caption flex items-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-[var(--status-danger)]">
+              <AlertTriangle size={15} aria-hidden="true" /> {statusError}
+            </p>
+          )}
+
+          {keyStatus && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                ['gemini', 'Gemini (Primary · Free)', 'aistudio.google.com/apikey'],
+                ['groq', 'Groq (Backup + Whisper)', 'console.groq.com/keys'],
+                ['openrouter', 'OpenRouter (Fallback)', 'openrouter.ai/keys'],
+              ].map(([id, title, url]) => {
+                const info = keyStatus.providers?.[id] || {};
+                return (
+                  <div key={id} className="rounded-xl border border-[var(--border-subtle)] bg-black/35 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[0.9rem] font-medium text-white">{title}</span>
+                      {info.configured && (
+                        <button
+                          type="button"
+                          onClick={() => handleClearKey(id)}
+                          aria-label={`Clear ${id} key`}
+                          className="text-[var(--text-muted)] hover:text-[var(--status-danger)]"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                    <p className={`mt-1.5 text-[12px] font-mono ${info.configured ? 'text-[var(--status-success)]' : 'text-[var(--text-muted)]'}`}>
+                      {info.configured ? `Configured ${info.hint || ''}` : 'Not configured'}
+                    </p>
+                    <p className="qt-caption mt-1">{url}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <form onSubmit={handleSaveKeys} className="space-y-4 border-t border-[var(--border-subtle)] pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="qt-caption">
+                Active chain:{' '}
+                <span className="text-white">
+                  {keyStatus?.active_providers?.length
+                    ? keyStatus.active_providers.join(' → ')
+                    : 'Offline fallback (Edge TTS & local rubric active)'}
+                </span>
+              </p>
+              <div>
+                <input
+                  ref={envInputRef}
+                  type="file"
+                  accept=".env,.txt"
+                  onChange={handleEnvFile}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => envInputRef.current?.click()}
+                  className="qt-btn-secondary min-h-[38px] text-[0.875rem]"
+                >
+                  <Upload size={14} aria-hidden="true" /> Import .env File
+                </button>
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <div>
+                <label htmlFor="key-gemini" className="qt-caption block">GEMINI_API_KEY</label>
+                <input
+                  id="key-gemini"
+                  type="password"
+                  autoComplete="off"
+                  value={geminiDraft}
+                  onChange={(e) => setGeminiDraft(e.target.value)}
+                  placeholder="AIza..."
+                  className="qt-input mt-1.5 font-mono text-[0.875rem]"
+                />
+              </div>
+              <div>
+                <label htmlFor="key-groq" className="qt-caption block">GROQ_API_KEY (optional)</label>
+                <input
+                  id="key-groq"
+                  type="password"
+                  autoComplete="off"
+                  value={groqDraft}
+                  onChange={(e) => setGroqDraft(e.target.value)}
+                  placeholder="gsk_..."
+                  className="qt-input mt-1.5 font-mono text-[0.875rem]"
+                />
+              </div>
+              <div>
+                <label htmlFor="key-openrouter" className="qt-caption block">OPENROUTER_API_KEY (optional)</label>
+                <input
+                  id="key-openrouter"
+                  type="password"
+                  autoComplete="off"
+                  value={openrouterDraft}
+                  onChange={(e) => setOpenrouterDraft(e.target.value)}
+                  placeholder="sk-or-..."
+                  className="qt-input mt-1.5 font-mono text-[0.875rem]"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+              <button type="submit" disabled={savingKeys} className="qt-btn-primary">
+                {savingKeys ? 'Saving...' : 'Save Keys to Backend'}
+              </button>
+              <span className="qt-caption max-w-md text-right">
+                Security note: Direct key saving works on localhost by default. On public hosts (Render), set env vars in your dashboard instead.
+              </span>
+            </div>
+
+            {feedback && (
+              <p
+                className={`qt-caption flex items-center gap-2 rounded-xl border px-4 py-2.5 ${
+                  feedback.kind === 'ok'
+                    ? 'border-[#5FD6A8]/35 bg-[#5FD6A8]/10 text-[#5FD6A8]'
+                    : feedback.kind === 'err'
+                      ? 'border-rose-400/35 bg-rose-500/10 text-[var(--status-danger)]'
+                      : 'border-amber-400/35 bg-amber-500/10 text-[var(--status-warning)]'
+                }`}
+              >
+                {feedback.kind === 'ok' ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+                <span>{feedback.text}</span>
+              </p>
+            )}
+          </form>
+        </section>
+
+        {/* Honest Limitations Strip */}
+        <section className="qt-panel flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-[65ch]">
             <p className="qt-caption uppercase tracking-[0.1em] text-[var(--status-warning)]">Honest Limitations</p>
-            <p className="qt-body mt-1.5">
-              InterviewMate reports observable practice signals only (pace, fillers, pauses, framing, concept coverage). It never guarantees a job offer or claims to judge emotion, honesty, intelligence, or personality.
+            <p className="qt-body mt-1 text-[0.95rem]">
+              Observable practice signals only (pace, fillers, pauses, framing, concept coverage). Never claims to measure emotion, honesty, or personality, and never guarantees hiring outcomes.
             </p>
           </div>
           <button type="button" onClick={() => onNavigate('setup')} className="qt-btn-primary shrink-0">
             Start practice session
           </button>
-        </section>
-
-        {/* Side-by-side: Personal Coaching Memory + API Key Live Check */}
-        <section className="grid gap-6 lg:grid-cols-2">
-          <div id="ai-memory" className="qt-panel scroll-mt-24 space-y-5 p-6 sm:p-7">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="qt-h2">Personal coaching memory</h2>
-              <span className="qt-caption">Local only · no login</span>
-            </div>
-
-            <dl className="grid grid-cols-3 gap-3 border-y border-[var(--border-subtle)] py-4">
-              <div>
-                <dt className="qt-caption">Start → Now</dt>
-                <dd className="mt-1 text-[1.125rem] font-medium tabular-nums text-white">
-                  {progress.first ? `${progress.first.overall} → ${progress.latest.overall}` : '—'}
-                </dd>
-              </div>
-              <div>
-                <dt className="qt-caption">Sessions</dt>
-                <dd className="mt-1 text-[1.125rem] font-medium tabular-nums text-white">{progress.sessionCount}</dd>
-              </div>
-              <div>
-                <dt className="qt-caption">Best</dt>
-                <dd className="mt-1 text-[1.125rem] font-medium tabular-nums text-white">
-                  {progress.best !== null ? `${progress.best}/100` : '—'}
-                </dd>
-              </div>
-            </dl>
-
-            <form onSubmit={handleSaveProfile} className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="profile-name" className="qt-caption block">Your name</label>
-                  <input id="profile-name" type="text" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} placeholder="e.g. Priyanshu" className="qt-input mt-1.5" />
-                </div>
-                <div>
-                  <label htmlFor="profile-role" className="qt-caption block">Target role</label>
-                  <input id="profile-role" type="text" value={roleDraft} onChange={(e) => setRoleDraft(e.target.value)} placeholder="Full-Stack Engineer" className="qt-input mt-1.5" />
-                </div>
-              </div>
-              <div>
-                <label htmlFor="profile-goal" className="qt-caption block">Coaching goal (added to AI prompts)</label>
-                <input id="profile-goal" type="text" value={goalDraft} onChange={(e) => setGoalDraft(e.target.value)} placeholder="e.g. Slow down and explain trade-offs clearly" className="qt-input mt-1.5" />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-3">
-                  <button type="submit" className="qt-btn-primary">Save AI Memory Profile</button>
-                  {savedToast && (
-                    <span className="qt-caption inline-flex items-center gap-1 text-[var(--status-success)]">
-                      <CheckCircle2 size={14} aria-hidden="true" /> Saved locally!
-                    </span>
-                  )}
-                </div>
-                <button type="button" onClick={handleResetMemory} className="qt-btn-secondary">Reset</button>
-              </div>
-            </form>
-
-            {(weakKeywords.length > 0 || profile.last_focus_note) && (
-              <p className="qt-caption border-t border-[var(--border-subtle)] pt-3">
-                {weakKeywords.length > 0 && `Watchlist: ${weakKeywords.map((w) => `${w.keyword} (×${w.count})`).join(', ')}. `}
-                {profile.last_focus_note}
-              </p>
-            )}
-          </div>
-
-          <div id="api-key-guide" className="qt-panel scroll-mt-24 flex flex-col justify-between gap-5 p-6 sm:p-7">
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="qt-h2">API keys &amp; backend status</h2>
-                <button type="button" onClick={pingBackend} disabled={checkingHealth} className="qt-btn-secondary min-h-[40px]">
-                  <RefreshCw size={14} className={checkingHealth ? 'animate-spin' : ''} aria-hidden="true" />
-                  Check Live Key Status
-                </button>
-              </div>
-
-              <p className="qt-body">
-                Keys stay strictly inside <code className="text-white">backend/.env</code> (or Render env vars) — never in frontend JS or GitHub.
-              </p>
-
-              {health && (
-                <div className="rounded-xl border border-[var(--border-subtle)] bg-black/30 p-4">
-                  {!health.ok ? (
-                    <p className="qt-caption flex items-center gap-2 text-[var(--status-danger)]">
-                      <AlertTriangle size={15} aria-hidden="true" />
-                      Backend unreachable ({health.error}). Start FastAPI on port 8000.
-                    </p>
-                  ) : health.llm_providers?.length > 0 ? (
-                    <p className="qt-caption flex items-center gap-2 text-[var(--status-success)]">
-                      <CheckCircle2 size={15} aria-hidden="true" />
-                      Live AI Active — {health.llm_providers.join(', ')} ({health.latencyMs} ms)
-                    </p>
-                  ) : (
-                    <p className="qt-caption flex items-center gap-2 text-[var(--status-warning)]">
-                      <AlertTriangle size={15} aria-hidden="true" />
-                      Offline Fallback Mode Active (No API Key Detected) · {health.latencyMs} ms. Neural voices &amp; local scoring still run.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <ol className="qt-caption list-decimal space-y-2 pl-5 text-[var(--text-secondary)]">
-                <li>Create a free key at aistudio.google.com/apikey.</li>
-                <li>Copy <code className="text-white">backend/.env.example</code> to <code className="text-white">backend/.env</code>.</li>
-                <li>Add <code className="text-white">GEMINI_API_KEY=your_key</code> and restart uvicorn.</li>
-                <li>Click Check Live Key Status above to confirm green Live AI status.</li>
-              </ol>
-            </div>
-
-            <div className="overflow-x-auto border-t border-[var(--border-subtle)] pt-4">
-              <table className="w-full min-w-[420px] border-collapse text-left text-[0.8125rem]">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
-                    <th className="py-1.5 pr-3 font-medium">Key / Service</th>
-                    <th className="py-1.5 pr-3 font-medium">Need</th>
-                    <th className="py-1.5 font-medium">Source</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)] text-[var(--text-secondary)]">
-                  {API_KEYS_TABLE.map((row) => (
-                    <tr key={row.env}>
-                      <td className="py-2 pr-3 font-mono text-white">{row.env}</td>
-                      <td className="py-2 pr-3">{row.req}</td>
-                      <td className="py-2 text-[var(--status-success)]">{row.source}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </section>
       </article>
     </main>

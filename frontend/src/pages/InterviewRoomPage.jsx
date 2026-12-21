@@ -73,6 +73,8 @@ export default function InterviewRoomPage({
   const startClockRef = useRef(Date.now());
   const noFaceSinceRef = useRef(null);
   const noFaceWarningRef = useRef(false);
+  const lastSilenceIntRef = useRef(-1);
+  const lastRecordedUiBytesRef = useRef(0);
   const turnStartSecRef = useRef(0);
   const finishingRef = useRef(false);
   const autoSendEnabledRef = useRef(true);
@@ -748,7 +750,10 @@ export default function InterviewRoomPage({
                 if (ev.data && ev.data.size > 0) {
                   compositorRef.current.chunks.push(ev.data);
                   compositorRef.current.bytes += ev.data.size;
-                  setRecordedBytes(compositorRef.current.bytes);
+                  if (compositorRef.current.bytes - lastRecordedUiBytesRef.current >= 40_000) {
+                    lastRecordedUiBytesRef.current = compositorRef.current.bytes;
+                    setRecordedBytes(compositorRef.current.bytes);
+                  }
                 }
               };
               rec.start(1000);
@@ -787,7 +792,11 @@ export default function InterviewRoomPage({
             micLevelRef.current = Math.min(1, rms * 8);
             const idleSec = speechTrackerRef.current.pushLevel(rms);
             if (phaseRef.current === 'listening') {
-              setSilenceSec(Math.floor(idleSec));
+              const sInt = Math.floor(idleSec);
+              if (sInt !== lastSilenceIntRef.current) {
+                lastSilenceIntRef.current = sInt;
+                setSilenceSec(sInt);
+              }
               // Detect real spoken mic audio with ZERO transcribed words -> notify user cleanly (voice-only!)
               if (!sttBlockedRef.current && !liveSpokenRef.current && rms > 0.025) {
                 voicedNoWordsFramesRef.current += 1;
@@ -1231,9 +1240,34 @@ export default function InterviewRoomPage({
         </div>
       </header>
 
-      {/* Row 2: Main Video Stage */}
-      <div ref={stageContainerRef} className="relative min-h-0 overflow-hidden">
+      {/* Row 2: Main Video Stage — Calm Studio Ambient Atmosphere */}
+      <div
+        ref={stageContainerRef}
+        className="relative min-h-0 overflow-hidden"
+        style={{
+          background:
+            phase === 'speaking'
+              ? 'radial-gradient(ellipse 62% 54% at 50% 48%, rgba(203,166,232,0.16) 0%, rgba(16,13,26,0.9) 55%, #000000 100%)'
+              : phase === 'listening'
+                ? 'radial-gradient(ellipse 62% 54% at 50% 48%, rgba(95,214,168,0.13) 0%, rgba(10,16,15,0.9) 55%, #000000 100%)'
+                : 'radial-gradient(ellipse 58% 50% at 50% 48%, rgba(245,185,66,0.09) 0%, rgba(14,13,18,0.92) 55%, #000000 100%)',
+        }}
+      >
         <div className="film-grain absolute inset-0" />
+        {/* Soft feathered studio aura reflecting active speaker (no sharp edge) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+          style={{
+            background:
+              phase === 'speaking'
+                ? 'radial-gradient(circle at 50% 46%, rgba(203,166,232,0.18) 0%, rgba(203,166,232,0.06) 32%, transparent 62%)'
+                : phase === 'listening'
+                  ? 'radial-gradient(circle at 50% 46%, rgba(95,214,168,0.15) 0%, rgba(95,214,168,0.05) 32%, transparent 62%)'
+                  : 'radial-gradient(circle at 50% 46%, rgba(245,185,66,0.11) 0%, rgba(245,185,66,0.03) 32%, transparent 62%)',
+            opacity: phase === 'initializing' ? 0.35 : 0.95,
+          }}
+        />
 
         <ParticleBust
           persona={persona}
@@ -1328,28 +1362,14 @@ export default function InterviewRoomPage({
               <div className="glass-hud w-full max-w-2xl space-y-2.5 rounded-[20px] px-4 py-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <p className="line-clamp-2 text-[13px] leading-snug text-[#C8C6D2]">{currentQuestion}</p>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-md border border-[#5FD6A8]/25 bg-[#5FD6A8]/10 px-2 py-0.5 text-[11px] text-[#5FD6A8]">
-                      {sttFallbackEnabledRef.current && sttBlocked ? 'Voice Transmit · Server STT' : 'Voice Live'}
-                    </span>
-                    {!sttBlocked && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAutoSendEnabled((v) => !v);
-                          setAutoSendCountdown(null);
-                        }}
-                        title="Automatically advance after you finish speaking and pause"
-                        className={`shrink-0 rounded-md border px-2.5 py-0.5 text-[11px] transition ${
-                          autoSendEnabled
-                            ? 'border-[#5FD6A8]/45 bg-[#5FD6A8]/12 text-[#5FD6A8]'
-                            : 'border-white/20 bg-white/5 text-[#C8C6D2]'
-                        }`}
-                      >
-                        {autoSendEnabled ? 'Auto-send ON' : 'Manual'}
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => speakQuestion(currentQuestion)}
+                    title="Replay question aloud"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] text-[#C8C6D2] transition hover:bg-white/15 hover:text-white"
+                  >
+                    <RotateCcw size={11} /> Replay
+                  </button>
                 </div>
 
                 {autoSendCountdown && (
@@ -1357,8 +1377,8 @@ export default function InterviewRoomPage({
                     <div className="flex items-center justify-between text-[10.5px] text-[#E1F534]">
                       <span>
                         {autoSendCountdown.extended
-                          ? `Detected trailing thought · waiting longer (${autoSendCountdown.leftSec}s)`
-                          : `Pause detected · sending answer in ${autoSendCountdown.leftSec}s...`}
+                          ? `Detected trailing thought · waiting (${autoSendCountdown.leftSec}s)`
+                          : `Advancing naturally in ${autoSendCountdown.leftSec}s...`}
                       </span>
                       <button
                         type="button"
@@ -1419,28 +1439,43 @@ export default function InterviewRoomPage({
                       {liveSpoken || (
                         <span className="text-[#9A97A6]">
                           {silenceSec >= 8
-                            ? 'Listening — take your time and speak clearly whenever you are ready...'
-                            : 'Voice transmit live — speak your answer naturally, pause when done...'}
+                            ? 'Take your time — speak naturally and pause when you finish...'
+                            : 'Listening — speak aloud and pause naturally to continue...'}
                         </span>
                       )}
                     </div>
                   )}
 
+                  {/* Quiet optional fallback only — natural pause auto-advances hands-free! */}
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => speakQuestion(currentQuestion)}
-                      title="Replay question aloud"
-                      className="inline-flex h-9 items-center gap-1 rounded-full bg-white/8 px-3 text-[12px] text-[#E4E2EC] transition hover:bg-white/15 hover:text-white"
-                    >
-                      <RotateCcw size={13} /> Replay
-                    </button>
+                    {!sttBlocked && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAutoSendEnabled((v) => !v);
+                          setAutoSendCountdown(null);
+                        }}
+                        title="Toggle automatic end-of-speech turn-taking"
+                        className={`rounded-full px-2.5 py-1 text-[10.5px] transition ${
+                          autoSendEnabled
+                            ? 'bg-[#5FD6A8]/12 text-[#5FD6A8]'
+                            : 'bg-white/[0.06] text-[#9A97A6] hover:text-white'
+                        }`}
+                      >
+                        {autoSendEnabled ? 'Auto' : 'Manual'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={handleSubmitAnswer}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#E1F534] px-4 text-[12.5px] font-medium text-[#111114] transition hover:brightness-95"
+                      title="Advance immediately instead of waiting for silence"
+                      className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11.5px] transition ${
+                        !autoSendEnabled || sttBlocked
+                          ? 'bg-[#E1F534] font-medium text-[#111114] hover:brightness-95'
+                          : 'border border-white/15 bg-white/[0.06] text-[#C8C6D2] hover:bg-white/15 hover:text-white'
+                      }`}
                     >
-                      <Check size={14} /> Finish Answer
+                      <Check size={12} /> {sttBlocked ? 'Send voice' : 'Done'}
                     </button>
                   </div>
                 </div>

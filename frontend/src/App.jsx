@@ -8,13 +8,14 @@ import ReportPage from './pages/ReportPage';
 import HistoryPage from './pages/HistoryPage';
 import ResearchPage from './pages/ResearchPage';
 import QuestionsPage from './pages/QuestionsPage';
+import ProfilePage from './pages/ProfilePage';
 import { recordSessionMemory } from './lib/profile';
 import { loadSetupDraft } from './lib/storage';
 
 function getInitialRoute() {
   if (typeof window === 'undefined') return 'landing';
   const view = new URLSearchParams(window.location.search).get('view');
-  if (['questions', 'research', 'history', 'report', 'setup'].includes(view)) return view;
+  if (['questions', 'research', 'history', 'report', 'setup', 'profile'].includes(view)) return view;
   return 'landing';
 }
 
@@ -147,6 +148,10 @@ export default function App() {
 
       {route === 'research' && (
         <ResearchPage onNavigate={navigate} onStatusChange={setStatus} />
+      )}
+
+      {route === 'profile' && (
+        <ProfilePage onNavigate={navigate} onStatusChange={setStatus} />
       )}
 
       {route === 'questions' && (

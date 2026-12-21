@@ -10,7 +10,7 @@ import {
   Trash2,
   TrendingUp,
 } from 'lucide-react';
-import { getProgressSummary, getTopWeakKeywords, loadProfile } from '../lib/profile';
+import { getProgressSummary, loadProfile } from '../lib/profile';
 import { downloadJson } from '../lib/storage';
 import {
   clearAllSessions,
@@ -194,8 +194,20 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
   const videoCount = sessions.filter((s) => s.has_video).length;
   const profile = loadProfile();
   const progress = getProgressSummary(profile);
-  const weakKw = getTopWeakKeywords(profile, 6);
   const scoredPoints = (profile.sessions || []).filter((pt) => typeof pt.overall === 'number');
+  const dimAverages = [
+    ['technical_depth', 'Technical Depth', '#CBA6E8'],
+    ['relevance', 'Role Relevance', '#E1F534'],
+    ['confidence', 'Vocal Confidence', '#5FD6A8'],
+    ['body_language', 'Body Language', '#F5B942'],
+  ].map(([key, label, color]) => {
+    const vals = sessions
+      .map((s) => s.report?.dimensions?.[key])
+      .filter((d) => d?.measured && typeof d.score === 'number')
+      .map((d) => d.score);
+    const avg = vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+    return { key, label, color, avg };
+  });
   const quotaFreeLabel =
     quota && quota.quota && quota.usage !== undefined
       ? formatBytes(Math.max(0, quota.quota - quota.usage))
@@ -280,27 +292,30 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
             <ProgressAreaChart points={scoredPoints} />
           </div>
 
-          <div className="qt-panel flex flex-col justify-between gap-3 p-6">
-            <div className="space-y-2.5">
-              <h2 className="qt-h2">Personal AI Memory</h2>
-              <p className="qt-body text-white">
-                {profile.display_name ? `Training profile: ${profile.display_name}` : 'Local coaching profile active'}
-              </p>
-              {profile.goals && (
-                <p className="qt-body">
-                  <span className="text-white">Goal: </span>
-                  {profile.goals}
-                </p>
-              )}
-              <p className="qt-caption">
-                {profile.last_focus_note || 'Recurring missed concepts are saved locally to personalize your next mock.'}
-              </p>
+          <div className="qt-panel flex flex-col justify-between gap-4 p-6">
+            <div>
+              <h2 className="qt-h2">Dimension Averages</h2>
+              <p className="qt-caption mt-1">Across your saved local sessions</p>
             </div>
-            {weakKw.length > 0 && (
-              <p className="qt-caption border-t border-[var(--border-subtle)] pt-3">
-                Watchlist: <span className="text-[var(--text-secondary)]">{weakKw.map((w) => `${w.keyword} (×${w.count})`).join(', ')}</span>
-              </p>
-            )}
+            <div className="space-y-3">
+              {dimAverages.map((row) => (
+                <div key={row.key}>
+                  <div className="flex justify-between text-[12px]">
+                    <span className="text-[#C8C6D2]">{row.label}</span>
+                    <span className="tabular-nums text-white">{row.avg !== null ? `${row.avg}/100` : '—'}</span>
+                  </div>
+                  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: row.avg !== null ? `${Math.max(4, row.avg)}%` : '0%',
+                        backgroundColor: row.color,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 

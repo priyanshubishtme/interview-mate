@@ -1,43 +1,37 @@
 # Privacy, External Data Flow & Free-Tier Limits
 
-## 1. Where Your Data Goes
+## 1. Exact Data Boundary
 
-| Data Type | Leaves Your Computer? | Where It Goes | Stored? |
+| Data Type | Leaves Your Device? | Destination | Stored? |
 |---|---|---|---|
-| **Live webcam / screen recording** | **No** | Processed locally in browser (MediaPipe WASM + MediaRecorder) and saved **only** inside your browser's `IndexedDB` vault | View, download (`.webm`), or delete anytime in the **History** tab — 0 bytes uploaded |
-| **Raw microphone audio** | **Only if fallback STT is used** | Default Web Speech API uses your browser vendor's cloud (Chrome/Edge). Optional fallback sends short clip to Groq Whisper API. | Not stored by InterviewMate backend |
-| **Resume text (PDF/DOCX)** | **Yes (text only)** | Sent to your local FastAPI backend → configured LLM API to generate grounded questions | Parsed in memory; not saved to disk by backend |
-| **Transcript text & numeric metrics** | **Yes (text + numbers only)** | Sent to configured LLM API for follow-ups and rubric scoring | Final report saved in browser `localStorage` so you can revisit it |
-| **Interviewer question text** | **Yes (text only)** | Sent to Microsoft Edge neural TTS endpoint via `edge-tts` (or local OS voice fallback) | Streamed back to browser |
+| **Webcam frames & face landmarks** | **No** | MediaPipe WASM in browser RAM | Never uploaded or saved remotely |
+| **Local `.webm` video recordings (AI voice + mic)** | **No** | Browser `IndexedDB` vault (max 3 recent videos) | View, download, or delete anytime in **History** |
+| **Candidate Profile (name, role, goal, watchlist)** | **No** | Browser `localStorage` | Edit or reset anytime in **Profile** |
+| **Live speech captions** | Browser vendor cloud (Chrome/Edge Web Speech API) | Transcript text only sent to backend | Stored locally in report JSON |
+| **Fallback voice clip (`/api/stt`)** | Only when browser STT fails AND a key is set | FastAPI → Gemini / Groq Whisper | Not persisted by backend |
+| **Resume text (PDF/DOCX)** | **Yes (text only)** | FastAPI → configured LLM provider | Parsed in memory; never saved to disk |
+| **Interviewer question text** | **Yes (text only)** | Microsoft Edge neural TTS (`edge-tts`) | Returned as MP3 + word timestamps |
 
-> **Important Gemini Free-Tier Privacy Note:** On Google AI Studio's **free tier**, Google's terms state that prompts and responses may be used to improve Google products. Avoid uploading confidential company secrets, government IDs, or personal contact details (we strip/ignore phone/address headers where possible). For maximum privacy, switch to a paid tier or local **Ollama**.
-
----
-
-## 2. API Key Security Rules
-
-- All API keys live **exclusively** in `backend/.env`.
-- `backend/.env` is listed in `.gitignore` — **never commit it to GitHub**.
-- The React frontend never receives, reads, or bundles any secret API key.
-- Only `backend/.env.example` (with blank placeholders) is committed.
+> **Free-tier reminder:** On Google AI Studio's free tier, avoid pasting confidential company secrets or personal IDs into resumes.
 
 ---
 
-## 3. Free-Tier Limits You Should Know
+## 2. In-App API Key Security Model
 
-| Service | Free Limit (Verified Dec 2026) | Impact on Mock Interviews |
+Keys can be pasted or imported from a `.env` file directly inside **Research → API Keys**:
+- Keys are sent strictly to your backend (`POST /api/settings/keys`) — **never** stored in `localStorage`, frontend JS bundles, or Git.
+- `GET /api/settings/keys` returns **masked suffix hints only** (`••••abcd`).
+- On public hosts, `POST /api/settings/keys` returns `403 Forbidden` unless `ALLOW_REMOTE_KEY_UPDATES=true` is explicitly enabled. Set secrets via Render / host dashboard environment variables in production.
+- `backend/.env` is excluded by `.gitignore`.
+
+---
+
+## 3. Free-Tier Limits & Automatic Fallbacks
+
+| Service | Free Tier Limit | Fallback Behavior |
 |---|---|---|
-| **Google Gemini API (Free Tier)** | Per-project RPM/TPM/RPD (check exact live numbers in [Google AI Studio Rate Limits](https://aistudio.google.dev/rate-limit); Flash models are generous; Pro models are tightly capped; resets midnight PT) | Plenty for multiple daily mocks on **Flash** models (~8–12 calls per 10-min interview) |
-| **Groq API (Free Tier)** | ~10 RPM / ~100 RPD per free model + daily audio limits on Whisper | Good backup LLM & occasional fallback STT |
-| **OpenRouter (`:free` models)** | 20 RPM / **50 RPD** default (1,000 RPD after $10 lifetime credit) | Great tertiary backup; model list rotates |
-| **`edge-tts`** | No official quota; unofficial consumer endpoint | Free & reliable for personal projects; auto-falls back to browser `speechSynthesis` if throttled |
-| **Web Speech API** | Free (browser-provided) | Best in Chrome & Edge; limited in Firefox; requires internet |
-| **MediaPipe Tasks Vision** | Unlimited & free (Apache-2.0, runs locally) | ~10 MB initial WASM/model download (cached by browser afterward) |
-
----
-
-## 4. What Happens When a Limit Hits?
-
-1. LLM returns `429` or timeout → backend automatically tries the next configured free provider (`Gemini → Groq → OpenRouter`), or shows a clear, non-technical retry banner without losing your transcript.
-2. `edge-tts` fails → frontend smoothly falls back to browser `window.speechSynthesis` so the interview continues uninterrupted.
-3. Web Speech API unavailable → switches to push-to-talk recording + Groq Whisper `/api/stt` fallback, or emergency typed box.
+| **Google Gemini API (Flash)** | Project RPM/TPM/RPD quotas (see AI Studio Rate Limits) | Falls back to Groq → OpenRouter → deterministic offline mode |
+| **Groq API** | Free-tier model RPM/RPD + Whisper limits | Falls back to OpenRouter → offline mode |
+| **OpenRouter (`:free` models)** | Limited daily requests on rotating free models | Falls back to offline mode |
+| **`edge-tts`** | Unofficial free consumer endpoint | Falls back to browser `window.speechSynthesis` |
+| **MediaPipe Tasks Vision** | Unlimited & free (Apache-2.0, local WASM) | Body language marked `Unmeasured` honestly if unavailable |

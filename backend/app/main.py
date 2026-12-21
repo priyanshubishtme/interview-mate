@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routes import health, interview, resume, speech
+from app.routes import health, interview, resume, settings as settings_route, speech
 
 app = FastAPI(
     title="InterviewMate API",
@@ -22,6 +22,7 @@ app.include_router(health.router)
 app.include_router(resume.router)
 app.include_router(interview.router)
 app.include_router(speech.router)
+app.include_router(settings_route.router)
 
 
 @app.get("/")

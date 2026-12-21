@@ -3,7 +3,12 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+ENV_PATH = BASE_DIR / ".env"
+load_dotenv(ENV_PATH)
+
+
+def _as_bool(value: str) -> bool:
+    return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
 class Settings:
@@ -18,6 +23,9 @@ class Settings:
     OPENROUTER_MODEL: str = os.getenv("OPENROUTER_MODEL", "openrouter/free").strip()
 
     EDGE_TTS_VOICE: str = os.getenv("EDGE_TTS_VOICE", "en-US-AriaNeural").strip()
+
+    # Safety guard: only loopback clients may update .env keys unless explicitly opted in
+    ALLOW_REMOTE_KEY_UPDATES: bool = _as_bool(os.getenv("ALLOW_REMOTE_KEY_UPDATES", "false"))
 
     CORS_ORIGINS: list[str] = [
         origin.strip()
