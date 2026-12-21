@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import re
@@ -10,8 +11,10 @@ from app.config import settings
 
 # Per-(provider, key_fingerprint) cooldown so a failing/429 provider never stalls every turn.
 _COOLDOWN_UNTIL: dict[str, float] = {}
-_PER_PROVIDER_TIMEOUT_SEC = 5.0
-_TOTAL_DEADLINE_SEC = 16.0
+# Generous per-provider budget so real free-tier Gemini/Groq/OpenRouter calls succeed,
+# yet hard-bounded by asyncio.wait_for so Render's 60s proxy limit is NEVER hit.
+_PER_PROVIDER_TIMEOUT_SEC = 14.0
+_TOTAL_DEADLINE_SEC = 28.0
 
 
 def _provider_fingerprint(provider: str, api_key: str) -> str:
@@ -26,7 +29,6 @@ def _is_cooling_down(provider: str, api_key: str) -> bool:
 
 def _mark_failure(provider: str, api_key: str, exc: Exception) -> None:
     fp = _provider_fingerprint(provider, api_key)
-    # Longer cooldown on auth/quota/not-found errors; shorter on transient timeouts
     msg = str(exc)
     if any(code in msg for code in ("401", "403", "404")):
         ttl = 600.0
@@ -35,6 +37,10 @@ def _mark_failure(provider: str, api_key: str, exc: Exception) -> None:
     else:
         ttl = 60.0
     _COOLDOWN_UNTIL[fp] = time.monotonic() + ttl
+
+
+def _clear_cooldown(provider: str, api_key: str) -> None:
+    _COOLDOWN_UNTIL.pop(_provider_fingerprint(provider, api_key), None)
 
 
 def _extract_json(text: str) -> Any:
@@ -51,6 +57,15 @@ def _extract_json(text: str) -> Any:
         raise
 
 
+def _format_http_error(exc: Exception) -> str:
+    if isinstance(exc, httpx.HTTPStatusError):
+        detail = exc.response.text[:220].replace("\n", " ").strip()
+        return f"HTTP {exc.response.status_code}: {detail}"
+    if isinstance(exc, (asyncio.TimeoutError, httpx.TimeoutException)):
+        return "Timed out waiting for provider response"
+    return f"{type(exc).__name__}: {str(exc)[:180]}"
+
+
 async def _call_gemini(system_prompt: str, user_prompt: str, timeout_sec: float) -> str:
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
@@ -64,7 +79,8 @@ async def _call_gemini(system_prompt: str, user_prompt: str, timeout_sec: float)
             "responseMimeType": "application/json",
         },
     }
-    async with httpx.AsyncClient(timeout=timeout_sec) as client:
+    client_timeout = httpx.Timeout(timeout_sec, connect=5.0)
+    async with httpx.AsyncClient(timeout=client_timeout) as client:
         resp = await client.post(url, params={"key": settings.effective_gemini_key}, json=payload)
         resp.raise_for_status()
         data = resp.json()
@@ -95,7 +111,8 @@ async def _call_openai_compat(
             {"role": "user", "content": user_prompt},
         ],
     }
-    async with httpx.AsyncClient(timeout=timeout_sec) as client:
+    client_timeout = httpx.Timeout(timeout_sec, connect=5.0)
+    async with httpx.AsyncClient(timeout=client_timeout) as client:
         resp = await client.post(base_url, headers=headers, json=payload)
         if resp.status_code == 400 and "response_format" in resp.text:
             payload.pop("response_format", None)
@@ -105,6 +122,83 @@ async def _call_openai_compat(
         return data["choices"][0]["message"]["content"]
 
 
+async def _invoke_provider(
+    provider: str,
+    api_key: str,
+    system_prompt: str,
+    user_prompt: str,
+    timeout_sec: float,
+) -> str:
+    if provider == "gemini":
+        coro = _call_gemini(system_prompt, user_prompt, timeout_sec)
+    elif provider == "groq":
+        coro = _call_openai_compat(
+            "https://api.groq.com/openai/v1/chat/completions",
+            api_key,
+            settings.GROQ_LLM_MODEL,
+            system_prompt,
+            user_prompt,
+            timeout_sec,
+        )
+    else:
+        coro = _call_openai_compat(
+            "https://openrouter.ai/api/v1/chat/completions",
+            api_key,
+            settings.OPENROUTER_MODEL,
+            system_prompt,
+            user_prompt,
+            timeout_sec,
+            extra_headers={
+                "HTTP-Referer": "https://interview-mate.vercel.app",
+                "X-Title": "InterviewMate",
+            },
+        )
+    # Hard wall-clock guarantee so httpx retries/TLS/streaming can never hang past timeout_sec
+    return await asyncio.wait_for(coro, timeout=timeout_sec)
+
+
+async def probe_all_providers() -> list[dict[str, Any]]:
+    """Checks every configured provider individually and returns exact diagnostic details."""
+    key_for = {
+        "gemini": settings.effective_gemini_key,
+        "groq": settings.effective_groq_key,
+        "openrouter": settings.effective_openrouter_key,
+    }
+    providers = settings.configured_llm_providers
+    if not providers:
+        return []
+
+    async def _probe_one(provider: str) -> dict[str, Any]:
+        started = time.perf_counter()
+        api_key = key_for[provider]
+        try:
+            raw = await _invoke_provider(
+                provider,
+                api_key,
+                'Return strictly valid JSON: {"status": "ok"}',
+                "Health ping. Respond with JSON status ok.",
+                10.0,
+            )
+            _extract_json(raw)
+            _clear_cooldown(provider, api_key)
+            return {
+                "provider": provider,
+                "ok": True,
+                "latency_ms": int((time.perf_counter() - started) * 1000),
+                "message": "OK",
+            }
+        except Exception as exc:
+            _mark_failure(provider, api_key, exc)
+            return {
+                "provider": provider,
+                "ok": False,
+                "latency_ms": int((time.perf_counter() - started) * 1000),
+                "message": _format_http_error(exc),
+            }
+
+    return list(await asyncio.gather(*[_probe_one(p) for p in providers]))
+
+
 async def generate_json(
     system_prompt: str,
     user_prompt: str,
@@ -112,9 +206,8 @@ async def generate_json(
 ) -> tuple[Optional[Any], str, Optional[str]]:
     """
     Calls configured LLM providers in order: Gemini -> Groq -> OpenRouter.
-    Uses a strict total wall-clock budget and per-key cooldown circuit breaker
-    so requests NEVER hang past Render's timeout — falling back seamlessly to
-    smart grounded offline mode whenever providers are slow or unavailable.
+    Uses hard asyncio.wait_for deadlines and a per-key cooldown circuit breaker
+    so live AI succeeds reliably while NEVER hanging past Render's proxy limit.
     """
     providers = settings.configured_llm_providers
     if not providers:
@@ -133,47 +226,24 @@ async def generate_json(
         "openrouter": settings.effective_openrouter_key,
     }
 
-    # Try non-cooling providers first; if all are cooling, try once anyway as last resort
     active_list = [p for p in providers if not _is_cooling_down(p, key_for[p])]
     candidates = active_list if active_list else providers
 
     for provider in candidates:
         remaining = deadline - time.monotonic()
-        if remaining < 1.5:
+        if remaining < 2.0:
             errors.append(f"{provider}: skipped (deadline reached)")
             break
         timeout_sec = min(_PER_PROVIDER_TIMEOUT_SEC, remaining)
         api_key = key_for[provider]
         try:
-            if provider == "gemini":
-                raw = await _call_gemini(system_prompt, user_prompt, timeout_sec)
-            elif provider == "groq":
-                raw = await _call_openai_compat(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    api_key,
-                    settings.GROQ_LLM_MODEL,
-                    system_prompt,
-                    user_prompt,
-                    timeout_sec,
-                )
-            else:
-                raw = await _call_openai_compat(
-                    "https://openrouter.ai/api/v1/chat/completions",
-                    api_key,
-                    settings.OPENROUTER_MODEL,
-                    system_prompt,
-                    user_prompt,
-                    timeout_sec,
-                    extra_headers={
-                        "HTTP-Referer": "https://interview-mate.vercel.app",
-                        "X-Title": "InterviewMate",
-                    },
-                )
+            raw = await _invoke_provider(provider, api_key, system_prompt, user_prompt, timeout_sec)
             parsed = _extract_json(raw)
+            _clear_cooldown(provider, api_key)
             return parsed, provider, None
         except Exception as exc:
             _mark_failure(provider, api_key, exc)
-            errors.append(f"{provider}: {type(exc).__name__} ({str(exc)[:100]})")
+            errors.append(f"{provider}: {_format_http_error(exc)}")
 
     return (
         None,

@@ -17,7 +17,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from app.config import ENV_PATH, request_byok_keys, settings
-from app.services.llm_client import generate_json
+from app.services.llm_client import probe_all_providers
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -220,33 +220,39 @@ async def update_keys(req: UpdateKeysRequest, request: Request) -> dict:
 
 @router.post("/keys/test")
 async def test_configured_keys() -> dict:
-    """Ping the active LLM provider chain with a minimal JSON prompt."""
+    """Ping every configured LLM provider in parallel and report exact status/error."""
     if not settings.configured_llm_providers:
         return {
             "ok": False,
             "provider": "offline_fallback",
             "latency_ms": 0,
-            "message": "No API keys configured yet. Running in offline fallback mode.",
+            "diagnostics": [],
+            "message": "No API keys configured yet. Running in grounded offline mode.",
         }
 
     started = time.perf_counter()
-    parsed, provider, err = await generate_json(
-        system_prompt='Return strictly valid JSON: {"status": "ok"}',
-        user_prompt="Health ping. Respond with JSON status ok.",
-    )
+    diagnostics = await probe_all_providers()
     latency_ms = int((time.perf_counter() - started) * 1000)
+    working = [d for d in diagnostics if d["ok"]]
+    summary_parts = [
+        f"{d['provider']}: {'OK ' + str(d['latency_ms']) + 'ms' if d['ok'] else d['message']}"
+        for d in diagnostics
+    ]
 
-    if parsed is not None and provider != "offline_fallback":
+    if working:
+        primary = working[0]
         return {
             "ok": True,
-            "provider": provider,
-            "latency_ms": latency_ms,
-            "message": f"{provider.capitalize()} responded cleanly in {latency_ms} ms.",
+            "provider": primary["provider"],
+            "latency_ms": primary["latency_ms"],
+            "diagnostics": diagnostics,
+            "message": f"Connected via {primary['provider'].capitalize()} ({primary['latency_ms']} ms). Details — {' | '.join(summary_parts)}",
         }
 
     return {
         "ok": False,
-        "provider": provider,
+        "provider": "offline_fallback",
         "latency_ms": latency_ms,
-        "message": err or "Provider call failed — verify key validity and free-tier quota.",
+        "diagnostics": diagnostics,
+        "message": f"All providers failed — {' | '.join(summary_parts)}",
     }
