@@ -25,37 +25,43 @@ const ROLE_PRESETS = [
 ];
 
 const LENGTH_OPTIONS = [
-  { mins: 5, label: '5 min', desc: '4 questions' },
-  { mins: 10, label: '10 min', desc: '6 questions' },
-  { mins: 20, label: '20 min', desc: '9 questions' },
+  { mins: 5, label: '5 min', desc: '4 questions · Quick warm-up' },
+  { mins: 10, label: '10 min', desc: '6 questions · Standard loop' },
+  { mins: 20, label: '20 min', desc: '9 questions · Full deep dive' },
+];
+
+const DIFFICULTY_OPTIONS = [
+  { id: 'junior', label: 'Junior', hint: 'Core concepts & clarity' },
+  { id: 'mid', label: 'Mid', hint: 'Trade-offs & debugging' },
+  { id: 'senior', label: 'Senior', hint: 'Architecture & ownership' },
 ];
 
 const FOCUS_OPTIONS = [
-  { id: 'balanced', label: 'Balanced' },
+  { id: 'balanced', label: 'Balanced Mix' },
   { id: 'project_deep_dive', label: 'Resume Projects' },
-  { id: 'technical', label: 'Technical' },
-  { id: 'behavioral', label: 'Behavioral' },
+  { id: 'technical', label: 'Technical Depth' },
+  { id: 'behavioral', label: 'Behavioral STAR' },
 ];
 
 const CHARACTER_VOICES = {
   female: {
     label: 'Female Interviewer',
-    subtitle: 'Female 3D Particle Character',
+    subtitle: 'Female 3D Pixel Portrait',
     image: '/models/interviewer-bust-female.jpg',
     voices: [
-      { id: 'en-US-AriaNeural', label: 'Aria (US) · Warm & crisp' },
-      { id: 'en-GB-SoniaNeural', label: 'Sonia (UK) · Clear & structured' },
-      { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN) · Friendly & calm' },
+      { id: 'en-US-AriaNeural', label: 'Aria (US)', hint: 'Warm & crisp' },
+      { id: 'en-GB-SoniaNeural', label: 'Sonia (UK)', hint: 'Clear & poised' },
+      { id: 'en-IN-NeerjaNeural', label: 'Neerja (IN)', hint: 'Friendly & calm' },
     ],
   },
   male: {
     label: 'Male Interviewer',
-    subtitle: 'Male 3D Particle Character',
+    subtitle: 'Male 3D Pixel Portrait',
     image: '/models/interviewer-bust-male.jpg',
     voices: [
-      { id: 'en-US-AndrewNeural', label: 'Andrew (US) · Steady & warm' },
-      { id: 'en-US-GuyNeural', label: 'Guy (US) · Direct & clear' },
-      { id: 'en-GB-RyanNeural', label: 'Ryan (UK) · Crisp & measured' },
+      { id: 'en-US-AndrewNeural', label: 'Andrew (US)', hint: 'Steady & warm' },
+      { id: 'en-US-GuyNeural', label: 'Guy (US)', hint: 'Direct & crisp' },
+      { id: 'en-GB-RyanNeural', label: 'Ryan (UK)', hint: 'Calm & measured' },
     ],
   },
 };
@@ -98,7 +104,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
     },
   );
   const [pasteMode, setPasteMode] = useState(false);
-  const [pasteText, setPasteText] = useState('');
+  const [pasteText, setPasteText] = useState(saved.current?.resume?.raw_text || '');
   const [parsing, setParsing] = useState(false);
   const [previewingVoice, setPreviewingVoice] = useState(false);
   const [parseError, setParseError] = useState('');
@@ -144,7 +150,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
       setResume(profile);
       setPasteMode(false);
     } catch (err) {
-      setParseError(err.message || 'Could not parse file. Try pasting your resume text instead.');
+      setParseError(err.message || 'Could not parse file. Try pasting your full resume instead.');
     } finally {
       setParsing(false);
     }
@@ -152,8 +158,8 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
 
   const handleParsePaste = async (overrideText = null) => {
     const content = overrideText !== null ? overrideText : pasteText;
-    if (content.trim().length < 40) {
-      setParseError('Please paste at least a short resume (skills & projects) so questions are grounded.');
+    if (content.trim().length < 80) {
+      setParseError('Please paste your full resume (at least 80 characters) so questions stay accurate.');
       return;
     }
     setParseError('');
@@ -173,10 +179,10 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
     try {
       await playVoicePreview(
         voice,
-        `Hi, I am your ${persona} AI interviewer. Let's walk through your experience calmly.`,
+        `Hi, I am your ${persona} AI interviewer. Let's walk through your projects calmly.`,
       );
     } catch {
-      // fallback silently
+      // silent
     } finally {
       setPreviewingVoice(false);
     }
@@ -185,7 +191,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
   const handleContinue = (e) => {
     e.preventDefault();
     if (!canProceed) {
-      setParseError('Upload or paste your resume first, or disable Resume-Only mode.');
+      setParseError('Please upload or paste your full resume (or disable Resume-Only mode) before continuing.');
       return;
     }
     onComplete({
@@ -207,31 +213,51 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
 
   return (
     <main
-      className="min-h-screen px-5 pb-20 pt-24 text-white"
+      className="min-h-screen px-5 pb-32 pt-24 text-white"
       style={{
         background:
           'radial-gradient(ellipse 65% 45% at 50% 0%, rgba(203,166,232,0.10) 0%, transparent 65%), #000000',
       }}
     >
       <div className="mx-auto max-w-6xl">
-        <div className="mb-8">
-          <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
-            <Sparkles size={12} className="text-[#E1F534]" /> Step 1 of 2 · Configure Session
-          </span>
-          <h1 className="mt-3 text-[clamp(30px,4vw,44px)] font-normal leading-[1.08] tracking-[-0.03em]">
-            <span className="block text-white">Configure your mock interview.</span>
-            <span className="block text-[#A8A4B3]">Pick role, character & voice, and upload your resume.</span>
-          </h1>
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
+              <Sparkles size={12} className="text-[#E1F534]" /> Step 1 of 2 · Configure Session
+            </span>
+            <h1 className="mt-3 text-[clamp(30px,4vw,44px)] font-normal leading-[1.08] tracking-[-0.03em]">
+              <span className="block text-white">Set your role, character & resume.</span>
+              <span className="block text-[#A8A4B3]">Every question is tailored directly to you.</span>
+            </h1>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleContinue}
+            disabled={!canProceed}
+            className={`hidden items-center gap-2 rounded-[10px] px-5 py-2.5 text-[13px] font-medium transition sm:inline-flex ${
+              canProceed
+                ? 'bg-[#E1F534] text-[#111114] hover:brightness-95'
+                : 'cursor-not-allowed bg-[#1e1e22] text-[#A8A4B3]'
+            }`}
+          >
+            {canProceed ? (
+              <>
+                Continue to Device Check <ArrowRight size={15} />
+              </>
+            ) : (
+              'Add Resume to Continue'
+            )}
+          </button>
         </div>
 
-        <form onSubmit={handleContinue} className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-          {/* LEFT: Cleanly separated Role + Character/Voice cards */}
+        <form onSubmit={handleContinue} className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+          {/* LEFT: Role + Character/Voice */}
           <div className="space-y-6">
-            {/* Block 1: Role & Session Parameters */}
             <section className="dark-card space-y-5 p-6">
               <div>
                 <label htmlFor="role-input" className="block text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">
-                  1. Target Job Role (pick or type any custom role)
+                  Target Job Role (select or type custom)
                 </label>
                 <input
                   id="role-input"
@@ -239,7 +265,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                   required
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
-                  placeholder="Type any role, e.g. Android Developer, Quant Analyst, UX Researcher..."
+                  placeholder="Type any custom role, e.g. Cloud Security Intern..."
                   className="mt-2 w-full rounded-[10px] border border-white/10 bg-[#0b0b0e] px-4 py-3 text-[15px] text-white outline-none transition focus:border-[#CBA6E8]"
                 />
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -262,45 +288,42 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Length</p>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
+                  <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Session Length</p>
+                  <div className="mt-2 space-y-2">
                     {LENGTH_OPTIONS.map((opt) => (
                       <button
                         key={opt.mins}
                         type="button"
                         onClick={() => setLengthMinutes(opt.mins)}
-                        className={`rounded-[10px] border p-2.5 text-left transition ${
+                        className={`flex w-full items-center justify-between rounded-[10px] border px-3.5 py-2.5 text-left transition ${
                           lengthMinutes === opt.mins
                             ? 'border-[#E1F534] bg-[#E1F534]/10 text-white'
                             : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3] hover:border-white/25'
                         }`}
                       >
-                        <p className="text-[14px] font-medium tabular-nums text-white">{opt.label}</p>
-                        <p className="mt-0.5 text-[10px]">{opt.desc}</p>
+                        <span className="text-[13px] font-medium text-white">{opt.label}</span>
+                        <span className="text-[11px]">{opt.desc}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Difficulty</p>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
-                    {[
-                      ['junior', 'Junior'],
-                      ['mid', 'Mid'],
-                      ['senior', 'Senior'],
-                    ].map(([val, label]) => (
+                  <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Difficulty Level</p>
+                  <div className="mt-2 space-y-2">
+                    {DIFFICULTY_OPTIONS.map((d) => (
                       <button
-                        key={val}
+                        key={d.id}
                         type="button"
-                        onClick={() => setDifficulty(val)}
-                        className={`rounded-[10px] border px-3 py-3 text-center text-[13px] transition ${
-                          difficulty === val
+                        onClick={() => setDifficulty(d.id)}
+                        className={`flex w-full items-center justify-between rounded-[10px] border px-3.5 py-2.5 text-left transition ${
+                          difficulty === d.id
                             ? 'border-[#CBA6E8] bg-[#CBA6E8]/15 text-white'
                             : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3] hover:border-white/25'
                         }`}
                       >
-                        {label}
+                        <span className="text-[13px] font-medium text-white">{d.label}</span>
+                        <span className="text-[11px]">{d.hint}</span>
                       </button>
                     ))}
                   </div>
@@ -308,14 +331,14 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
               </div>
 
               <div>
-                <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Focus</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
+                <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Question Focus</p>
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {FOCUS_OPTIONS.map((f) => (
                     <button
                       key={f.id}
                       type="button"
                       onClick={() => setFocus(f.id)}
-                      className={`rounded-[8px] border px-3 py-1.5 text-[12px] transition ${
+                      className={`rounded-[10px] border px-2.5 py-2 text-center text-[12px] transition ${
                         focus === f.id
                           ? 'border-[#CBA6E8] bg-[#CBA6E8]/15 text-white'
                           : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3] hover:border-white/25'
@@ -336,17 +359,17 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                   rows={2}
                   value={jobDescription}
                   onChange={(e) => setJobDescription(e.target.value)}
-                  placeholder="Paste key responsibilities or tech stack from a real job post..."
+                  placeholder="Paste target responsibilities or required skills..."
                   className="mt-2 w-full resize-none rounded-[10px] border border-white/10 bg-[#0b0b0e] px-4 py-2.5 text-[13px] text-white outline-none transition focus:border-[#CBA6E8]"
                 />
               </div>
             </section>
 
-            {/* Block 2: Paired Character & Neural Voice */}
+            {/* Character & Voice Card */}
             <section className="dark-card space-y-4 p-6">
               <div className="flex items-center justify-between">
                 <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">
-                  <UserCheck size={14} className="text-[#CBA6E8]" /> 2. AI Interviewer Character & Voice
+                  <UserCheck size={14} className="text-[#CBA6E8]" /> AI Interviewer Character & Voice
                 </p>
                 <button
                   type="button"
@@ -368,9 +391,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                       type="button"
                       onClick={() => switchPersona(key)}
                       className={`flex items-center gap-3 rounded-[12px] border p-3 text-left transition ${
-                        active
-                          ? 'border-[#E1F534] bg-[#E1F534]/8'
-                          : 'border-white/10 bg-[#0b0b0e] hover:border-white/25'
+                        active ? 'border-[#E1F534] bg-[#E1F534]/8' : 'border-white/10 bg-[#0b0b0e] hover:border-white/25'
                       }`}
                     >
                       <img
@@ -387,36 +408,32 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                 })}
               </div>
 
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">
-                  Voice Accent & Tone ({persona === 'female' ? 'Female' : 'Male'} · Free `edge-tts`)
-                </p>
-                <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                  {activeVoices.map((v) => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => setVoice(v.id)}
-                      className={`rounded-[10px] border px-3 py-2 text-left text-[12px] transition ${
-                        voice === v.id
-                          ? 'border-[#CBA6E8] bg-[#CBA6E8]/15 text-white'
-                          : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3] hover:border-white/25'
-                      }`}
-                    >
-                      {v.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {activeVoices.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setVoice(v.id)}
+                    className={`rounded-[10px] border px-3 py-2 text-left transition ${
+                      voice === v.id
+                        ? 'border-[#CBA6E8] bg-[#CBA6E8]/15 text-white'
+                        : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3] hover:border-white/25'
+                    }`}
+                  >
+                    <p className="text-[12px] font-medium text-white">{v.label}</p>
+                    <p className="text-[10px]">{v.hint}</p>
+                  </button>
+                ))}
               </div>
             </section>
           </div>
 
-          {/* RIGHT: Cleanly Separated Resume Upload & Verification Card */}
+          {/* RIGHT: Spacious Full Resume Panel */}
           <div className="flex flex-col gap-5">
             <section className="dark-card flex-1 space-y-4 p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">
-                  3. Resume Grounding {resumeOnly && <span className="text-[#E1F534]">· Required</span>}
+                  Your Resume {resumeOnly && <span className="text-[#E1F534]">· Required</span>}
                 </p>
                 <div className="flex rounded-[8px] bg-[#0b0b0e] p-0.5 text-[11px]">
                   <button
@@ -426,7 +443,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                       !pasteMode ? 'bg-[#3A383F] text-white' : 'text-[#A8A4B3]'
                     }`}
                   >
-                    Upload File
+                    Upload PDF / DOCX
                   </button>
                   <button
                     type="button"
@@ -435,7 +452,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                       pasteMode ? 'bg-[#3A383F] text-white' : 'text-[#A8A4B3]'
                     }`}
                   >
-                    Paste Text
+                    Paste Full Resume
                   </button>
                 </div>
               </div>
@@ -453,7 +470,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                     handleFile(e.dataTransfer.files?.[0]);
                   }}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`flex cursor-pointer flex-col items-center justify-center rounded-[14px] border border-dashed px-4 py-9 text-center transition ${
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-[14px] border border-dashed px-4 py-10 text-center transition ${
                     dragOver
                       ? 'border-[#E1F534] bg-[#E1F534]/5'
                       : hasValidResume
@@ -487,29 +504,34 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                   </p>
                 </div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   <textarea
-                    rows={7}
+                    rows={11}
                     value={pasteText}
                     onChange={(e) => setPasteText(e.target.value)}
-                    placeholder="Paste your resume text (skills, projects, work experience)..."
-                    className="w-full rounded-[10px] border border-white/10 bg-[#0b0b0e] p-3 text-[13px] text-white outline-none focus:border-[#CBA6E8]"
+                    placeholder="Paste your complete resume here (summary, skills, projects, work experience, education)..."
+                    className="w-full rounded-[10px] border border-white/10 bg-[#0b0b0e] p-3.5 text-[13px] leading-relaxed text-white outline-none focus:border-[#CBA6E8]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => handleParsePaste()}
-                    disabled={parsing}
-                    className="inline-flex items-center gap-2 rounded-[8px] bg-[#E1F534] px-3.5 py-2 text-[12px] font-medium text-[#111114]"
-                  >
-                    {parsing && <Loader2 size={13} className="animate-spin" />}
-                    Extract Resume Facts
-                  </button>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] tabular-nums text-[#A8A4B3]">
+                      {pasteText.length} characters (up to 12,000 supported)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleParsePaste()}
+                      disabled={parsing}
+                      className="inline-flex items-center gap-2 rounded-[8px] bg-[#E1F534] px-4 py-2 text-[12px] font-medium text-[#111114]"
+                    >
+                      {parsing && <Loader2 size={13} className="animate-spin" />}
+                      Save & Extract Facts
+                    </button>
+                  </div>
                 </div>
               )}
 
               {!hasValidResume && (
                 <div className="flex items-center justify-between rounded-[10px] bg-[#0b0b0e] px-3.5 py-2.5 text-[12px]">
-                  <span className="text-[#A8A4B3]">Don&apos;t have a PDF handy?</span>
+                  <span className="text-[#A8A4B3]">Testing quickly without a file?</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -519,7 +541,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                     }}
                     className="text-[#CBA6E8] hover:underline"
                   >
-                    Load Sample Resume
+                    Use sample resume
                   </button>
                 </div>
               )}
@@ -546,7 +568,8 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        setPasteText('');
                         setResume({
                           filename: null,
                           raw_text: '',
@@ -556,8 +579,8 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                           projects: [],
                           experience_lines: [],
                           warning: null,
-                        })
-                      }
+                        });
+                      }}
                       className="text-[11px] text-[#A8A4B3] hover:text-rose-300"
                     >
                       Clear
@@ -566,7 +589,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
 
                   {resume.skills.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
-                      {resume.skills.slice(0, 10).map((s) => (
+                      {resume.skills.slice(0, 12).map((s) => (
                         <span
                           key={s}
                           className="rounded-[6px] bg-[#CBA6E8]/15 px-2 py-0.5 text-[11px] text-[#E4CCF7]"
@@ -579,7 +602,7 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
 
                   {resume.projects.length > 0 && (
                     <ul className="space-y-1">
-                      {resume.projects.slice(0, 3).map((p, idx) => (
+                      {resume.projects.slice(0, 4).map((p, idx) => (
                         <li key={idx} className="flex items-start gap-2 text-[12px] text-white/90">
                           <FileText size={13} className="mt-0.5 shrink-0 text-[#E1F534]" />
                           <span className="truncate">{p.name}</span>
@@ -600,26 +623,41 @@ export default function SetupPage({ initialState, onComplete, onStatusChange }) 
                 />
               </label>
             </section>
-
-            <button
-              type="submit"
-              disabled={!canProceed}
-              className={`flex w-full items-center justify-center gap-2 rounded-[10px] px-6 py-3.5 text-[14px] font-medium transition ${
-                canProceed
-                  ? 'bg-[#E1F534] text-[#111114] hover:brightness-95 active:scale-[0.99]'
-                  : 'cursor-not-allowed bg-[#1e1e22] text-[#A8A4B3]'
-              }`}
-            >
-              {canProceed ? (
-                <>
-                  Continue to Device Check <ArrowRight size={16} />
-                </>
-              ) : (
-                'Upload or Paste Resume to Continue'
-              )}
-            </button>
           </div>
         </form>
+      </div>
+
+      {/* Persistent Bottom Sticky Action Bar — Continue is ALWAYS visible! */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-white/10 bg-[#08080b]/92 px-5 py-3.5 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+          <div className="text-[12px] text-[#A8A4B3]">
+            <span className="text-white">{role || 'Role'}</span> · {lengthMinutes} min · {difficulty} ·{' '}
+            <span className="text-[#CBA6E8]">{persona === 'female' ? 'Female' : 'Male'} interviewer</span> ·{' '}
+            {hasValidResume ? (
+              <span className="text-[#5FD6A8]">Resume ready</span>
+            ) : (
+              <span className="text-[#E1F534]">Resume needed</span>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={!canProceed}
+            onClick={handleContinue}
+            className={`inline-flex items-center gap-2 rounded-[10px] px-6 py-2.5 text-[13px] font-medium transition ${
+              canProceed
+                ? 'bg-[#E1F534] text-[#111114] hover:brightness-95'
+                : 'cursor-not-allowed bg-[#1e1e22] text-[#A8A4B3]'
+            }`}
+          >
+            {canProceed ? (
+              <>
+                Continue to Device Check <ArrowRight size={15} />
+              </>
+            ) : (
+              'Upload or Paste Resume to Continue'
+            )}
+          </button>
+        </div>
       </div>
     </main>
   );

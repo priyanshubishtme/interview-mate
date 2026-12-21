@@ -12,7 +12,10 @@ export default function App() {
   const [route, setRoute] = useState('landing');
   const [status, setStatus] = useState('ready');
   const [interviewMeta, setInterviewMeta] = useState(null);
-  const [recordingMode, setRecordingMode] = useState('camera');
+  const [recordingMode, setRecordingMode] = useState('screen');
+  const [justFinished, setJustFinished] = useState(false);
+  const [savedWithVideo, setSavedWithVideo] = useState(false);
+
   const [setupData, setSetupData] = useState(
     () =>
       loadSetupDraft() || {
@@ -34,6 +37,7 @@ export default function App() {
   const navigate = (nextRoute) => {
     setRoute(nextRoute);
     if (nextRoute !== 'interview') setInterviewMeta(null);
+    if (nextRoute !== 'report') setJustFinished(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
@@ -67,7 +71,7 @@ export default function App() {
           onStatusChange={setStatus}
           onBack={() => navigate('setup')}
           onStartRoom={(mode) => {
-            setRecordingMode(mode || 'camera');
+            setRecordingMode(mode || 'screen');
             navigate('interview');
           }}
         />
@@ -80,8 +84,10 @@ export default function App() {
           onStatusChange={setStatus}
           onMetaChange={setInterviewMeta}
           onExit={() => navigate('setup')}
-          onFinished={(report) => {
+          onFinished={(report, hasVideo) => {
             setActiveReport(report);
+            setSavedWithVideo(Boolean(hasVideo));
+            setJustFinished(true);
             navigate('report');
           }}
         />
@@ -90,7 +96,13 @@ export default function App() {
       {route === 'report' && (
         <ReportPage
           activeReport={activeReport}
-          onSelectReport={(r) => setActiveReport(r)}
+          justFinished={justFinished}
+          savedWithVideo={savedWithVideo}
+          onDismissPopup={() => setJustFinished(false)}
+          onSelectReport={(r) => {
+            setJustFinished(false);
+            setActiveReport(r);
+          }}
           onOpenHistory={() => navigate('history')}
           onPracticeAgain={() => navigate('setup')}
           onStatusChange={setStatus}
@@ -100,6 +112,7 @@ export default function App() {
       {route === 'history' && (
         <HistoryPage
           onOpenReport={(r) => {
+            setJustFinished(false);
             setActiveReport(r);
             navigate('report');
           }}

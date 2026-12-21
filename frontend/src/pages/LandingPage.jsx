@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -11,6 +11,7 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
+import Logo from '../components/Logo';
 import ParticleBust from '../components/ParticleBust';
 
 const TYPING_PROMPTS = [
@@ -39,41 +40,15 @@ function easeInOut(t) {
   return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
 }
 
-export default function LandingPage({ onNavigate, onStatusChange }) {
-  const trackRef = useRef(null);
-  const stageRef = useRef(null);
-  const panelRef = useRef(null);
-  const panelRingRef = useRef(null);
-  const heroTitleRef = useRef(null);
-  const heroCopyRef = useRef(null);
-  const showcaseTitleRef = useRef(null);
-  const featureARef = useRef(null);
-  const featureBRef = useRef(null);
-  const scrollHintRef = useRef(null);
-  const floatLeftRef = useRef(null);
-  const floatTopRightRef = useRef(null);
-  const floatChartRef = useRef(null);
-  const floatInputRef = useRef(null);
-  const floatToastRef = useRef(null);
-  const barRefs = useRef([]);
-
-  const scrollStateRef = useRef({ zoomProgress: 0, shiftX: 0, dissolve: 0, reform: 0 });
-
-  const [persona, setPersona] = useState('female');
-  const [timeframe, setTimeframe] = useState('Week');
+/** Isolated memoized component so typing every 44ms NEVER re-renders LandingPage or ParticleBust! */
+const SelfTypingInput = memo(function SelfTypingInput({ onNavigate }) {
   const [typedText, setTypedText] = useState('');
-  const [isMobile, setIsMobile] = useState(
-    typeof window !== 'undefined' ? window.innerWidth < 900 : false,
-  );
-  const [prefersReduced, setPrefersReduced] = useState(false);
 
-  // Self-typing prompt inside Showcase
   useEffect(() => {
     let pIdx = 0;
     let cIdx = 0;
     let del = false;
     let tid;
-
     const tick = () => {
       const target = TYPING_PROMPTS[pIdx];
       if (!del) {
@@ -101,6 +76,65 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
     return () => clearTimeout(tid);
   }, []);
 
+  return (
+    <>
+      <Paperclip size={15} className="shrink-0 text-[#A8A4B3]" />
+      <span className="flex-1 truncate text-white/95">
+        {typedText}
+        <span className="ml-0.5 inline-block h-4 w-[1.5px] animate-pulse bg-[#E1F534] align-middle" />
+      </span>
+      <button
+        type="button"
+        onClick={() => onNavigate('check')}
+        aria-label="Test microphone"
+        className="flex h-7 w-7 items-center justify-center rounded-[8px] text-white/85 hover:bg-white/10"
+      >
+        <Mic size={14} />
+      </button>
+      <button
+        type="button"
+        onClick={() => onNavigate('setup')}
+        aria-label="Start mock"
+        className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-[#E1F534] text-[#111114]"
+      >
+        <Send size={13} />
+      </button>
+    </>
+  );
+});
+
+export default function LandingPage({ onNavigate, onStatusChange }) {
+  const trackRef = useRef(null);
+  const stageRef = useRef(null);
+  const panelRef = useRef(null);
+  const panelRingRef = useRef(null);
+  const heroTitleRef = useRef(null);
+  const heroCopyRef = useRef(null);
+  const showcaseTitleRef = useRef(null);
+  const featureARef = useRef(null);
+  const featureBRef = useRef(null);
+  const scrollHintRef = useRef(null);
+  const floatLeftRef = useRef(null);
+  const floatTopRightRef = useRef(null);
+  const floatChartRef = useRef(null);
+  const floatInputRef = useRef(null);
+  const floatToastRef = useRef(null);
+  const barRefs = useRef([]);
+
+  const scrollStateRef = useRef({ zoomProgress: 0, shiftX: 0, dissolve: 0, reform: 0 });
+
+  const [persona, setPersona] = useState('female');
+  const [pulseCount, setPulseCount] = useState(0);
+  const [timeframe, setTimeframe] = useState('Week');
+  const [isMobile, setIsMobile] = useState(
+    typeof window !== 'undefined' ? window.innerWidth < 900 : false,
+  );
+  const [prefersReduced, setPrefersReduced] = useState(false);
+
+  const handleBustClick = useCallback(() => {
+    setPulseCount((c) => c + 1);
+  }, []);
+
   useEffect(() => {
     const onKey = (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
@@ -124,43 +158,22 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
     if (onStatusChange) onStatusChange('ready');
   }, [onStatusChange]);
 
-  // === Lenis-style Desktop Wheel Smoothing + Zero-Reflow GPU Choreography ===
+  // === Native-Thread Friendly, Zero-Reflow 120fps Damped Scroll Engine ===
+  // Lets native browser scrolling run untouched (no wheel hijack stutter!),
+  // while smoothly damping progress into GPU clip-path + transform refs + WebGL ref.
   useEffect(() => {
     if (isMobile || prefersReduced) return undefined;
 
-    const isFinePointer = window.matchMedia('(pointer: fine)').matches;
-    let targetY = window.scrollY;
-    let smoothY = window.scrollY;
-    let lastWheelAt = 0;
-
-    const maxScroll = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-
-    const onWheel = (e) => {
-      if (!isFinePointer || e.ctrlKey) return;
-      e.preventDefault();
-      const delta = e.deltaMode === 1 ? e.deltaY * 34 : e.deltaY;
-      targetY = clamp(targetY + delta * 0.85, 0, maxScroll());
-      lastWheelAt = performance.now();
-    };
-
-    if (isFinePointer) {
-      window.addEventListener('wheel', onWheel, { passive: false });
-    }
-
     let rafId = null;
+    let smoothP = 0;
     let lastTime = performance.now();
 
     const applyFrame = (p) => {
-      // Unhurried 660vh keyframes:
-      // 0.00-0.12 Hero
-      // 0.12-0.24 Shrink -> 0.24-0.44 Showcase
-      // 0.44-0.56 Expand & Zoom Left -> 0.56-0.70 Feature A
-      // 0.70-0.83 Dissolve & Pixel Reform Right -> 0.83-1.00 Feature B
-      const shrink = easeInOut((p - 0.11) / 0.13);
-      const expand = easeInOut((p - 0.44) / 0.12);
-      const dissolve = p < 0.77 ? clamp((p - 0.69) / 0.08) : 0;
-      const reform = p >= 0.77 ? 1 - easeOut((p - 0.77) / 0.11) : 0;
-      const mirror = p >= 0.76 ? 1 : 0;
+      const shrink = easeInOut((p - 0.10) / 0.13);
+      const expand = easeInOut((p - 0.43) / 0.12);
+      const dissolve = p < 0.76 ? clamp((p - 0.68) / 0.08) : 0;
+      const reform = p >= 0.76 ? 1 - easeOut((p - 0.76) / 0.12) : 0;
+      const mirror = p >= 0.75 ? 1 : 0;
 
       scrollStateRef.current.zoomProgress = expand * 0.92;
       scrollStateRef.current.shiftX = expand * (-0.54 + mirror * 1.18);
@@ -169,7 +182,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
       const activeShrink = shrink * (1 - expand);
       if (stageRef.current) {
-        stageRef.current.style.backgroundColor = activeShrink > 0.04 ? '#12101A' : '#000000';
+        stageRef.current.style.backgroundColor = activeShrink > 0.04 ? '#110F18' : '#000000';
       }
 
       const insetX = activeShrink * 21.5;
@@ -184,7 +197,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         panelRingRef.current.style.borderRadius = `${radius}px`;
       }
 
-      const heroFade = 1 - easeOut((p - 0.04) / 0.10);
+      const heroFade = 1 - easeOut((p - 0.04) / 0.09);
       if (heroTitleRef.current) {
         heroTitleRef.current.style.opacity = heroFade.toFixed(3);
         heroTitleRef.current.style.transform = `translate3d(0, ${(1 - heroFade) * -32}px, 0)`;
@@ -198,7 +211,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         scrollHintRef.current.style.opacity = clamp(1 - p * 16).toFixed(3);
       }
 
-      const showcaseOp = easeOut((p - 0.21) / 0.07) * (1 - easeOut((p - 0.42) / 0.06));
+      const showcaseOp = easeOut((p - 0.21) / 0.07) * (1 - easeOut((p - 0.41) / 0.06));
       if (showcaseTitleRef.current) {
         showcaseTitleRef.current.style.opacity = showcaseOp.toFixed(3);
         showcaseTitleRef.current.style.transform = `translate3d(0, ${(1 - showcaseOp) * 14}px, 0)`;
@@ -215,20 +228,20 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         el.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       };
 
-      setFloat(floatLeftRef.current, 0.23, -1, 0);
-      setFloat(floatTopRightRef.current, 0.26, 1, -0.35);
-      setFloat(floatChartRef.current, 0.29, 1, 0);
-      setFloat(floatToastRef.current, 0.34, 1, 0.4);
+      setFloat(floatLeftRef.current, 0.22, -1, 0);
+      setFloat(floatTopRightRef.current, 0.25, 1, -0.35);
+      setFloat(floatChartRef.current, 0.28, 1, 0);
+      setFloat(floatToastRef.current, 0.33, 1, 0.4);
 
       if (floatInputRef.current) {
-        const enter = easeOut((p - 0.32) / 0.06);
+        const enter = easeOut((p - 0.31) / 0.06);
         const op = enter * outOp;
         floatInputRef.current.style.opacity = op.toFixed(3);
         floatInputRef.current.style.transform = `translate3d(-50%, ${(1 - enter) * 18 + drift * 0.7}px, 0)`;
         floatInputRef.current.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       }
 
-      const barGrowth = easeOut((p - 0.28) / 0.11);
+      const barGrowth = easeOut((p - 0.27) / 0.11);
       const barTargets = [38, 48, 55, 62, 70, 78, 90];
       barRefs.current.forEach((bar, i) => {
         if (bar) {
@@ -236,14 +249,14 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         }
       });
 
-      const featAOp = easeOut((p - 0.52) / 0.07) * (1 - easeOut((p - 0.68) / 0.06));
+      const featAOp = easeOut((p - 0.51) / 0.07) * (1 - easeOut((p - 0.67) / 0.06));
       if (featureARef.current) {
         featureARef.current.style.opacity = featAOp.toFixed(3);
         featureARef.current.style.transform = `translate3d(0, calc(-50% + ${(1 - featAOp) * 24}px), 0)`;
         featureARef.current.style.pointerEvents = featAOp > 0.25 ? 'auto' : 'none';
       }
 
-      const featBOp = easeOut((p - 0.79) / 0.07);
+      const featBOp = easeOut((p - 0.78) / 0.07);
       if (featureBRef.current) {
         featureBRef.current.style.opacity = featBOp.toFixed(3);
         featureBRef.current.style.transform = `translate3d(0, calc(-50% + ${(1 - featBOp) * 24}px), 0)`;
@@ -254,28 +267,15 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
     const tick = (now) => {
       const dt = Math.min(50, now - lastTime);
       lastTime = now;
-
-      if (isFinePointer) {
-        // Re-sync targetY if user dragged scrollbar / pressed PgDn / clicked anchor
-        if (now - lastWheelAt > 260 && Math.abs(window.scrollY - smoothY) > 3) {
-          targetY = window.scrollY;
-        }
-        const k = 1 - Math.pow(1 - 0.09, dt / 16.67);
-        smoothY += (targetY - smoothY) * k;
-        if (Math.abs(targetY - smoothY) < 0.4) smoothY = targetY;
-        if (Math.abs(window.scrollY - smoothY) >= 0.5) {
-          window.scrollTo(0, smoothY);
-        }
-      } else {
-        smoothY = window.scrollY;
-      }
-
       const el = trackRef.current;
       if (el) {
         const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
-        const topOffset = el.offsetTop;
-        const p = clamp((smoothY - topOffset) / scrollable, 0, 1);
-        applyFrame(p);
+        const rect = el.getBoundingClientRect();
+        const targetP = clamp(-rect.top / scrollable, 0, 1);
+        const weight = 1 - Math.pow(1 - 0.13, dt / 16.67);
+        smoothP += (targetP - smoothP) * weight;
+        if (Math.abs(targetP - smoothP) < 0.0001) smoothP = targetP;
+        applyFrame(smoothP);
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -284,7 +284,6 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
     rafId = requestAnimationFrame(tick);
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
-      if (isFinePointer) window.removeEventListener('wheel', onWheel);
     };
   }, [isMobile, prefersReduced]);
 
@@ -324,14 +323,13 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
   return (
     <div className="bg-black text-white">
-      <div ref={trackRef} className="relative" style={{ height: '660vh' }}>
+      <div ref={trackRef} className="relative" style={{ height: '620vh' }}>
         <div
           ref={stageRef}
           className="sticky top-0 h-screen w-full overflow-hidden transition-colors duration-300"
           style={{ backgroundColor: '#000000' }}
         >
-          <div id="showcase" className="pointer-events-none absolute top-[20%] h-px w-px" />
-          <div id="feature-a" className="pointer-events-none absolute top-[58%] h-px w-px" />
+          <div id="showcase" className="pointer-events-none absolute top-[21%] h-px w-px" />
 
           <div
             className="pointer-events-none absolute inset-0"
@@ -351,7 +349,6 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
           >
             <div className="film-grain absolute inset-0" />
 
-            {/* Giant stair-stepped Hero Greeting behind bust */}
             <div
               ref={heroTitleRef}
               className="gpu-layer pointer-events-none absolute inset-x-0 top-[10%] flex justify-center overflow-hidden px-4"
@@ -361,28 +358,29 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               </h1>
             </div>
 
-            {/* 3D Depth-Grid Portrait Bust */}
+            {/* Interactive 3D Depth-Grid Portrait Bust (click for pixel shockwave!) */}
             <div className="absolute inset-0">
               <ParticleBust
                 persona={persona}
                 mode="landing"
                 state="ready"
                 scrollStateRef={scrollStateRef}
+                onCharacterClick={handleBustClick}
                 className="h-full w-full"
               />
             </div>
 
-            {/* Hero Bottom-Left Copy + quick Persona preview switch */}
             <div ref={heroCopyRef} className="gpu-layer absolute bottom-10 left-10 max-w-md space-y-3">
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
-                  <Sparkles size={12} className="text-[#E1F534]" /> AI Video Interviewer
+                  <Sparkles size={12} className="text-[#E1F534]" />
+                  {pulseCount > 0 ? `Pulse synced ×${pulseCount}` : 'Click character for pulse'}
                 </span>
                 <div className="flex rounded-[8px] bg-[#1b1a22] p-0.5 text-[11px]">
                   <button
                     type="button"
                     onClick={() => setPersona('female')}
-                    className={`rounded-[6px] px-2 py-0.5 transition ${
+                    className={`rounded-[6px] px-2.5 py-0.5 transition ${
                       persona === 'female' ? 'bg-[#CBA6E8] font-medium text-[#111114]' : 'text-[#A8A4B3] hover:text-white'
                     }`}
                   >
@@ -391,7 +389,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                   <button
                     type="button"
                     onClick={() => setPersona('male')}
-                    className={`rounded-[6px] px-2 py-0.5 transition ${
+                    className={`rounded-[6px] px-2.5 py-0.5 transition ${
                       persona === 'male' ? 'bg-[#E1F534] font-medium text-[#111114]' : 'text-[#A8A4B3] hover:text-white'
                     }`}
                   >
@@ -422,7 +420,6 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               </div>
             </div>
 
-            {/* Showcase Inner Headline */}
             <div
               ref={showcaseTitleRef}
               className="gpu-layer pointer-events-none absolute inset-x-0 top-[25%] flex flex-col items-center text-center"
@@ -437,7 +434,6 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               </h2>
             </div>
 
-            {/* Feature A: Right column (Portrait zoomed left) */}
             <div
               ref={featureARef}
               className="gpu-layer absolute right-[6%] top-1/2 flex w-[41%] max-w-[490px] flex-col gap-4"
@@ -504,7 +500,6 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               </div>
             </div>
 
-            {/* Feature B: Left column (Re-formed glowing pixel close-up sits cleanly on right half!) */}
             <div
               ref={featureBRef}
               className="gpu-layer absolute left-[6%] top-1/2 flex w-[41%] max-w-[490px] flex-col gap-4"
@@ -583,7 +578,6 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             style={{ opacity: 0 }}
           />
 
-          {/* === 5 Clean Showcase Floating Panels === */}
           <div
             ref={floatLeftRef}
             className="gpu-layer absolute left-[4.5%] top-[24%] flex w-[230px] flex-col gap-2.5"
@@ -671,27 +665,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             className="gpu-layer glass-pill absolute bottom-[12%] left-1/2 flex w-[min(460px,80vw)] items-center gap-2 rounded-[12px] px-3.5 py-2.5 text-[13px]"
             style={{ opacity: 0, pointerEvents: 'none', transform: 'translate3d(-50%, 0, 0)' }}
           >
-            <Paperclip size={15} className="shrink-0 text-[#A8A4B3]" />
-            <span className="flex-1 truncate text-white/95">
-              {typedText}
-              <span className="ml-0.5 inline-block h-4 w-[1.5px] animate-pulse bg-[#E1F534] align-middle" />
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate('check')}
-              aria-label="Test microphone"
-              className="flex h-7 w-7 items-center justify-center rounded-[8px] text-white/85 hover:bg-white/10"
-            >
-              <Mic size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('setup')}
-              aria-label="Start mock"
-              className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-[#E1F534] text-[#111114]"
-            >
-              <Send size={13} />
-            </button>
+            <SelfTypingInput onNavigate={onNavigate} />
           </div>
 
           <div
@@ -720,94 +694,75 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
 function SiteFooter({ onNavigate }) {
   return (
-    <footer className="relative overflow-hidden border-t border-white/10 bg-[#050508] px-6 pb-12 pt-20 text-white">
+    <footer className="relative overflow-hidden border-t border-white/10 bg-[#040406] px-6 pb-10 pt-20 text-white">
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-px"
         style={{ background: 'linear-gradient(90deg, transparent, #CBA6E8, #E1F534, transparent)' }}
       />
       <div className="mx-auto max-w-6xl">
-        {/* Top Hero Closing Strip */}
-        <div className="flex flex-col items-start justify-between gap-8 border-b border-white/10 pb-14 md:flex-row md:items-end">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/75 px-2.5 py-1 text-[11px] text-[#5FD6A8]">
-              <ShieldCheck size={13} /> Zero Subscriptions · Local Video Privacy
-            </span>
-            <h2 className="mt-4 text-[clamp(30px,4vw,46px)] font-normal leading-[1.08] tracking-[-0.03em]">
-              <span className="block text-white">Ready for your calmest rep?</span>
-              <span className="block text-[#A8A4B3]">Start free in under 60 seconds.</span>
-            </h2>
+        {/* Minimalist Floating Action Dock */}
+        <div className="glass-pill mb-14 flex flex-col items-start justify-between gap-6 rounded-[20px] p-6 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-4">
+            <Logo size={36} />
+            <div>
+              <p className="text-[18px] font-normal tracking-tight text-white">
+                Practice a real call — not a text box.
+              </p>
+              <p className="text-[13px] text-[#A8A4B3]">
+                1 free Gemini key · 0 keys for voices, tracking & local recording.
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('setup')}
-              className="inline-flex items-center gap-2 rounded-[10px] bg-[#E1F534] px-5 py-3 text-[13px] font-medium text-[#111114] transition hover:brightness-95"
-            >
-              Start Interview <ArrowUpRight size={15} />
-            </button>
+          <div className="flex flex-wrap gap-2.5">
             <button
               type="button"
               onClick={() => onNavigate('history')}
-              className="inline-flex items-center gap-2 rounded-[10px] bg-[#161618] px-5 py-3 text-[13px] text-white transition hover:bg-[#232329]"
+              className="inline-flex items-center gap-1.5 rounded-[8px] bg-black/50 px-4 py-2.5 text-[13px] text-white transition hover:bg-black/80"
             >
-              <HardDrive size={14} /> Open Local Vault
+              <HardDrive size={14} className="text-[#5FD6A8]" /> History Vault
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('setup')}
+              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#E1F534] px-4 py-2.5 text-[13px] font-medium text-[#111114] transition hover:brightness-95"
+            >
+              Start Mock <ArrowUpRight size={15} />
             </button>
           </div>
         </div>
 
-        {/* Clean 4-column Architectural Grid */}
-        <div className="grid gap-10 py-12 sm:grid-cols-2 md:grid-cols-4">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#E1F534]" />
-              <span className="text-[15px] font-medium tracking-tight">InterviewMate</span>
-            </div>
-            <p className="text-[13px] leading-relaxed text-[#A8A4B3]">
-              Real-time AI video mock coach built with FastAPI, Three.js, MediaPipe, and free-tier
-              neural speech.
-            </p>
+        {/* Clean Link Row */}
+        <div className="flex flex-wrap items-center justify-between gap-6 border-b border-white/10 pb-10 text-[13px]">
+          <Logo size={24} showText />
+          <div className="flex flex-wrap items-center gap-6 text-[#A8A4B3]">
+            <button type="button" onClick={() => onNavigate('setup')} className="hover:text-white">
+              Setup
+            </button>
+            <button type="button" onClick={() => onNavigate('check')} className="hover:text-white">
+              Device Check
+            </button>
+            <button type="button" onClick={() => onNavigate('report')} className="hover:text-white">
+              Reports
+            </button>
+            <button type="button" onClick={() => onNavigate('history')} className="hover:text-white">
+              Local Vault
+            </button>
           </div>
-
-          <div className="space-y-2.5 text-[13px]">
-            <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Product Flow</p>
-            <div className="flex flex-col items-start gap-2">
-              <button type="button" onClick={() => onNavigate('setup')} className="text-white/85 hover:text-[#E1F534]">
-                1. Role & Resume Setup
-              </button>
-              <button type="button" onClick={() => onNavigate('check')} className="text-white/85 hover:text-[#E1F534]">
-                2. Camera & Audio Check
-              </button>
-              <button type="button" onClick={() => onNavigate('report')} className="text-white/85 hover:text-[#E1F534]">
-                3. Evidence Report
-              </button>
-              <button type="button" onClick={() => onNavigate('history')} className="text-white/85 hover:text-[#E1F534]">
-                4. Local Recordings Vault
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 text-[13px]">
-            <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Free Tier & Keys</p>
-            <ul className="space-y-2 text-[#A8A4B3]">
-              <li>1 key needed: `GEMINI_API_KEY`</li>
-              <li>0 keys for `edge-tts` voices</li>
-              <li>0 keys for MediaPipe tracking</li>
-              <li>0 keys for local IndexedDB vault</li>
-            </ul>
-          </div>
-
-          <div className="space-y-2.5 text-[13px]">
-            <p className="text-[11px] uppercase tracking-[0.09em] text-[#A8A4B3]">Privacy Guarantee</p>
-            <p className="leading-relaxed text-[#A8A4B3]">
-              Video frames and `.webm` recordings stay strictly inside your browser — zero server
-              uploads, instant delete anytime.
-            </p>
-          </div>
+          <span className="inline-flex items-center gap-1.5 text-[12px] text-[#5FD6A8]">
+            <ShieldCheck size={14} /> Zero video uploaded
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-[11px] text-[#A8A4B3]">
-          <span>© {new Date().getFullYear()} InterviewMate · Minimal-key free-tier architecture</span>
-          <span>Keyboard: S Setup · C Device Check · R Report</span>
+        {/* Monumental Display Wordmark */}
+        <div className="select-none overflow-hidden py-8 text-center">
+          <p className="pixel-greeting text-[clamp(36px,9.5vw,132px)] tracking-[-0.04em] text-white/[0.06]">
+            INTERVIEWMATE
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 text-[11px] text-[#A8A4B3]">
+          <span>© {new Date().getFullYear()} InterviewMate · Free-tier first</span>
+          <span>Shortcuts: S Setup · C Device Check · R Report</span>
         </div>
       </div>
     </footer>

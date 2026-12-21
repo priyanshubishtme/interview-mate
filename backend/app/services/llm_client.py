@@ -34,7 +34,7 @@ async def _call_gemini(system_prompt: str, user_prompt: str) -> str:
             "responseMimeType": "application/json",
         },
     }
-    async with httpx.AsyncClient(timeout=20.0) as client:
+    async with httpx.AsyncClient(timeout=14.0) as client:
         resp = await client.post(url, params={"key": settings.GEMINI_API_KEY}, json=payload)
         resp.raise_for_status()
         data = resp.json()
@@ -64,7 +64,7 @@ async def _call_openai_compat(
             {"role": "user", "content": user_prompt},
         ],
     }
-    async with httpx.AsyncClient(timeout=20.0) as client:
+    async with httpx.AsyncClient(timeout=14.0) as client:
         resp = await client.post(base_url, headers=headers, json=payload)
         if resp.status_code == 400 and "response_format" in resp.text:
             payload.pop("response_format", None)

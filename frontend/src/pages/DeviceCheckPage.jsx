@@ -35,7 +35,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   const [micPeak, setMicPeak] = useState(0);
   const [testingMicClip, setTestingMicClip] = useState(false);
   const [micClipUrl, setMicClipUrl] = useState(null);
-  const [recordingMode, setRecordingMode] = useState('camera'); // 'camera' | 'screen' | 'off'
+  const [recordingMode, setRecordingMode] = useState('screen'); // 'screen' (captures screen+cam PiP+mic) | 'off'
   const [permissionError, setPermissionError] = useState('');
 
   useEffect(() => {
@@ -428,28 +428,33 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
             </div>
 
             <div className="dark-card p-4">
-              <p className="text-[11px] uppercase tracking-[0.08em] text-[#A8A4B3]">
-                Local Recording (keeps latest 1 video, auto-clears older video)
-              </p>
-              <div className="mt-2.5 grid grid-cols-3 gap-2 text-[12px]">
-                {[
-                  ['camera', 'Camera + Mic'],
-                  ['screen', 'Screen + Mic'],
-                  ['off', 'Off'],
-                ].map(([val, label]) => (
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[13px] font-medium text-white">Local Session Recording</p>
+                  <p className="mt-0.5 text-[11px] text-[#A8A4B3]">
+                    Captures Screen + Camera PiP + Mic locally (keeps 1 latest video; auto-deletes old).
+                  </p>
+                </div>
+                <div className="flex rounded-[8px] bg-[#0b0b0e] p-0.5 text-[12px]">
                   <button
-                    key={val}
                     type="button"
-                    onClick={() => setRecordingMode(val)}
-                    className={`rounded-[8px] border px-2 py-2 text-center transition ${
-                      recordingMode === val
-                        ? 'border-[#E1F534] bg-[#E1F534]/10 text-white'
-                        : 'border-white/10 bg-[#0b0b0e] text-[#A8A4B3] hover:border-white/25'
+                    onClick={() => setRecordingMode('screen')}
+                    className={`rounded-[6px] px-3 py-1.5 transition ${
+                      recordingMode === 'screen' ? 'bg-[#E1F534] font-medium text-[#111114]' : 'text-[#A8A4B3]'
                     }`}
                   >
-                    {label}
+                    On
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => setRecordingMode('off')}
+                    className={`rounded-[6px] px-3 py-1.5 transition ${
+                      recordingMode === 'off' ? 'bg-[#3A383F] text-white' : 'text-[#A8A4B3]'
+                    }`}
+                  >
+                    Off
+                  </button>
+                </div>
               </div>
             </div>
 

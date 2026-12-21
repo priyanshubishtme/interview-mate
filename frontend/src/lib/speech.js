@@ -8,18 +8,24 @@ export function isSpeechRecognitionSupported() {
 }
 
 /**
- * Plays interviewer speech via backend edge-tts (with exact WordBoundary timings for lip-sync).
- * Automatically falls back to browser window.speechSynthesis if edge-tts is unavailable.
- * Calls onMouthUpdate(0..1) on every animation frame while speaking.
+ * Bulletproof audio speaker using backend edge-tts (with WordBoundary lip-sync timings)
+ * + automatic browser SpeechSynthesis fallback.
+ * Includes guaranteed completion safety timers so an interview can NEVER freeze in 'speaking'.
  */
 export function createSpeaker() {
   let audioEl = null;
   let audioCtx = null;
   let rafId = null;
+  let safetyTimer = null;
   let cancelled = false;
+  let finishCallback = null;
 
   function stop(onMouthUpdate) {
     cancelled = true;
+    if (safetyTimer) {
+      clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = null;
@@ -37,6 +43,11 @@ export function createSpeaker() {
       window.speechSynthesis.cancel();
     }
     if (onMouthUpdate) onMouthUpdate(0);
+    if (finishCallback) {
+      const cb = finishCallback;
+      finishCallback = null;
+      cb();
+    }
   }
 
   async function speak(text, { voice, onStart, onMouthUpdate, onEnd, onProvider } = {}) {
@@ -44,7 +55,7 @@ export function createSpeaker() {
     cancelled = false;
     if (onStart) onStart();
 
-    // 1. Try neural edge-tts with word boundaries
+    // 1. Try neural edge-tts with exact WordBoundary timings
     try {
       const tts = await synthesizeTTS(text, voice);
       if (cancelled) return;
@@ -62,7 +73,12 @@ export function createSpeaker() {
 
       try {
         audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') await audioCtx.resume();
+        if (audioCtx.state === 'suspended') {
+          await Promise.race([
+            audioCtx.resume(),
+            new Promise((r) => setTimeout(r, 350)),
+          ]);
+        }
         const source = audioCtx.createMediaElementSource(audioEl);
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 256;
@@ -70,13 +86,25 @@ export function createSpeaker() {
         source.connect(analyser);
         analyser.connect(audioCtx.destination);
       } catch {
-        // Fall back to word-boundary envelope if AudioContext is blocked
+        // Play natively without Web Audio if AudioContext fails
       }
 
       const words = Array.isArray(tts.words) ? tts.words : [];
+      const estDurationMs = Math.max(
+        4000,
+        (words.length > 0 ? (words[words.length - 1].end + 2.5) * 1000 : text.split(/\s+/).length * 480 + 2500),
+      );
 
       return await new Promise((resolve) => {
+        let done = false;
         const cleanup = () => {
+          if (done) return;
+          done = true;
+          finishCallback = null;
+          if (safetyTimer) {
+            clearTimeout(safetyTimer);
+            safetyTimer = null;
+          }
           if (rafId) {
             cancelAnimationFrame(rafId);
             rafId = null;
@@ -87,11 +115,13 @@ export function createSpeaker() {
           resolve();
         };
 
+        finishCallback = cleanup;
+        safetyTimer = setTimeout(cleanup, estDurationMs + 3000);
         audioEl.onended = cleanup;
         audioEl.onerror = cleanup;
 
         const tick = () => {
-          if (cancelled || !audioEl) return;
+          if (cancelled || done || !audioEl) return;
           const t = audioEl.currentTime;
           let energy = 0;
 
@@ -100,29 +130,31 @@ export function createSpeaker() {
             let sum = 0;
             const limit = Math.min(freqData.length, 32);
             for (let i = 2; i < limit; i++) sum += freqData[i];
-            energy = Math.min(1, sum / (limit * 115));
+            energy = Math.min(1, sum / (limit * 110));
           }
 
-          // Blend exact WordBoundary pulse for crisp syllable lip-sync
           let wordBoost = 0;
           const activeWord = words.find((w) => t >= w.start && t <= w.end);
           if (activeWord) {
             const p = (t - activeWord.start) / Math.max(0.05, activeWord.duration);
-            wordBoost = Math.sin(Math.min(1, p) * Math.PI) * 0.85;
+            wordBoost = Math.sin(Math.min(1, p) * Math.PI) * 0.9;
           }
 
           if (onMouthUpdate) onMouthUpdate(Math.min(1, Math.max(energy, wordBoost * 0.9)));
           rafId = requestAnimationFrame(tick);
         };
 
-        audioEl.play().then(() => {
-          if (!cancelled) rafId = requestAnimationFrame(tick);
-        }).catch(() => {
-          cleanup();
-        });
+        audioEl
+          .play()
+          .then(() => {
+            if (!cancelled && !done) rafId = requestAnimationFrame(tick);
+          })
+          .catch(() => {
+            // Autoplay blocked -> switch seamlessly to browser SpeechSynthesis or resolve
+            cleanup();
+          });
       });
     } catch {
-      // 2. Automatic browser SpeechSynthesis fallback
       if (cancelled) return;
       if (onProvider) onProvider('browser-tts fallback');
 
@@ -136,7 +168,11 @@ export function createSpeaker() {
         const finishOnce = () => {
           if (finished) return;
           finished = true;
-          clearTimeout(safetyTimer);
+          finishCallback = null;
+          if (safetyTimer) {
+            clearTimeout(safetyTimer);
+            safetyTimer = null;
+          }
           if (rafId) {
             cancelAnimationFrame(rafId);
             rafId = null;
@@ -146,6 +182,7 @@ export function createSpeaker() {
           resolve();
         };
 
+        finishCallback = finishOnce;
         const utter = new SpeechSynthesisUtterance(text);
         utter.rate = 1.0;
         utter.pitch = 1.0;
@@ -169,9 +206,8 @@ export function createSpeaker() {
           rafId = requestAnimationFrame(animateMouth);
         };
 
-        // Safety timer guards against Chrome speechSynthesis hung onend bug
-        const estMs = Math.max(3500, Math.min(22000, text.split(/\s+/).length * 460 + 2500));
-        const safetyTimer = setTimeout(finishOnce, estMs);
+        const estMs = Math.max(3500, Math.min(20000, text.split(/\s+/).length * 460 + 2500));
+        safetyTimer = setTimeout(finishOnce, estMs);
 
         utter.onstart = () => {
           if (!cancelled && !finished) rafId = requestAnimationFrame(animateMouth);
@@ -180,7 +216,7 @@ export function createSpeaker() {
         utter.onerror = finishOnce;
 
         try {
-          if (!finished && !rafId) rafId = requestAnimationFrame(animateMouth);
+          rafId = requestAnimationFrame(animateMouth);
           window.speechSynthesis.speak(utter);
         } catch {
           finishOnce();
