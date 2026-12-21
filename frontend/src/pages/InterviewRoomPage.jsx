@@ -17,8 +17,8 @@ import EdgeCaseBanner from '../components/EdgeCaseBanner';
 import Logo from '../components/Logo';
 import ParticleBust from '../components/ParticleBust';
 import { checkHealth, finishInterview, startInterview, submitTurn, transcribeFallbackAudio } from '../lib/api';
-import { createSpeechTurnTracker } from '../lib/audioMetrics';
-import { createSpeaker, isSpeechRecognitionSupported } from '../lib/speech';
+import { createSpeechTurnTracker, isTrailingIncomplete } from '../lib/audioMetrics';
+import { createSpeaker, isSpeechRecognitionSupported, prefetchTTS } from '../lib/speech';
 import { saveReport } from '../lib/storage';
 import { formatBytes, saveSessionRecord } from '../lib/vault';
 import { analyzeFrame, createVisionTurnAggregator, loadVisionModels } from '../lib/vision';
@@ -72,6 +72,11 @@ export default function InterviewRoomPage({
   const noFaceWarningRef = useRef(false);
   const turnStartSecRef = useRef(0);
   const finishingRef = useRef(false);
+  const autoSendEnabledRef = useRef(true);
+  const autoSendPausedRef = useRef(false);
+  const liveSpokenRef = useRef('');
+  const handleSubmitAnswerRef = useRef(null);
+  const sttBlockedRef = useRef(!isSpeechRecognitionSupported());
   const proctorLockedRef = useRef(false);
   const phaseRef = useRef('initializing');
   const finalTranscriptRef = useRef('');
@@ -95,6 +100,7 @@ export default function InterviewRoomPage({
   const [finalAnswer, setFinalAnswer] = useState('');
   const [fallbackTypedText, setFallbackTypedText] = useState('');
   const [sttBlocked, setSttBlocked] = useState(!isSpeechRecognitionSupported());
+  sttBlockedRef.current = sttBlocked;
   const [sttNotice, setSttNotice] = useState('');
   const [showCaptions, setShowCaptions] = useState(true);
   const [micMuted, setMicMuted] = useState(false);
@@ -106,6 +112,11 @@ export default function InterviewRoomPage({
   noFaceWarningRef.current = noFaceWarning;
   const [faceLiveOk, setFaceLiveOk] = useState(false);
   const [silenceSec, setSilenceSec] = useState(0);
+  const [autoSendEnabled, setAutoSendEnabled] = useState(true);
+  autoSendEnabledRef.current = autoSendEnabled;
+  const [autoSendCountdown, setAutoSendCountdown] = useState(null); // null | { leftSec: number, pct: number, extended: boolean }
+  const [thinkingSec, setThinkingSec] = useState(0);
+  const [voiceLoading, setVoiceLoading] = useState(false);
   const [bannerError, setBannerError] = useState(null);
   const [cameraError, setCameraError] = useState('');
   const [isRecordingLocal, setIsRecordingLocal] = useState(false);
@@ -348,6 +359,8 @@ export default function InterviewRoomPage({
     setInterimText('');
     setFallbackTypedText('');
     setSilenceSec(0);
+    setAutoSendCountdown(null);
+    autoSendPausedRef.current = false;
     turnStartSecRef.current = (Date.now() - startClockRef.current) / 1000;
     speechTrackerRef.current.start();
     visionTrackerRef.current.reset();
@@ -377,6 +390,9 @@ export default function InterviewRoomPage({
               setFinalAnswer(finalTranscriptRef.current);
             }
             setInterimText(interim.trim());
+            speechTrackerRef.current.markTranscriptActivity();
+            autoSendPausedRef.current = false;
+            setAutoSendCountdown(null);
             setSilenceSec(0);
           };
 
@@ -468,16 +484,24 @@ export default function InterviewRoomPage({
       const res = await speakerRef.current.speak(text, {
         voice: setupRef.current?.config?.voice || 'en-US-AriaNeural',
         mixDest: compositorRef.current?.mixDest || null,
+        onLoading: () => {
+          if (!finishingRef.current && phaseRef.current === 'speaking') setVoiceLoading(true);
+        },
+        onAudioPlay: () => {
+          setVoiceLoading(false);
+        },
         onMouthUpdate: (val) => {
           mouthOpenRef.current = val;
         },
         onEnd: () => {
+          setVoiceLoading(false);
           if (!finishingRef.current && !proctorLockedRef.current && phaseRef.current === 'speaking') {
             logEvent('candidate_listening', 'Listening for candidate response');
             startListening();
           }
         },
       });
+      setVoiceLoading(false);
       if (!res?.interrupted && !finishingRef.current && !proctorLockedRef.current && phaseRef.current === 'speaking') {
         startListening();
       }
@@ -518,7 +542,12 @@ export default function InterviewRoomPage({
 
     const boot = async () => {
       startClockRef.current = Date.now();
-      const interviewPromise = startInterview(setupRef.current.config, setupRef.current.resume);
+      const approved = setupRef.current?.approvedQuestions || null;
+      const interviewPromise = startInterview(
+        setupRef.current.config,
+        setupRef.current.resume,
+        approved,
+      );
       checkHealth()
         .then((h) => {
           sttFallbackEnabledRef.current = Boolean(h?.stt_fallback_enabled);
@@ -712,6 +741,31 @@ export default function InterviewRoomPage({
             const idleSec = speechTrackerRef.current.pushLevel(rms);
             if (phaseRef.current === 'listening') {
               setSilenceSec(Math.floor(idleSec));
+              // Smart VAD + semantic continuation auto-endpointing (hands-free voice mode only)
+              if (
+                autoSendEnabledRef.current &&
+                !autoSendPausedRef.current &&
+                !sttBlockedRef.current &&
+                !proctorLockedRef.current
+              ) {
+                const spokenNow = liveSpokenRef.current;
+                const wc = spokenNow ? spokenNow.split(/\s+/).filter(Boolean).length : 0;
+                if (wc >= 4 && idleSec >= 1.1) {
+                  const extended = isTrailingIncomplete(spokenNow);
+                  const targetSec = extended ? 4.8 : 3.2;
+                  const rem = Math.max(0, targetSec - idleSec);
+                  const pct = Math.min(100, ((idleSec - 1.1) / Math.max(0.1, targetSec - 1.1)) * 100);
+                  setAutoSendCountdown({ leftSec: Math.ceil(rem), pct, extended });
+                  if (idleSec >= targetSec && handleSubmitAnswerRef.current) {
+                    setAutoSendCountdown(null);
+                    handleSubmitAnswerRef.current();
+                  }
+                } else {
+                  setAutoSendCountdown(null);
+                }
+              } else {
+                setAutoSendCountdown(null);
+              }
               if (now - lastBarUpdate > 75) {
                 lastBarUpdate = now;
                 analyser.getByteFrequencyData(freqBuf);
@@ -777,6 +831,10 @@ export default function InterviewRoomPage({
         setFollowupsUsed(0);
         setIsFollowup(false);
         const firstText = `${res.opening_message} ${res.questions[0]?.text || ''}`.trim();
+        // Pre-warm Q1 & Q2 neural voices so playback feels snappy
+        const v = setupRef.current?.config?.voice || 'en-US-AriaNeural';
+        prefetchTTS(firstText, v);
+        if (res.questions[1]?.text) prefetchTTS(res.questions[1].text, v);
         await speakQuestionRef.current(firstText);
       } catch (err) {
         if (cancelled) return;
@@ -915,10 +973,12 @@ export default function InterviewRoomPage({
 
   const handleSubmitAnswer = async () => {
     if (!session || proctorLockedRef.current) return;
+    setAutoSendCountdown(null);
     const recorder = turnRecorderRef.current;
     stopListening();
     phaseRef.current = 'thinking';
     setPhase('thinking');
+    setThinkingSec(0);
     setBannerError(null);
 
     let answerText = `${finalTranscriptRef.current} ${interimText}`.trim();
@@ -991,6 +1051,10 @@ export default function InterviewRoomPage({
         setQIndex(decision.question_index);
         setFollowupsUsed(0);
         setIsFollowup(false);
+        const upcoming = session.questions[decision.question_index + 1];
+        if (upcoming?.text) {
+          prefetchTTS(upcoming.text, setupRef.current?.config?.voice || 'en-US-AriaNeural');
+        }
       }
       await speakQuestion(decision.spoken_text);
     } catch (err) {
@@ -1019,6 +1083,25 @@ export default function InterviewRoomPage({
   };
 
   const liveSpoken = `${finalAnswer} ${interimText}`.trim();
+  liveSpokenRef.current = liveSpoken;
+  handleSubmitAnswerRef.current = handleSubmitAnswer;
+
+  useEffect(() => {
+    if (phase !== 'thinking') return undefined;
+    const started = Date.now();
+    const id = setInterval(() => {
+      setThinkingSec(((Date.now() - started) / 1000).toFixed(1));
+    }, 100);
+    return () => clearInterval(id);
+  }, [phase]);
+
+  const handleInterruptAndSpeak = () => {
+    if (proctorLockedRef.current || finishingRef.current) return;
+    if (speakerRef.current) speakerRef.current.stop(() => { mouthOpenRef.current = 0; });
+    setVoiceLoading(false);
+    logEvent('candidate_interrupt', 'Candidate interrupted interviewer to start speaking');
+    startListening();
+  };
 
   return (
     <div className="grid h-[100dvh] w-screen grid-rows-[auto_1fr_auto] overflow-hidden bg-black text-white select-none">
@@ -1057,11 +1140,15 @@ export default function InterviewRoomPage({
             />
             <span>
               {phase === 'speaking'
-                ? 'Interviewer Speaking'
+                ? voiceLoading
+                  ? 'Preparing Voice...'
+                  : 'Interviewer Speaking'
                 : phase === 'listening'
-                  ? 'Your Turn · Listening'
+                  ? autoSendCountdown
+                    ? `Pause · Sending in ${autoSendCountdown.leftSec}s`
+                    : 'Your Turn · Listening'
                   : phase === 'thinking'
-                    ? 'Evaluating'
+                    ? `Analyzing (${thinkingSec}s)`
                     : phase === 'finishing'
                       ? 'Scoring'
                       : 'Preparing'}
@@ -1147,21 +1234,76 @@ export default function InterviewRoomPage({
             {phase === 'speaking' && (
               <div className="glass-hud max-w-2xl rounded-[18px] px-5 py-3 text-center">
                 <div className="mb-1 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.14em] text-[#CBA6E8]">
-                  <span>AI Interviewer</span>
+                  <span>{voiceLoading ? 'Synthesizing Neural Voice...' : 'AI Interviewer'}</span>
                   {isFollowup && <span className="rounded bg-[#CBA6E8]/20 px-1.5 py-0.5">Follow-up</span>}
                 </div>
                 <p className="caption-slide text-[14.5px] leading-relaxed text-white sm:text-[15.5px]">
                   {captionText}
                 </p>
+                <div className="mt-2.5 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={handleInterruptAndSpeak}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1 text-[11px] text-[#E4E1EE] transition hover:border-[#E1F534]/50 hover:text-[#E1F534]"
+                  >
+                    <Mic size={11} /> Interrupt &amp; Speak Now
+                  </button>
+                </div>
               </div>
             )}
 
             {phase === 'listening' && (
-              <div className="glass-hud w-full max-w-2xl rounded-[20px] px-4 py-3 space-y-2">
-                <p className="line-clamp-2 text-[12px] leading-snug text-[#C4C0CF]">{currentQuestion}</p>
+              <div className="glass-hud w-full max-w-2xl space-y-2 rounded-[20px] px-4 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="line-clamp-2 text-[12px] leading-snug text-[#C4C0CF]">{currentQuestion}</p>
+                  {!sttBlocked && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAutoSendEnabled((v) => !v);
+                        setAutoSendCountdown(null);
+                      }}
+                      title="Automatically advance after you finish speaking and pause"
+                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${
+                        autoSendEnabled
+                          ? 'border-[#5FD6A8]/40 bg-[#5FD6A8]/12 text-[#5FD6A8]'
+                          : 'border-white/15 bg-white/5 text-[#9CA3AF]'
+                      }`}
+                    >
+                      {autoSendEnabled ? 'Auto-send ON' : 'Manual'}
+                    </button>
+                  )}
+                </div>
+
+                {autoSendCountdown && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px] text-[#E1F534]">
+                      <span>
+                        {autoSendCountdown.extended
+                          ? `Detected trailing thought · waiting longer (${autoSendCountdown.leftSec}s)`
+                          : `Pause detected · sending answer in ${autoSendCountdown.leftSec}s...`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          autoSendPausedRef.current = true;
+                          setAutoSendCountdown(null);
+                        }}
+                        className="underline hover:text-white"
+                      >
+                        Keep talking
+                      </button>
+                    </div>
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-[#E1F534] transition-all duration-100"
+                        style={{ width: `${autoSendCountdown.pct}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-3">
-                  {/* Live animated mic capsule */}
                   <div className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#5FD6A8]/12 px-3">
                     <span className="h-2 w-2 animate-pulse rounded-full bg-[#5FD6A8]" />
                     <span className="inline-flex h-3.5 items-end gap-[2px]">
@@ -1175,7 +1317,6 @@ export default function InterviewRoomPage({
                     </span>
                   </div>
 
-                  {/* Clean live stream OR emergency fallback input only if STT blocked */}
                   {sttBlocked ? (
                     <input
                       type="text"
@@ -1189,7 +1330,9 @@ export default function InterviewRoomPage({
                     <div className="min-w-[160px] flex-1 truncate text-[13px] text-white">
                       {liveSpoken || (
                         <span className="text-[#9CA3AF]">
-                          {silenceSec >= 6 ? 'Take your time — speak aloud...' : 'Listening to your voice...'}
+                          {silenceSec >= 8
+                            ? 'Take your time — start with a short outline, or skip when ready...'
+                            : 'Listening to your voice — pause when done...'}
                         </span>
                       )}
                     </div>
@@ -1221,9 +1364,9 @@ export default function InterviewRoomPage({
                 <Loader2 size={15} className="animate-spin text-[#E1F534]" />
                 <span>
                   {phase === 'initializing'
-                    ? 'Preparing interview room...'
+                    ? 'Preparing interview room & warming voice...'
                     : phase === 'thinking'
-                      ? 'Checking answer & planning next question...'
+                      ? `Evaluating your answer & planning follow-up (${thinkingSec}s)...`
                       : 'Saving local video & grading answers...'}
                 </span>
               </div>

@@ -59,5 +59,6 @@ Open **`http://localhost:5173`** in Chrome or Edge.
 Ready to deploy for free on **Render** (backend Docker via [render.yaml](render.yaml) + [backend/Dockerfile](backend/Dockerfile)) and **Vercel** (frontend via [frontend/vercel.json](frontend/vercel.json)).
 
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Step-by-step free Render + Vercel deployment guide
+- [docs/TEST_QUESTIONS.md](docs/TEST_QUESTIONS.md) — Role-specific testable question bank, voice turn-taking & scoring scripts
 - [docs/SCORING_RUBRIC.md](docs/SCORING_RUBRIC.md) — Zero-base keyword rubric & exact weights
 - [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) · [docs/RESEARCH.md](docs/RESEARCH.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/PRIVACY_AND_LIMITS.md](docs/PRIVACY_AND_LIMITS.md) · [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md)

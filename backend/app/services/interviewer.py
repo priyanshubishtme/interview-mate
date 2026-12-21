@@ -1,3 +1,4 @@
+import re
 from app.models import NextTurnRequest, NextTurnResponse
 from app.services.llm_client import generate_json
 
@@ -17,21 +18,39 @@ Return strict JSON:
 def _fallback_next_turn(req: NextTurnRequest) -> NextTurnResponse:
     idx = req.current_question_index
     current = req.plan[idx] if idx < len(req.plan) else None
-    answer_words = len(req.latest_answer.split())
+    ans = req.latest_answer.strip()
+    ans_low = ans.lower()
+    answer_words = len(ans.split())
 
     should_followup = (
         current is not None
         and req.followups_used_on_current < current.max_followups
-        and 8 <= answer_words <= 55
+        and 6 <= answer_words <= 65
         and current.category in {"resume_project", "technical"}
     )
     if should_followup and current:
+        expected = [k.lower() for k in (current.expected_keywords or [])]
+        mentioned = [k for k in expected if re.search(rf"(?<![a-z0-9]){re.escape(k[:4])}", ans_low)]
+        missing = [k for k in expected if k not in mentioned]
+
+        if mentioned and missing:
+            spoken = (
+                f"Got it — you touched on {mentioned[0]}. "
+                f"How did you think about {missing[0]}"
+                + (f" or {missing[1]}" if len(missing) > 1 else "")
+                + " in that situation?"
+            )
+        elif missing:
+            spoken = f"Interesting. Could you walk me specifically through {missing[0]} and why it mattered there?"
+        else:
+            spoken = "Makes sense — what alternative approach did you consider, and how did you measure the result?"
+
         return NextTurnResponse(
             action="followup",
             question_id=current.id,
             question_index=idx,
             category=current.category,
-            spoken_text="Got it — could you go one level deeper on a specific trade-off or challenge you faced there?",
+            spoken_text=spoken,
             is_followup=True,
             provider="offline_fallback",
             demo_mode=True,
@@ -40,7 +59,12 @@ def _fallback_next_turn(req: NextTurnRequest) -> NextTurnResponse:
     next_idx = idx + 1
     if next_idx < len(req.plan):
         nxt = req.plan[next_idx]
-        ack = "Thanks for sharing that. " if answer_words >= 5 else "Okay, let's keep moving. "
+        if answer_words < 4:
+            ack = "Okay, no problem — let's move to the next one. "
+        elif answer_words >= 20:
+            ack = "Thanks for walking me through that. "
+        else:
+            ack = "Got it, thank you. "
         return NextTurnResponse(
             action="next_question",
             question_id=nxt.id,
@@ -77,6 +101,7 @@ async def decide_next_turn(req: NextTurnRequest) -> NextTurnResponse:
     user_prompt = (
         f"Role: {req.config.role} ({req.config.difficulty})\n"
         f"Current question ({current.category if current else 'done'}): {current.text if current else 'None'}\n"
+        f"Expected concepts on current question: {current.expected_keywords if current else []}\n"
         f"Can ask follow-up: {can_followup}\n"
         f"Next planned question: {next_q.text if next_q else 'NONE (time to finish)'}\n"
         f"Recent turns: {recent_history}\n"

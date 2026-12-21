@@ -44,6 +44,17 @@ class QuestionPlanItem(BaseModel):
 class StartInterviewRequest(BaseModel):
     config: InterviewConfig
     resume: ResumeProfile
+    custom_questions: Optional[list[QuestionPlanItem]] = None
+
+
+class PreviewQuestionsResponse(BaseModel):
+    provider: str
+    questions: list[QuestionPlanItem]
+    opening_message: str
+    demo_mode: bool = False
+    notice: Optional[str] = None
+    focus_applied: str = "balanced"
+    role_bank_used: str = "general"
 
 
 class StartInterviewResponse(BaseModel):

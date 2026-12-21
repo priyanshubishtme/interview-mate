@@ -1,5 +1,35 @@
 import { synthesizeTTS } from './api';
 
+const ttsCache = new Map();
+const MAX_CACHE = 16;
+
+function cacheKey(text, voice) {
+  return `${voice || 'default'}::${String(text || '').trim()}`;
+}
+
+async function fetchTTSCached(text, voice) {
+  const key = cacheKey(text, voice);
+  if (ttsCache.has(key)) return ttsCache.get(key);
+  const res = await Promise.race([
+    synthesizeTTS(text, voice),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('TTS timeout')), 7000)),
+  ]);
+  if (ttsCache.size >= MAX_CACHE) {
+    const oldest = ttsCache.keys().next().value;
+    ttsCache.delete(oldest);
+  }
+  ttsCache.set(key, res);
+  return res;
+}
+
+/** Pre-warms TTS audio + word boundaries so transitions & Repeat play instantaneously (0ms). */
+export function prefetchTTS(text, voice) {
+  if (!text || !text.trim()) return;
+  const key = cacheKey(text, voice);
+  if (ttsCache.has(key)) return;
+  fetchTTSCached(text, voice).catch(() => {});
+}
+
 export function isSpeechRecognitionSupported() {
   return Boolean(
     typeof window !== 'undefined' &&
@@ -8,9 +38,9 @@ export function isSpeechRecognitionSupported() {
 }
 
 /**
- * StrictMode-safe audio speaker:
- * - Uses monotonic run tokens so double-mount cleanup NEVER stalls a new speak() call.
- * - Uses 6.5s timeout on edge-tts so slow network falls back immediately to local speechSynthesis.
+ * StrictMode-safe audio speaker with TTS cache & clear loading/playing callbacks:
+ * - Uses monotonic run tokens so double-mount cleanup or barge-in interrupt NEVER stalls.
+ * - Fires `onLoading` while synthesizing MP3 and `onAudioPlay` the moment speech begins.
  * - Optionally routes edge-tts audio into a MediaStreamAudioDestinationNode for local recording mix.
  */
 export function createSpeaker() {
@@ -53,10 +83,14 @@ export function createSpeaker() {
     }
   }
 
-  async function speak(text, { voice, mixDest = null, onStart, onMouthUpdate, onEnd, onProvider } = {}) {
+  async function speak(
+    text,
+    { voice, mixDest = null, onLoading, onAudioPlay, onMouthUpdate, onEnd, onProvider } = {},
+  ) {
     stop(onMouthUpdate);
     const myToken = runToken;
-    if (onStart) onStart();
+    const isCached = ttsCache.has(cacheKey(text, voice));
+    if (!isCached && onLoading) onLoading();
 
     const finishNormally = () => {
       if (myToken !== runToken) return;
@@ -75,12 +109,9 @@ export function createSpeaker() {
       if (r) r({ interrupted: false });
     };
 
-    // 1. Try neural edge-tts with a crisp 6.5s timeout so it NEVER lags
+    // 1. Cached or live neural edge-tts with 7s timeout fallback
     try {
-      const tts = await Promise.race([
-        synthesizeTTS(text, voice),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('TTS timeout')), 6500)),
-      ]);
+      const tts = await fetchTTSCached(text, voice);
       if (myToken !== runToken) return { interrupted: true };
       if (onProvider) onProvider(`edge-tts (${tts.voice})`);
 
@@ -104,8 +135,6 @@ export function createSpeaker() {
           URL.revokeObjectURL(url);
           return { interrupted: true };
         }
-        // CRITICAL: Only attach WebAudio MediaElementSource if AudioContext is actually RUNNING!
-        // Attaching to a 'suspended' AudioContext freezes <audio>.currentTime and stops playback/onended!
         if (audioCtx.state === 'running') {
           const source = audioCtx.createMediaElementSource(el);
           analyser = audioCtx.createAnalyser();
@@ -167,7 +196,10 @@ export function createSpeaker() {
 
         el.play()
           .then(() => {
-            if (myToken === runToken) rafId = requestAnimationFrame(tick);
+            if (myToken === runToken) {
+              if (onAudioPlay) onAudioPlay();
+              rafId = requestAnimationFrame(tick);
+            }
           })
           .catch(() => {
             done();
@@ -211,12 +243,16 @@ export function createSpeaker() {
         safetyTimer = setTimeout(finishNormally, estMs);
 
         utter.onstart = () => {
-          if (myToken === runToken && !rafId) rafId = requestAnimationFrame(animateMouth);
+          if (myToken === runToken) {
+            if (onAudioPlay) onAudioPlay();
+            if (!rafId) rafId = requestAnimationFrame(animateMouth);
+          }
         };
         utter.onend = finishNormally;
         utter.onerror = finishNormally;
 
         try {
+          if (onAudioPlay) onAudioPlay();
           rafId = requestAnimationFrame(animateMouth);
           window.speechSynthesis.speak(utter);
         } catch {

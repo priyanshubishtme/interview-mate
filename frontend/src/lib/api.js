@@ -54,11 +54,23 @@ export async function parseResumeText(text) {
   });
 }
 
-export async function startInterview(config, resume) {
-  return fetchJson('/api/interview/start', {
+export async function previewQuestions(config, resume) {
+  return fetchJson('/api/interview/preview', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ config, resume }),
+  });
+}
+
+export async function startInterview(config, resume, customQuestions = null) {
+  return fetchJson('/api/interview/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      config,
+      resume,
+      custom_questions: Array.isArray(customQuestions) && customQuestions.length > 0 ? customQuestions : null,
+    }),
   });
 }
 
