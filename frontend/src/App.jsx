@@ -13,11 +13,12 @@ const ResearchPage = React.lazy(() => import('./pages/ResearchPage'));
 const QuestionsPage = React.lazy(() => import('./pages/QuestionsPage'));
 const ProfilePage = React.lazy(() => import('./pages/ProfilePage'));
 import { recordSessionMemory } from './lib/profile';
-import { loadSetupDraft } from './lib/storage';
+import { loadSetupDraft, loadReports } from './lib/storage';
 
 function getInitialRoute() {
   if (typeof window === 'undefined') return 'landing';
   const view = new URLSearchParams(window.location.search).get('view');
+  if (view === 'profile' && !currentAccount()) return 'landing';
   if (['questions', 'research', 'history', 'report', 'setup', 'profile'].includes(view))
     return view;
   return 'landing';
@@ -38,7 +39,7 @@ export default function App() {
 function Studio({ signedIn, onAccountChange }) {
   const [route, setRoute] = useState(signedIn ? 'profile' : getInitialRoute);
   const [login, setLogin] = useState(false);
-  const [section, setSection] = useState(null);
+  const [section, setSection] = useState(() => new URLSearchParams(location.search).get('page'));
   const [status, setStatus] = useState('ready');
   const [interviewMeta, setInterviewMeta] = useState(null);
   const [recordingMode, setRecordingMode] = useState('screen');
@@ -70,7 +71,28 @@ function Studio({ signedIn, onAccountChange }) {
         },
       },
   );
-  const [activeReport, setActiveReport] = useState(null);
+  const [activeReport, setActiveReport] = useState(() => loadReports()[0] || null);
+
+  React.useEffect(() => {
+    if (signedIn) history.replaceState(null, '', '?view=profile');
+  }, [signedIn]);
+  React.useEffect(() => {
+    const restore = () => {
+      // A live room owns its media stream until the candidate exits.
+      if (route === 'interview') {
+        history.pushState(null, '', '?view=setup');
+        window.dispatchEvent(new Event('room-exit-request'));
+        return;
+      }
+      setLogin(false);
+      setJustFinished(false);
+      setSection(new URLSearchParams(location.search).get('page'));
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      setRoute(getInitialRoute());
+    };
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [route]);
 
   const navigate = (nextRoute, sectionId = null) => {
     if (nextRoute !== 'interview' && nextRoute !== 'check' && liveMediaStream) {
@@ -83,15 +105,17 @@ function Studio({ signedIn, onAccountChange }) {
       setLogin(true);
       return;
     }
+    if (nextRoute !== 'interview' && nextRoute !== 'check') {
+      const url = new URL(location.pathname, location.origin);
+      if (nextRoute !== 'landing') url.searchParams.set('view', nextRoute);
+      if (sectionId) url.searchParams.set('page', sectionId);
+      if (url.href !== location.href) history.pushState(null, '', url);
+    }
     setSection(sectionId);
     setRoute(nextRoute);
     if (nextRoute !== 'interview') setInterviewMeta(null);
     if (nextRoute !== 'report') setJustFinished(false);
-    if (sectionId) {
-      setTimeout(() => {
-        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 120);
-    } else {
+    if (sectionId !== 'showcase') {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
   };
@@ -107,10 +131,13 @@ function Studio({ signedIn, onAccountChange }) {
         <Navbar route={route} onNavigate={navigate} status={status} interviewMeta={null} />
       )}
 
-      {route === 'landing' && <LandingPage onNavigate={navigate} onStatusChange={setStatus} />}
+      {route === 'landing' && (
+        <LandingPage section={section} onNavigate={navigate} onStatusChange={setStatus} />
+      )}
 
       {route === 'setup' && (
         <SetupPage
+          section={section}
           initialState={setupData}
           onNavigate={navigate}
           onStatusChange={setStatus}
@@ -125,7 +152,7 @@ function Studio({ signedIn, onAccountChange }) {
         <DeviceCheckPage
           setupData={setupData}
           onStatusChange={setStatus}
-          onBack={() => navigate('setup')}
+          onBack={() => navigate('setup', 'resume')}
           onStartRoom={(mode, stream, quality) => {
             setRecordingMode(mode || 'screen');
             setRecordingQuality(quality || 'standard');
@@ -158,6 +185,8 @@ function Studio({ signedIn, onAccountChange }) {
 
       {route === 'report' && (
         <ReportPage
+          section={section}
+          onPage={(name) => navigate('report', name)}
           activeReport={activeReport}
           justFinished={justFinished}
           savedWithVideo={savedWithVideo}
@@ -174,6 +203,8 @@ function Studio({ signedIn, onAccountChange }) {
 
       {route === 'history' && (
         <HistoryPage
+          section={section}
+          onPage={(name) => navigate('history', name)}
           onOpenReport={(r) => {
             setJustFinished(false);
             setActiveReport(r);
@@ -207,7 +238,12 @@ function Studio({ signedIn, onAccountChange }) {
       )}
 
       {route === 'questions' && (
-        <QuestionsPage onStartMock={() => navigate('setup')} onStatusChange={setStatus} />
+        <QuestionsPage
+          section={section}
+          onPage={(name) => navigate('questions', name)}
+          onStartMock={() => navigate('setup')}
+          onStatusChange={setStatus}
+        />
       )}
     </div>
   );

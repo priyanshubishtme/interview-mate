@@ -124,8 +124,9 @@ function ProgressAreaChart({ points }) {
   );
 }
 
-export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }) {
-  const [showProgress, setShowProgress] = useState(false);
+export default function HistoryPage({ section, onPage, onOpenReport, onStartNew, onStatusChange }) {
+  const showProgress = section === 'progress';
+  const setShowProgress = (value) => onPage(value ? 'progress' : 'sessions');
   const [query, setQuery] = useState('');
   const [sessions, setSessions] = useState([]);
   const [selected, setSelected] = useState(null);

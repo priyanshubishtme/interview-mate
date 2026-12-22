@@ -17,13 +17,29 @@ export default function Navbar({
   interviewMeta = null, // { questionLabel, elapsedLabel, onEnd }
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event) => {
+      if (
+        event.key === 'Escape' ||
+        (event.type === 'pointerdown' && !event.target.closest('header'))
+      )
+        setMenuOpen(false);
+    };
+    document.addEventListener('keydown', close);
+    document.addEventListener('pointerdown', close);
+    return () => {
+      document.removeEventListener('keydown', close);
+      document.removeEventListener('pointerdown', close);
+    };
+  }, [menuOpen]);
   const meta = STATUS_META[status] || STATUS_META.ready;
   const jumpToShowcase = () => {
     setMenuOpen(false);
     if (route !== 'landing') {
       onNavigate('landing', 'showcase');
     } else {
-      document.getElementById('showcase')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('showcase')?.scrollIntoView({ block: 'start' });
     }
   };
 
@@ -56,7 +72,7 @@ export default function Navbar({
     <header className="pointer-events-none fixed left-0 right-0 top-4 z-50 flex justify-center px-3">
       <nav
         aria-label="Primary navigation"
-        className="pointer-events-auto flex w-full max-w-5xl justify-between items-center gap-1 rounded-2xl border border-white/15 bg-[#121117]/95 shadow-lg px-3 py-2 text-[12px] text-white sm:gap-4"
+        className="pointer-events-auto flex w-full max-w-6xl justify-between items-center gap-1 rounded-2xl border border-white/10 bg-[#121117] shadow-lg px-4 py-2 text-[12px] text-white sm:gap-4"
       >
         {/* Logo + quick nav */}
         <button
@@ -66,7 +82,7 @@ export default function Navbar({
             if (route === 'landing') window.scrollTo({ top: 0, behavior: 'smooth' });
             else onNavigate('landing');
           }}
-          aria-label="Rehearslyft Home"
+          aria-label="Rehearse Lift Home"
           className="flex items-center gap-2 rounded-[6px] px-1 py-0.5 transition hover:bg-white/10"
         >
           <Logo size={20} showText />
@@ -76,7 +92,7 @@ export default function Navbar({
         <div className="hidden items-center gap-1 lg:flex">
           <span className="mr-2 h-3.5 w-px bg-white/15" />
           {[
-            ['showcase', 'Tour', jumpToShowcase],
+            ['showcase', 'Practice', jumpToShowcase],
             ['questions', 'Question prep', () => onNavigate('questions')],
             ['report', 'Report', () => onNavigate('report')],
             ['history', 'History', () => onNavigate('history')],
@@ -107,7 +123,7 @@ export default function Navbar({
           onClick={() => setMenuOpen((v) => !v)}
           aria-expanded={menuOpen}
           aria-label="Navigation menu"
-          className="flex h-10 w-10 items-center justify-center rounded-[6px] text-white/90 hover:bg-white/10 lg:hidden"
+          className="flex h-10 w-10 order-last items-center justify-center rounded-[6px] text-white/90 hover:bg-white/10 lg:hidden"
         >
           {menuOpen ? <X size={15} /> : <LayoutGrid size={15} />}
         </button>
@@ -120,7 +136,7 @@ export default function Navbar({
                 setMenuOpen(false);
                 onNavigate('setup');
               }}
-              className="whitespace-nowrap rounded-[8px] bg-[#E1F534] px-3 py-1.5 font-medium text-[#111114] transition hover:brightness-95 active:scale-[0.97]"
+              className="whitespace-nowrap rounded-[8px] bg-[#E1F534] min-h-10 px-3 py-1.5 font-medium text-[#111114] transition hover:brightness-95 active:scale-[0.97]"
             >
               <span className="sm:hidden">Start</span>
               <span className="hidden sm:inline">Start Interview</span>
@@ -130,11 +146,11 @@ export default function Navbar({
       </nav>
 
       {menuOpen && (
-        <div className="glass-pill pointer-events-auto absolute top-16 max-h-[75dvh] overflow-y-auto flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] lg:hidden">
+        <div className="glass-pill pointer-events-auto absolute right-3 top-16 max-h-[75dvh] overflow-y-auto flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] lg:hidden">
           {[
             ['landing', 'Home'],
             ['questions', 'Question Prep Sheet'],
-            ['showcase', 'Tour'],
+            ['showcase', 'Practice'],
             ['report', 'Report'],
             ['history', 'History Vault'],
             ['research', 'Research & API Keys'],
@@ -148,7 +164,7 @@ export default function Navbar({
                 if (key === 'showcase') jumpToShowcase();
                 else onNavigate(key);
               }}
-              className={`rounded-[8px] px-3 py-2 text-left transition hover:bg-white/10 ${
+              className={`rounded-[8px] min-h-11 px-3 py-2 text-left transition hover:bg-white/10 ${
                 route === key ? 'bg-white/10 text-[#E1F534]' : 'text-white/90'
               }`}
             >

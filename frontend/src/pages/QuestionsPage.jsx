@@ -1,3 +1,4 @@
+import { accountKey } from '../lib/account';
 import { printSheet } from '../lib/printSheet';
 import Guide from '../components/Guide';
 import Aptitude from '../components/Aptitude';
@@ -84,8 +85,26 @@ function speakingExample(q) {
   );
 }
 
-export default function QuestionsPage({ onStartMock, onStatusChange }) {
-  const [tab, setTab] = useState('Resume & job');
+function readSheet() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(accountKey('prep-sheet')));
+    if (Array.isArray(saved?.questions) && saved.questions.length) return saved;
+  } catch {
+    /* Storage may be unavailable in private mode. */
+  }
+  return null;
+}
+export default function QuestionsPage({ section, onPage, onStartMock, onStatusChange }) {
+  const tab =
+    section === 'companies' ? 'Companies' : section === 'aptitude' ? 'Aptitude' : 'Resume & job';
+  const [saved, setSaved] = useState(readSheet);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const draft = useRef(loadSetupDraft());
   const fileInputRef = useRef(null);
 
@@ -114,12 +133,19 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
         },
   );
 
-  const [sheet, setSheet] = useState(false);
+  const sheet = section === 'sheet' && Boolean(saved);
   const [busy, setBusy] = useState(false);
   const [busyStage, setBusyStage] = useState('');
   const [error, setError] = useState('');
-  const [questions, setQuestions] = useState([]);
-  const [meta, setMeta] = useState(null);
+  const [questions, setQuestions] = useState(saved?.questions || []);
+  useEffect(() => {
+    if (!sheet || !questions.length) return;
+    try {
+      sessionStorage.setItem(accountKey('prep-sheet'), JSON.stringify({ ...saved, questions }));
+    } catch {
+      /* Keep the sheet usable in memory. */
+    }
+  }, [sheet, questions, saved]);
 
   const [editingId, setEditingId] = useState(null);
   const [editText, setEditText] = useState('');
@@ -139,6 +165,7 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
   const runGenerate = async (profileOverride = null) => {
     const targetResume = profileOverride || resume;
     if (!targetResume || targetResume.char_count < 80) {
+      setBusy(false);
       setError('Upload a PDF/DOCX file or paste at least 80 characters of your resume first.');
       return;
     }
@@ -160,17 +187,23 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
         coaching_memory: getCoachingMemoryPayload(),
       };
       const res = await apiPreviewQuestions(config, targetResume);
+      if (!mounted.current) return;
       saveSetupDraft({ config, resume: targetResume });
       if (!res.questions?.length)
         throw new Error('No questions were returned. Try generating again.');
       setQuestions(res.questions);
-      setSheet(true);
-      window.scrollTo(0, 0);
-      setMeta({
-        roleBank: res.role_bank_used,
-        focus: res.focus_applied,
-        provider: res.provider,
+      setEditingId(null);
+      setAdding(false);
+      setSaved({
+        role: config.role,
+        company,
+        difficulty,
+        focus,
+        candidate: targetResume.candidate_name,
+        questions: res.questions,
       });
+      onPage('sheet');
+      window.scrollTo(0, 0);
       setLastDeleted(null);
     } catch (err) {
       setError(err.message || 'Could not reach the backend server on port 8000.');
@@ -188,6 +221,7 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
     setBusyStage('Reading resume...');
     try {
       const parsed = await parseResumeFile(file);
+      if (!mounted.current) return;
       setResume(parsed);
       setPasteText(parsed.raw_text || '');
       await runGenerate(parsed);
@@ -210,6 +244,7 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
     setBusyStage('Extracting resume facts...');
     try {
       const parsed = await parseResumeText(content);
+      if (!mounted.current) return;
       setResume(parsed);
       await runGenerate(parsed);
     } catch (err) {
@@ -288,7 +323,7 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
 
   const handleCopyMarkdown = () => {
     const lines = [
-      `# Interview Preparation Sheet — ${role} (${difficulty}, ${focus})`,
+      `# Interview Preparation Sheet — ${saved.role} (${saved.difficulty}, ${saved.focus})`,
       '',
       ...questions.flatMap((q, idx) => [
         `${idx + 1}. **[${q.category.replace('_', ' ')}]** ${q.text}`,
@@ -332,16 +367,27 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
           {['Resume & job', 'Companies', 'Aptitude'].map((name) => (
             <button
               key={name}
-              aria-pressed={tab === name}
+              disabled={busy}
+              aria-pressed={tab === name && !sheet}
               className="rounded-lg px-2 py-3 text-xs sm:px-4 sm:text-sm aria-pressed:bg-[#e1f534] aria-pressed:text-black"
               onClick={() => {
                 speaker.current?.stop();
-                setTab(name);
+                onPage(name === 'Resume & job' ? 'resume' : name.toLowerCase());
               }}
             >
               {name}
             </button>
           ))}
+          {saved && (
+            <button
+              className="rounded-lg px-2 py-3 text-xs sm:text-sm aria-pressed:bg-[#e1f534] aria-pressed:text-black"
+              disabled={busy}
+              aria-pressed={sheet}
+              onClick={() => onPage('sheet')}
+            >
+              My sheet
+            </button>
+          )}
         </nav>
         <div hidden={tab !== 'Companies'}>{tab === 'Companies' && <Guide />}</div>
         <div hidden={tab !== 'Aptitude'}>
@@ -553,7 +599,7 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
                     {company && (
                       <p className="qt-caption mt-2">
                         Includes original {company} drills alongside your resume questions. See
-                        Research for practice resources.
+                        Companies for practice resources.
                       </p>
                     )}
                   </fieldset>
@@ -612,7 +658,7 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
                   className="text-[#cba6e8] mb-4"
                   onClick={() => {
                     speaker.current?.stop();
-                    setSheet(false);
+                    onPage('resume');
                     window.scrollTo(0, 0);
                   }}
                 >
@@ -637,11 +683,11 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <h2 id="prep-output-heading" className="qt-h2">
-                            {questions.length} questions · {role}
+                            {questions.length} questions · {saved.role}
                           </h2>
                           <p className="qt-caption mt-1">
-                            {resume.candidate_name || 'Your resume'} · {company || 'General'} ·{' '}
-                            {meta?.focus || focus}
+                            {saved.candidate || 'Your resume'} · {saved.company || 'General'} ·{' '}
+                            {saved.focus}
                           </p>
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -649,7 +695,7 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
                             className="qt-btn-secondary"
                             onClick={() =>
                               printSheet('Interview preparation', [
-                                [role, questions.map((q) => [q.text, q.ideal_answer_hint])],
+                                [saved.role, questions.map((q) => [q.text, q.ideal_answer_hint])],
                               ])
                             }
                           >
@@ -682,8 +728,8 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
                             type="button"
                             onClick={() =>
                               downloadJson(
-                                { role, difficulty, focus, questions },
-                                `interview-prep-${role.toLowerCase().replace(/\s+/g, '-')}.json`,
+                                { ...saved, questions },
+                                `interview-prep-${saved.role.toLowerCase().replace(/\s+/g, '-')}.json`,
                               )
                             }
                             className="qt-btn-secondary min-h-[40px]"

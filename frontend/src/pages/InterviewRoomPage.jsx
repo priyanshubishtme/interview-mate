@@ -225,6 +225,13 @@ export default function InterviewRoomPage({
     }
   }, []);
 
+  useEffect(() => {
+    const requestExit = () => {
+      if (!proctorLockedRef.current && !finishingRef.current) setConfirmExit(true);
+    };
+    window.addEventListener('room-exit-request', requestExit);
+    return () => window.removeEventListener('room-exit-request', requestExit);
+  }, []);
   // === Strict Proctoring & F11 Exit / Lockdown Monitor ===
   useEffect(() => {
     const tickId = setInterval(() => {

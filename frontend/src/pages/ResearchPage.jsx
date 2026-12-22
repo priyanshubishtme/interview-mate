@@ -141,12 +141,12 @@ const RESEARCH_ARTICLES = [
     num: '06',
     tag: 'System Transparency',
     readTime: '3 min read',
-    authors: 'Rehearslyft Engineering Notes',
+    authors: 'Rehearse Lift Engineering Notes',
     title: 'How Zero-Base Scoring & the Dual AI Brain Work',
     venue: 'Open-Source Architecture',
     doi: null,
     summary:
-      'How Rehearslyft avoids inflated scores, handles missing API keys gracefully, and routes live LLMs with transparent fallback layers.',
+      'How Rehearse Lift avoids inflated scores, handles missing API keys gracefully, and routes live LLMs with transparent fallback layers.',
     whyItWorks: [
       'A transcript can include the expected words while the underlying claim is wrong.',
       'Review reasoning against the example and test the claim. Camera and delivery metrics have zero weight in the overall score.',
@@ -268,7 +268,13 @@ function KeyPanel() {
   );
 }
 export default function ResearchPage({ initialSection, onNavigate, onStatusChange }) {
-  const [page, setPage] = useState(initialSection === 'api-keys' ? 'API keys' : 'Research');
+  const page =
+    initialSection === 'api-keys'
+      ? 'API keys'
+      : initialSection === 'data-flow'
+        ? 'Data flow'
+        : 'Research';
+  const setPage = (name) => onNavigate('research', name.toLowerCase().replace(' ', '-'));
   const [search, setSearch] = useState('');
   const [selectedArticleId, setSelectedArticleId] = useState(null);
   useEffect(() => {
@@ -329,7 +335,7 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
           </section>
 
           <section className="qt-panel space-y-3 p-6 sm:p-7">
-            <h2 className="qt-h2">How Rehearslyft applies this</h2>
+            <h2 className="qt-h2">How Rehearse Lift applies this</h2>
             <ul className="space-y-2.5">
               {selectedArticle.howWeUseIt.map((item, i) => (
                 <li key={i} className="qt-body flex items-start gap-2.5 max-w-[65ch]">
@@ -371,9 +377,9 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
   return (
     <main className="qt-page overflow-x-clip px-5 pb-24 pt-28">
       <div className="film-grain pointer-events-none fixed inset-0" />
-      <article className="relative z-10 mx-auto max-w-6xl space-y-12">
+      <article className="relative z-10 mx-auto max-w-5xl space-y-6">
         <header>
-          <h1 className="qt-display">Research &amp; settings</h1>
+          <h1 className="qt-display">Research &amp; API keys</h1>
         </header>
         <nav className="flex flex-wrap gap-2" aria-label="Research sections">
           {['Research', 'Data flow', 'API keys'].map((name) => (
@@ -390,6 +396,22 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
         {page === 'Data flow' && (
           <section className="space-y-4">
             <h2 className="qt-h2">Where your data goes</h2>
+            <div className="qt-panel grid items-center gap-3 p-5 md:grid-cols-[1fr_auto_1fr_auto_1fr] text-sm">
+              <div>
+                <strong className="text-[#5fd6a8]">Your browser</strong>
+                <p className="mt-2">Camera checks · IndexedDB recordings</p>
+              </div>
+              <span className="text-[#cba6e8]">↔</span>
+              <div>
+                <strong className="text-[#e1f534]">Interview server</strong>
+                <p className="mt-2">Resume parsing · Questions · Scoring</p>
+              </div>
+              <span className="text-[#cba6e8]">↔</span>
+              <div>
+                <strong className="text-[#cba6e8]">Online services</strong>
+                <p className="mt-2">Speech · Optional AI feedback</p>
+              </div>
+            </div>
             {[
               [
                 'Resume & job',
@@ -412,7 +434,10 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
                 'This browser stores transcripts, scores, events and up to three recordings per account. Drafts and report summaries also use local storage. Clearing site data removes your history.',
               ],
             ].map(([title, path, body]) => (
-              <article className="qt-panel grid gap-4 p-6 md:grid-cols-[1fr_2fr]" key={title}>
+              <article
+                className="grid gap-3 border-b border-white/10 py-5 md:grid-cols-[1fr_2fr]"
+                key={title}
+              >
                 <div>
                   <h3>{title}</h3>
                   <p className="mt-2 text-sm text-[#cba6e8]">{path}</p>

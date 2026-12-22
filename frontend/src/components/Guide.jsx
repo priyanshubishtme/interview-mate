@@ -102,7 +102,7 @@ export default function Guide() {
 
   const exportBank = () => {
     const payload = {
-      title: 'Rehearslyft company practice questions',
+      title: 'Rehearse Lift company practice questions',
       note: 'Original practice exercises. These are not employer-provided or leaked questions.',
       companies: Object.fromEntries(visibleBanks),
     };

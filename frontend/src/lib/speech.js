@@ -222,11 +222,18 @@ export function createSpeaker() {
       if (voice && window.speechSynthesis.getVoices) {
         const voices = window.speechSynthesis.getVoices();
         const wantFemale = /Aria|Sonia|Neerja/i.test(voice);
-        const match = voices.find((v) =>
-          wantFemale
-            ? /female|aria|zira|samantha|sonia|neerja|google us english/i.test(v.name)
-            : /\bmale\b|andrew|guy|david|ryan|daniel/i.test(v.name),
-        );
+        const voiceName = voice
+          .split('-')
+          .pop()
+          .replace(/Neural$/i, '')
+          .toLowerCase();
+        const match =
+          voices.find((v) => v.lang === utter.lang && v.name.toLowerCase().includes(voiceName)) ||
+          voices.find((v) =>
+            wantFemale
+              ? /female|aria|zira|samantha|sonia|neerja|google us english/i.test(v.name)
+              : /\bmale\b|andrew|guy|david|ryan|daniel/i.test(v.name),
+          );
         if (match) utter.voice = match;
       }
 

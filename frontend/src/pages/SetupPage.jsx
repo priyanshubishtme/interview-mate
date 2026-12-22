@@ -79,14 +79,27 @@ DocuBrief | Created a PDF summarization tool with Python and structured JSON ext
 Experience:
 Software Engineering Intern at CampusLabs — built automated Pytest suites, refactored SQL queries, and partnered with designers to ship responsive UI components.`;
 
-export default function SetupPage({ initialState, onComplete, onNavigate, onStatusChange }) {
+export default function SetupPage({
+  section,
+  initialState,
+  onComplete,
+  onNavigate,
+  onStatusChange,
+}) {
   const saved = useRef(loadSetupDraft() || initialState);
   const fileInputRef = useRef(null);
 
-  const [confidenceBefore, setConfidenceBefore] = useState('');
-  const [recognitionLanguage, setRecognitionLanguage] = useState('en-IN');
+  const [confidenceBefore, setConfidenceBefore] = useState(initialState?.confidenceBefore ?? '');
+  const [recognitionLanguage, setRecognitionLanguage] = useState(
+    initialState?.recognitionLanguage || 'en-IN',
+  );
   const [rules, setRules] = useState(false);
-  const [step, setStep] = useState(1);
+  const screens = ['role', 'format', 'voice', 'resume'];
+  const step = Math.max(1, screens.indexOf(section) + 1);
+  const setStep = (num) => onNavigate('setup', screens[num - 1]);
+  useEffect(() => {
+    setRules(false);
+  }, [step]);
   const [role, setRole] = useState(saved.current?.config?.role || 'Full-Stack Engineer');
   const [company, setCompany] = useState(saved.current?.config?.company || '');
   const [jobDescription, setJobDescription] = useState(
@@ -215,7 +228,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
   };
 
   const handleContinueBar = () => {
-    if (step < 3) {
+    if (step < 4) {
       if (!role.trim()) {
         setParseError('Enter or select a target job role first.');
         return;
@@ -251,25 +264,33 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
         {/* Studio Header + Tactile 2-Step Button Stepper */}
         <header className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="qt-caption">Interview setup · {step} of 3</p>
+            <p className="qt-caption">Interview setup · {step} of 4</p>
             <h1 className="qt-display mt-2">
-              {['Choose your role', 'Choose your interviewer', 'Add your resume'][step - 1]}
+              {
+                [
+                  'Choose your role',
+                  'Set the format',
+                  'Choose your interviewer',
+                  'Add your resume',
+                ][step - 1]
+              }
             </h1>
           </div>
-          <nav className="grid grid-cols-3 gap-2 sm:w-[350px]" aria-label="Setup steps">
+          <nav className="grid grid-cols-4 gap-1 sm:w-[420px]" aria-label="Setup steps">
             {[
               [1, 'Role', Boolean(role.trim())],
-              [2, 'Voice', Boolean(voice)],
-              [3, 'Resume', hasValidResume || !resumeOnly],
+              [2, 'Format', true],
+              [3, 'Voice', Boolean(voice)],
+              [4, 'Resume', hasValidResume || !resumeOnly],
             ].map(([num, label, ready]) => {
               const active = step === num;
               return (
                 <button
                   key={num}
                   type="button"
-                  disabled={num > step || (num > 1 && !role.trim())}
+                  disabled={parsing || previewingVoice || num > step || (num > 1 && !role.trim())}
                   onClick={() => setStep(num)}
-                  className={`flex min-h-[58px] flex-col justify-between rounded-[14px] border px-4 py-2.5 text-left transition ${
+                  className={`flex min-h-[58px] flex-col justify-between rounded-[14px] border px-1 sm:px-3 py-2.5 text-left transition ${
                     active
                       ? 'border-[var(--interactive)] bg-[var(--interactive)]/12 shadow-[0_0_0_1px_rgba(225,245,52,0.18)]'
                       : 'border-white/12 bg-[#14131B] hover:border-white/25 hover:bg-[#1a1824]'
@@ -289,7 +310,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                       />
                     )}
                   </div>
-                  <span className="text-[0.95rem] font-medium text-white">{label}</span>
+                  <span className="text-xs sm:text-sm font-medium text-white">{label}</span>
                 </button>
               );
             })}
@@ -381,78 +402,6 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                 </div>
               </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Session Length</p>
-                  <div className="space-y-2">
-                    {LENGTH_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.mins}
-                        type="button"
-                        onClick={() => setLengthMinutes(opt.mins)}
-                        className={`flex min-h-[52px] w-full items-center justify-between rounded-[12px] border px-4 py-2.5 text-left transition ${
-                          lengthMinutes === opt.mins
-                            ? 'border-[var(--interactive)] bg-[var(--interactive)]/12 text-white'
-                            : 'border-white/10 bg-[#0d0c12] text-[#D2CFDC] hover:border-white/25 hover:bg-[#16141e]'
-                        }`}
-                      >
-                        <span>
-                          <span className="text-[0.95rem] font-medium text-white">{opt.label}</span>
-                          <span className="ml-2 text-[0.8rem] text-[var(--text-muted)]">
-                            {opt.desc}
-                          </span>
-                        </span>
-                        <span className="rounded-md bg-white/8 px-2 py-0.5 font-mono text-[0.75rem] text-[var(--interactive)]">
-                          {opt.qs}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Difficulty Level</p>
-                  <div className="space-y-2">
-                    {DIFFICULTY_OPTIONS.map((d) => (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => setDifficulty(d.id)}
-                        className={`flex min-h-[52px] w-full items-center justify-between rounded-[12px] border px-4 py-2.5 text-left transition ${
-                          difficulty === d.id
-                            ? 'border-[var(--data-secondary)] bg-[var(--data-secondary)]/15 text-white'
-                            : 'border-white/10 bg-[#0d0c12] text-[#D2CFDC] hover:border-white/25 hover:bg-[#16141e]'
-                        }`}
-                      >
-                        <span className="text-[0.95rem] font-medium text-white">{d.label}</span>
-                        <span className="text-[0.8rem] text-[var(--text-muted)]">{d.hint}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Question Focus Mix</p>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {FOCUS_OPTIONS.map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setFocus(f.id)}
-                      className={`min-h-[60px] rounded-[12px] border px-4 py-3 text-left transition ${
-                        focus === f.id
-                          ? 'border-[var(--status-success)] bg-[var(--status-success)]/12'
-                          : 'border-white/10 bg-[#0d0c12] hover:border-white/25 hover:bg-[#16141e]'
-                      }`}
-                    >
-                      <p className="text-[0.95rem] font-medium text-white">{f.label}</p>
-                      <p className="qt-caption mt-0.5">{f.desc}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               <div>
                 <fieldset className="mb-5">
                   <legend className="qt-caption mb-2">Practice bank</legend>
@@ -474,7 +423,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                   {company && (
                     <p className="qt-caption mt-2">
                       Includes original {company} drills alongside your resume questions. See
-                      Research for practice resources.
+                      Question prep for practice resources.
                     </p>
                   )}
                 </fieldset>
@@ -495,6 +444,81 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
           </div>
         )}
         {step === 2 && (
+          <section className="qt-panel space-y-6 p-5 mx-auto max-w-3xl">
+            {' '}
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Session Length</p>
+                <div className="space-y-2">
+                  {LENGTH_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.mins}
+                      type="button"
+                      onClick={() => setLengthMinutes(opt.mins)}
+                      className={`flex min-h-[52px] w-full items-center justify-between rounded-[12px] border px-4 py-2.5 text-left transition ${
+                        lengthMinutes === opt.mins
+                          ? 'border-[var(--interactive)] bg-[var(--interactive)]/12 text-white'
+                          : 'border-white/10 bg-[#0d0c12] text-[#D2CFDC] hover:border-white/25 hover:bg-[#16141e]'
+                      }`}
+                    >
+                      <span>
+                        <span className="text-[0.95rem] font-medium text-white">{opt.label}</span>
+                        <span className="ml-2 text-[0.8rem] text-[var(--text-muted)]">
+                          {opt.desc}
+                        </span>
+                      </span>
+                      <span className="rounded-md bg-white/8 px-2 py-0.5 font-mono text-[0.75rem] text-[var(--interactive)]">
+                        {opt.qs}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Difficulty Level</p>
+                <div className="space-y-2">
+                  {DIFFICULTY_OPTIONS.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => setDifficulty(d.id)}
+                      className={`flex min-h-[52px] w-full items-center justify-between rounded-[12px] border px-4 py-2.5 text-left transition ${
+                        difficulty === d.id
+                          ? 'border-[var(--data-secondary)] bg-[var(--data-secondary)]/15 text-white'
+                          : 'border-white/10 bg-[#0d0c12] text-[#D2CFDC] hover:border-white/25 hover:bg-[#16141e]'
+                      }`}
+                    >
+                      <span className="text-[0.95rem] font-medium text-white">{d.label}</span>
+                      <span className="text-[0.8rem] text-[var(--text-muted)]">{d.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div>
+              <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Question Focus Mix</p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {FOCUS_OPTIONS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFocus(f.id)}
+                    className={`min-h-[60px] rounded-[12px] border px-4 py-3 text-left transition ${
+                      focus === f.id
+                        ? 'border-[var(--status-success)] bg-[var(--status-success)]/12'
+                        : 'border-white/10 bg-[#0d0c12] hover:border-white/25 hover:bg-[#16141e]'
+                    }`}
+                  >
+                    <p className="text-[0.95rem] font-medium text-white">{f.label}</p>
+                    <p className="qt-caption mt-0.5">{f.desc}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+        {step === 3 && (
           <div className="mx-auto w-full max-w-2xl">
             <section className="qt-panel flex flex-col justify-between space-y-5 p-6">
               <div className="space-y-5">
@@ -609,7 +633,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
         )}
 
         {/* ================= STEP 2: RESUME UPLOAD & X-RAY ================= */}
-        {step === 3 && (
+        {step === 4 && (
           <div className="grid gap-6 lg:grid-cols-[1.08fr_0.92fr]">
             <section className="qt-panel space-y-5 p-6 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -870,6 +894,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
             {step > 1 && (
               <button
                 type="button"
+                disabled={parsing || previewingVoice}
                 onClick={() => {
                   setStep(step - 1);
                   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -886,11 +911,17 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
           </div>
           <button
             type="button"
-            disabled={previewingVoice || (step === 3 && (!canStartCheck || parsing))}
+            disabled={previewingVoice || (step === 4 && (!canStartCheck || parsing))}
             onClick={handleContinueBar}
             className="qt-btn-primary min-h-[42px] flex-1 sm:flex-none"
           >
-            {step === 1 ? 'Next: Voice' : step === 2 ? 'Next: Resume' : 'Device check'}
+            {step === 1
+              ? 'Next: Format'
+              : step === 2
+                ? 'Next: Voice'
+                : step === 3
+                  ? 'Next: Resume'
+                  : 'Device check'}
             <ArrowRight size={15} aria-hidden="true" />
           </button>
         </div>

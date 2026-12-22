@@ -58,6 +58,8 @@ function formatSignalsCompact(signals) {
 }
 
 export default function ReportPage({
+  section,
+  onPage,
   activeReport,
   justFinished = false,
   savedWithVideo = false,
@@ -67,7 +69,10 @@ export default function ReportPage({
   onPracticeAgain,
   onStatusChange,
 }) {
-  const [page, setPage] = useState('Overview');
+  const page =
+    ['Overview', 'Answers', 'Scoring', 'Delivery'].find((item) => item.toLowerCase() === section) ||
+    'Overview';
+  const setPage = (name) => onPage(name.toLowerCase());
   const [showMethod, setShowMethod] = useState(false);
   const [qaFilter, setQaFilter] = useState('all'); // 'all' | 'needs_work' | 'strong'
   const [copiedSummary, setCopiedSummary] = useState(false);
@@ -84,7 +89,7 @@ export default function ReportPage({
     if (!activeReport) return;
     const dims = activeReport.dimensions || {};
     const lines = [
-      `# Rehearslyft Report — ${activeReport.role} (${activeReport.difficulty})`,
+      `# Rehearse Lift Report — ${activeReport.role} (${activeReport.difficulty})`,
       `Overall: **${activeReport.overall_score ?? 'Unmeasured'}/100** | Duration: ${formatDuration(activeReport.total_duration_sec)}`,
       '',
       activeReport.overall_summary || '',
@@ -237,10 +242,10 @@ export default function ReportPage({
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <button type="button" onClick={onDismissPopup} className="qt-btn-primary flex-1">
-                Explore charts &amp; Q&amp;A
+                Open report
               </button>
               <button type="button" onClick={() => onOpenHistory?.()} className="qt-btn-secondary">
-                Vault
+                History
               </button>
             </div>
           </div>
@@ -249,7 +254,7 @@ export default function ReportPage({
 
       <article className="relative z-10 mx-auto max-w-6xl space-y-6">
         {/* Compact Animated Hero Band */}
-        <header className="qt-panel p-6 sm:p-8">
+        <header className="qt-panel p-5 sm:p-7">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
