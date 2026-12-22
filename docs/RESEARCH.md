@@ -13,7 +13,7 @@
 | **Pramp (by Exponent)** | Peer-to-peer mock interviews | **5 free peer sessions/mo**; unlimited via Exponent (~$12–$20/mo) | ~20% peer no-show rate; inconsistent feedback quality depending on partner skill; scheduling friction (not on-demand) |
 | **Interviewing.io** | Anonymous mocks with senior/FAANG engineers | **$179–$339+ per session**; bundles ~$2,000 | Prohibitive cost for high-frequency practice; limited scheduling; focused mainly on senior SWE interviews |
 
-### Rehearslyft's Opportunity
+### Rehearse Lift's Opportunity
 
 - **Free-tier first & on-demand**: Practice anytime without subscriptions or peer no-shows.
 - **Feels like a real video call**: Animated, speaking interviewer in a distraction-free studio instead of a text chat box.

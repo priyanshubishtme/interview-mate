@@ -1,49 +1,26 @@
-# Deployment Guide (Free-Tier Ready)
+# Deploy the frontend and API
 
-Rehearslyft splits cleanly into two stateless services:
-- **Frontend (`frontend/`)** — Static React + Vite + Three.js + MediaPipe app (**Vercel** free tier). Zero video leaves the browser; recordings stay inside IndexedDB.
-- **Backend (`backend/`)** — FastAPI Docker proxy (**Render** free tier). Keeps API keys strictly server-side.
+The repository provides two deployment configurations. The React build runs as a static site. The Python API runs as a Docker service. Browser profiles, reports and recordings remain scoped to each visitor’s frontend origin.
 
----
+## 1. Deploy the API on Render
 
-## 1. One-Click Deploy Links
+1. Create a Blueprint from the repository. The root configuration selects the `backend` directory, its Dockerfile and the health path `/api/health`. The image uses Python 3.12 and starts Uvicorn on the port supplied by the host.
+2. Set `CORS_ORIGINS` to the exact frontend origin, including HTTPS. Replace the template domain once your frontend address is known.
+3. For provider-backed interviews, configure the desired server credentials in the service environment. Supported variables include `GEMINI_API_KEY`, `GROQ_API_KEY` and `OPENROUTER_API_KEY`. Bank-only interviews require no provider credential.
+4. Open `https://<api-host>/api/health` and check for `"status": "ok"`.
 
-- **Backend (Render Blueprint):** `https://render.com/deploy?repo=https://github.com/priyanshubishtme/interview-mate`
-- **Frontend (Vercel):** `https://vercel.com/new/clone?repository-url=https://github.com/priyanshubishtme/interview-mate&root-directory=frontend`
+[Render configuration](../render.yaml) · [Dockerfile](../backend/Dockerfile) · [Backend environment example](../backend/.env.example)
 
----
+## 2. Deploy the web app on Vercel
 
-## 2. Backend Setup on Render
+1. Import the repository, choose the **frontend** root directory and the **Vite** framework. Use Node.js 22, build command `npm run build` and output directory `dist`.
+2. Set `VITE_API_URL` to the HTTPS origin of the deployed API, for example `https://<api-host>`. The client appends endpoint paths. Keep provider credentials in the backend environment.
+3. Deploy and update the backend’s allowed origins. Rebuild the frontend whenever its API URL changes. The Vite development proxy applies only during local development.
 
-1. Connect the GitHub repo (`main` branch). `render.yaml` at the root configures `rootDir: backend`, `runtime: docker`, and `healthCheckPath: /api/health`.
-2. Add environment variables in Render Dashboard:
-   - `GEMINI_API_KEY` *(recommended — free tier from [Google AI Studio](https://aistudio.google.com/apikey))*
-   - `GEMINI_MODEL=gemini-3.5-flash-lite`
-   - `CORS_ORIGINS=https://<your-vercel-domain>.vercel.app,http://localhost:5173`
-   - *(Optional backups)* `GROQ_API_KEY`, `OPENROUTER_API_KEY`
-3. Verify `https://<your-api>.onrender.com/api/health` returns `{"status": "ok", ...}`.
+[Frontend routing and permissions headers](../frontend/vercel.json) · [API client](../frontend/src/lib/api.js)
 
-> Render's free web service sleeps after ~15 minutes of inactivity; the first wake-up takes ~20–40 seconds.
+## 3. Check the deployed pair
 
----
+Open Questions and generate a sheet with the sample resume in bank-only mode. This checks the frontend, CORS, parsing and interview preview together. Start a short interview, grant device permissions, finish, open History and replay the recording on the same browser and origin. If the API health check succeeds but the sheet fails, check the built frontend’s API URL and the exact origin allowed by the API.
 
-## 3. Frontend Setup on Vercel
-
-1. Set **Root Directory** to `frontend`, **Framework** to `Vite`, **Build Command** to `npm run build`, **Output Directory** to `dist`.
-2. Add `VITE_API_URL=https://<your-api>.onrender.com` (no trailing slash).
-3. Deploy (`frontend/vercel.json` handles SPA routing).
-4. Copy the live Vercel URL back into Render's `CORS_ORIGINS`.
-
----
-
-## 4. Environment Variable Reference
-
-| Where | Variable | Default / Required | Purpose |
-|---|---|---|---|
-| Backend | `GEMINI_API_KEY` | Recommended (free) | Grounded questions, adaptive follow-ups, grading & STT fallback |
-| Backend | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model ID (auto-fallback if older model returns 404) |
-| Backend | `GROQ_API_KEY` | Optional | Backup LLM (`openai/gpt-oss-120b`) + Whisper audio STT fallback |
-| Backend | `OPENROUTER_API_KEY` | Optional | Tertiary free-model backup LLM |
-| Backend | `EDGE_TTS_VOICE` | `en-US-AriaNeural` | Default neural voice |
-| Backend | `CORS_ORIGINS` | **Required in prod** | Comma-separated allowed frontend origins |
-| Frontend | `VITE_API_URL` | **Required in prod** | Backend base URL (blank locally for Vite proxy) |
+Local browser accounts organize practice data on one device. Before offering a publicly reachable provider-funded API, put server-side access and spending controls in place. [Key handling and deployment boundaries](API_KEYS_AND_STORAGE.md)

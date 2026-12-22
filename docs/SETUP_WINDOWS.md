@@ -1,69 +1,29 @@
-# Beginner Setup Guide (Windows PowerShell)
+# Local setup on Windows
 
-Your machine already has:
-- **Python 3.15.3**
-- **Node.js v26.15.0**
-- **Git 2.56.1**
-
-> **Windows PowerShell tip:** If running `npm` fails with a script execution-policy error, always use **`npm.cmd`** instead of `npm` (or run commands in `cmd.exe`).
-
----
-
-## Step 1: Configure API Keys in `backend/.env`
-
-Copy `backend/.env.example` to `backend/.env` (never commit `.env` to git):
+Install Git, Python 3.12 and a current Node.js 22 release. In PowerShell, clone the project and open its root directory.
 
 ```powershell
-cd backend
-Copy-Item .env.example .env
+git clone https://github.com/priyanshubishtme/interview-mate.git
+cd interview-mate
 ```
 
-All keys are **optional to boot** (the app works in clearly labeled offline demo mode without keys). To unlock live AI questions, natural follow-ups, and deep rubric scoring, add a **free** key:
+Follow the [two-terminal startup commands](../README.md#run-locally). They use the virtual environment’s Python directly, so PowerShell script activation is optional. Keep both terminals open while practising.
 
-| Key | Free Signup Link | Purpose |
-|---|---|---|
-| `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) | Primary LLM (`gemini-2.5-flash`) |
-| `GROQ_API_KEY` *(optional)* | [Groq Console](https://console.groq.com/keys) | Backup LLM + Whisper Turbo fallback STT |
-| `OPENROUTER_API_KEY` *(optional)* | [OpenRouter Keys](https://openrouter.ai/keys) | Tertiary `:free` model fallback |
+## Choose a practice mode
 
-*Text-to-Speech (`edge-tts`) and Face/Pose Tracking (`@mediapipe/tasks-vision`) need **no API key**.*
+- **Bank-only:** Open Research → API Keys and select bank-only practice to use the built-in interview bank. You can run the app without creating an environment file.
+- **Personal keys:** On localhost, enter the desired credentials in Research → API Keys. Sign in first if you want account-scoped history. Refreshing or changing accounts clears the in-memory keys.
+- **Server credentials:** For your own backend, copy `backend/.env.example` to `backend/.env`, enter the provider settings you use, then restart the API. Keep this file out of version control.
 
----
+## Troubleshooting
 
-## Step 2: Start Backend (FastAPI)
+| Symptom | What to check |
+| --- | --- |
+| PowerShell blocks npm.ps1 | Use `npm.cmd` for frontend commands. |
+| Homepage loads but interview setup fails | Open the [API health endpoint](http://127.0.0.1:8000/api/health). Check that the backend is listening on port 8000. |
+| Camera or microphone unavailable | Check site permissions for localhost and the Windows device privacy settings, then retry the device check. |
+| Captions unavailable | Try a supported browser, or use typed input. Typed answers can still receive content feedback. |
+| History looks empty | Use the original browser, frontend origin and local account used to save the session. |
+| Model provider rejects a request | Check the provider status and quota, or switch to bank-only practice. |
 
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-
-Visit `http://127.0.0.1:8000/docs` to test every endpoint interactively.
-
----
-
-## Step 3: Start Frontend (React + Vite)
-
-In a **second** PowerShell window:
-
-```powershell
-cd frontend
-npm.cmd install
-npm.cmd run dev
-```
-
-Open **`http://localhost:5173`** in **Google Chrome** or **Microsoft Edge**.
-
----
-
-## Common Errors & Fixes
-
-| Error | Fix |
-|---|---|
-| `npm.ps1 cannot be loaded` | Use `npm.cmd` instead of `npm` |
-| `Camera/Mic permission denied` | Click the padlock icon next to `localhost:5173` → Allow Camera & Microphone → click **Retry Check** |
-| `Backend unreachable` | Make sure Terminal 1 (`uvicorn app.main:app --reload --port 8000`) is running |
-| `429 RESOURCE_EXHAUSTED` | Wait 60 s for the free-tier per-minute quota to reset, or add `GROQ_API_KEY` as automatic backup |
-| `No live captions in Firefox` | Chrome/Edge have built-in Web Speech API; otherwise use the **Keyboard** typed box or configure `GROQ_API_KEY` for Whisper fallback |
+[Keys and storage](API_KEYS_AND_STORAGE.md) · [Practice scenarios](TEST_QUESTIONS.md)

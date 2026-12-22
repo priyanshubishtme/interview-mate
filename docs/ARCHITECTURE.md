@@ -1,149 +1,56 @@
-# System Architecture & Scalability Principles
+# System architecture and database design
 
-Rehearslyft uses a **local-first, stateless-backend** design so it stays easy for beginners to run while scaling cleanly to new roles, rubrics, charts, and LLM providers.
-
----
-
-## 1. Data-Flow & Privacy Boundary
+The browser runs the interview room and keeps the practice history. FastAPI parses resumes, prepares questions, chooses follow-ups and assembles the report. Local development runs both processes on the same computer. A hosted frontend sends API requests to its configured backend.
 
 ```mermaid
-flowchart LR
-    subgraph Browser["Browser (Local — Video Never Leaves Device)"]
-        UI["React 18 + Vite UI"]
-        CHARTS["Reusable SVG Charts\n(components/charts/*)"]
-        CAM["WebRTC Camera & Mic"]
-        MP["MediaPipe WASM\n(Gaze · Posture · Framing)"]
-        STT_B["Web Speech API\n(Live Captions)"]
-        BUST["Three.js ParticleBust\n(Female / Male + Lip-Sync)"]
-        MIX["Silent Recording AudioContext\n(Mixes AI MP3 + Mic)"]
-        IDB["IndexedDB Vault\n(Max 3 .webm Videos)"]
-        LS["localStorage\n(Profile & Reports)"]
-    end
-
-    subgraph Server["FastAPI Proxy (Stateless · Keys Server-Side)"]
-        API["REST Routes\n(health, resume, interview, speech, settings)"]
-        PARSE["Resume Parser\n(pypdf / python-docx)"]
-        LLM["LLM Fallback Chain\n(Gemini → Groq → OpenRouter)"]
-        SCORE["Zero-Base Scorer\n(Rubric + Formula Math)"]
-        TTS["Edge Neural TTS\n(MP3 + WordBoundary)"]
-    end
-
-    CAM --> MP
-    CAM --> STT_B
-    CAM --> MIX
-    MP -->|"Numeric % only"| UI
-    STT_B -->|"Text transcript"| UI
-    UI --> CHARTS
-    UI -->|"Resume / text / metrics"| API
-    API --> PARSE
-    API --> LLM
-    API --> SCORE
-    API --> TTS
-    TTS -->|"Audio + timestamps"| BUST
-    TTS -->|"Decoded bytes (silent)"| MIX
-    MIX --> IDB
-    UI --> LS
+flowchart TD
+    Resume[Resume and target role] --> UI[React interview studio]
+    Devices[Camera and microphone] --> Capture[Browser capture and MediaPipe]
+    Capture -->|Recording blob| Vault[(IndexedDB sessions)]
+    Capture -->|Events and delivery metrics| UI
+    UI -->|Resume, config, turns and metrics| API[FastAPI]
+    UI -->|Optional answer audio for transcription| API
+    API --> Parser[Resume parser]
+    API --> Bank[Question banks and scoring rubric]
+    API -->|When enabled, prompt data| LLM[Configured model provider]
+    API -->|When enabled, answer audio| STT[Transcription provider]
+    API -->|Interviewer text| TTS[Edge TTS]
+    API -->|Questions, voice playback or final report| UI
+    UI -->|Final session and report| Vault
+    UI -->|Draft, profile and recent reports| Local[(Browser local storage)]
 ```
 
-**Core Invariant:** Webcam frames and `.webm` recordings stay exclusively inside browser memory and `IndexedDB`. No backend endpoint accepts or stores raw video.
+## An interview from setup to replay
 
----
+1. Setup collects a role, format, voice and resume. FastAPI extracts text and returns structured resume details for the candidate to inspect.
+2. The preview and start routes build question plans. The browser carries the interview state and submits turns. The turn handler can ask a follow-up or advance the interview.
+3. The browser processes camera frames, plays the interviewer voice and captures the candidate’s answer. Where supported, browser dictation can use the browser vendor’s speech service. Optional server transcription sends answer audio to FastAPI and a supported provider.
+4. Finish sends the turns and available measurements to the scorer. The report separates answer quality, speech measurements and integrity events. Insufficient evidence can leave a measure unavailable.
+5. The browser saves the report and session locally. History retrieves a session by ID for review and recording playback.
 
-## 2. Scalable Folder Structure
+## Browser database
 
-```text
-interview-mate/
-├── render.yaml                   # One-click Render Docker backend config
-├── backend/
-│   ├── Dockerfile
-│   ├── .env.example
-│   ├── requirements.txt
-│   └── app/
-│       ├── main.py               # FastAPI app, CORS, router registration
-│       ├── config.py             # Dynamic Settings + ENV_PATH + security flags
-│       ├── models.py             # Pydantic schemas (Setup, Turn, Report)
-│       ├── routes/
-│       │   ├── health.py         # GET /api/health
-│       │   ├── resume.py         # POST /api/resume/parse, /parse-text
-│       │   ├── interview.py      # POST /api/interview/preview, /start, /turn, /finish
-│       │   ├── speech.py         # POST /api/tts, /api/stt
-│       │   └── settings.py       # GET /api/settings/keys, POST /api/settings/keys/test
-│       └── services/
-│           ├── llm_client.py     # Pluggable JSON client (Gemini → Groq → OpenRouter)
-│           ├── resume_parser.py  # In-memory PDF/DOCX extraction
-│           ├── question_gen.py   # Grounded planner + 7 role banks
-│           ├── interviewer.py    # Adaptive follow-up controller
-│           ├── scorer.py         # Zero-base rubric + exact formula_breakdown
-│           └── tts_service.py    # edge-tts MP3 + WordBoundary timestamps
-└── frontend/
-    ├── vercel.json
-    └── src/
-        ├── App.jsx               # Flow router (?view=questions|research|history|report|setup|profile)
-        ├── index.css             # Semantic tokens, modular type scale, FAQ CSS
-        ├── components/
-        │   ├── Navbar.jsx        # Compact floating glass pill navigation
-        │   ├── Logo.jsx
-        │   ├── ParticleBust.jsx  # Three.js pixel-lattice bust (Female/Male)
-        │   ├── EdgeCaseBanner.jsx
-        │   └── charts/           # Reusable pure-SVG visualizations (0 extra deps)
-        │       ├── ScoreRing.jsx
-        │       ├── RubricRadarChart.jsx
-        │       ├── TurnTrajectoryChart.jsx
-        │       ├── SignalGauge.jsx
-        │       ├── ArchitectureDiagram.jsx
-        │       └── ResearchDiagrams.jsx
-        ├── lib/                  # Pure logic modules decoupled from UI
-        │   ├── api.js            # Fetch wrapper with timeouts & settings API
-        │   ├── speech.js         # Dual-path audio player (live HTMLAudio + silent mixDest)
-        │   ├── audioMetrics.js   # RMS tracking, WPM, fillers, continuation detection
-        │   ├── vision.js         # MediaPipe FaceLandmarker + brightness checks
-        │   ├── vault.js          # IndexedDB video vault (max 3 local videos)
-        │   ├── profile.js        # Local candidate profile & progress history
-        │   └── storage.js        # Draft setup & report localStorage helpers
-        └── pages/
-            ├── LandingPage.jsx
-            ├── SetupPage.jsx
-            ├── QuestionsPage.jsx
-            ├── DeviceCheckPage.jsx
-            ├── InterviewRoomPage.jsx
-            ├── ReportPage.jsx
-            ├── HistoryPage.jsx
-            ├── ResearchPage.jsx
-            └── ProfilePage.jsx
-```
+The vault uses IndexedDB version 1. Its database name is `interviewmate_vault_v1` for a guest. Local accounts append a colon and normalized account email. The `sessions` object store uses `session_id` as its primary key and has a non-unique index on `created_at`. Turns, the report and the event arrays are embedded in each session record.
 
----
+| Data | Fields or keys | How the app uses it |
+| --- | --- | --- |
+| Session identity | `session_id`, `created_at`, role, company, difficulty, duration | History ordering, lookup and comparison |
+| Interview evidence | `turns`, `detection_log`, `integrity_events`, `report` | Answer review, event timeline and score explanation |
+| Recording | `video_blob`, `video_size_bytes`, `has_video`, recording type and quality | Replay. Saving a recording retains the three most recent videos and clears older blobs while preserving their session records. |
+| Recent reports | Account-scoped `interviewmate_reports_v1` in local storage | Up to ten reports, newest first, deduplicated by session ID |
+| Setup and profile | Account-scoped local storage entries | Resume practice with saved settings and coaching context |
+| Local sign-in | Local storage entry keyed by normalized email | Stores a random salt and password verifier. The active account lives in page memory. |
 
-## 3. Architecture & Scalability Principles
+Clearing site data removes that origin’s history. Export a report or recording you want to keep before clearing it. There is no server database to provision or migrate. [Vault implementation](../frontend/src/lib/vault.js) · [Report and setup storage](../frontend/src/lib/storage.js) · [Account implementation](../frontend/src/lib/account.js)
 
-1. **Pure Domain Separation (`lib/` vs `pages/` vs `components/charts/`)**
-   - Every visual figure (`ScoreRing`, `RubricRadarChart`, `TurnTrajectoryChart`, `SignalGauge`, `ArchitectureDiagram`, `ResearchDiagrams`) is a stateless SVG component taking plain props — zero page-specific side effects and zero heavy chart libraries.
-2. **Throttled Real-Time Loop Isolation**
-   - High-frequency telemetry (`requestAnimationFrame` audio waveforms, WebGL bust rendering, scroll damping) writes directly to DOM/canvas refs or Three.js uniforms instead of triggering React re-renders. React text/state updates are throttled (`250ms` + hysteresis in `DeviceCheckPage`; integer-second checks in `InterviewRoomPage`).
-3. **Dual-Path Reliable Audio**
-   - Live speaker playback uses a pre-unlocked reusable `HTMLAudioElement` (`audioMode` race guard prevents silent failures across autoplay policies).
-   - Recording simultaneously decodes MP3 bytes inside a **separate silent `AudioContext`** feeding `MediaStreamDestination`, so saved `.webm` files capture **both AI voice + candidate mic** without audio routing conflicts.
-4. **Provider-Agnostic AI Adapter**
-   - `llm_client.py` reads live `settings.*` dynamically on every call, using per-request local keys or server credentials for zero-downtime fallback (`Gemini → Groq → OpenRouter → offline_fallback`).
-5. **Security by Default for Key Management**
-   - `GET /api/settings/keys` returns **masked hints only** (`••••abcd`).
-6. **Zero-Base Honesty Contract**
-   - Missing signals return `measured: false` with an `unmeasured_reason` rather than guessed numbers.
+## API boundaries and source map
 
----
+| Responsibility | Source |
+| --- | --- |
+| Screen navigation, setup and in-progress state | [App.jsx](../frontend/src/App.jsx) and [pages](../frontend/src/pages/) |
+| Capture, speech, persistence and request headers | [Browser libraries](../frontend/src/lib/) |
+| Health, questions, resume parsing, interview turns, speech and key status | [FastAPI routes](../backend/app/routes/) |
+| Parser, model adapters, question planning and scoring | [Backend services](../backend/app/services/) |
+| Request and response schemas | [Pydantic models](../backend/app/models.py) |
 
-## 4. API Reference
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/health` | Latency check, active LLM providers, TTS voice, STT fallback flag |
-| `GET` | `/api/settings/keys` | Masked provider key status + env writability |
-| `POST` | `/api/settings/keys/test` | Real minimal JSON ping to verify configured LLM key & latency |
-| `POST` | `/api/resume/parse` | Parse uploaded PDF/DOCX in memory |
-| `POST` | `/api/resume/parse-text` | Parse pasted resume text |
-| `POST` | `/api/interview/preview` | Generate study questions for the standalone Questions Prep page |
-| `POST` | `/api/interview/start` | Initialize session & grounded question plan |
-| `POST` | `/api/interview/turn` | Decide adaptive follow-up or advance to next question |
-| `POST` | `/api/interview/finish` | Compute zero-base rubric scores, verdicts, and formula math |
-| `POST` | `/api/tts` | Synthesize Edge neural voice MP3 + `WordBoundary` timestamps |
-| `POST` | `/api/stt` | Optional server audio transcription fallback (Gemini / Groq Whisper) |
+In local personal-key mode the page holds credentials in memory and includes the appropriate credentials on eligible requests to the local API. The backend calls the selected provider. Hosted deployments use backend environment settings. Key status exposes configuration state. Camera frames and saved video stay in the browser. [Key lifecycle](API_KEYS_AND_STORAGE.md) · [Interactive endpoint schemas when running locally](http://127.0.0.1:8000/docs)

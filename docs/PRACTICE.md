@@ -17,7 +17,7 @@ Use the [Tech Interview Handbook on GitHub](https://github.com/yangshun/tech-int
 
 ## More practice
 
-Use [TCS iON Cognitive](https://www.tcsion.com/hub/national-qualifier-test/cognitive-ability/) and [IndiaBIX percentages](https://www.indiabix.com/aptitude/percentage/017001) alongside the twelve interactive aptitude exercises. Check units before attempting speed calculations. For logical reasoning, try to disprove each conclusion with a counterexample.
+Use [TCS iON Cognitive](https://www.tcsion.com/hub/national-qualifier-test/cognitive-ability/) and [IndiaBIX percentages](https://www.indiabix.com/aptitude/percentage/017001) alongside the 60 interactive aptitude exercises. Check units before attempting speed calculations. For logical reasoning, try to disprove each conclusion with a counterexample.
 
 Read the [Infosys sample problems](https://www.infosys.com/careers/hackwithinfy/2026/sample-questions_hwi.pdf), [Accenture skills tips](https://www.accenture.com/sa-en/blogs/blogs-careers/getting-ready-for-the-skills-interview), [Amazon software topics](https://www.amazon.jobs/content/en-gb/how-we-hire/interview-prep/software-development-topics) and [Microsoft technical interview guidance](https://careers.microsoft.com/v2/global/en/hiring-tips/technical-interviewing). Practice exercises are original and do not guarantee any particular employer question.
 
