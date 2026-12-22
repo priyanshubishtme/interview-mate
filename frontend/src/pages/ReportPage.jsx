@@ -1,4 +1,3 @@
-import { accountKey } from '../lib/account';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -75,6 +74,7 @@ export default function ReportPage({
   const setPage = (name) => onPage(name.toLowerCase());
   const [showMethod, setShowMethod] = useState(false);
   const [qaFilter, setQaFilter] = useState('all'); // 'all' | 'needs_work' | 'strong'
+  const [copyError, setCopyError] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const savedReports = useMemo(() => loadReports(), [activeReport?.session_id]);
 
@@ -90,9 +90,30 @@ export default function ReportPage({
     const dims = activeReport.dimensions || {};
     const lines = [
       `# Rehearse Lift Report — ${activeReport.role} (${activeReport.difficulty})`,
-      `Overall: **${activeReport.overall_score ?? 'Unmeasured'}/100** | Duration: ${formatDuration(activeReport.total_duration_sec)}`,
+      `Overall: **${activeReport.overall_score == null ? 'Insufficient answers' : activeReport.overall_score + '/100'}** | Duration: ${formatDuration(activeReport.total_duration_sec)}`,
       '',
       activeReport.overall_summary || '',
+      ...summaryCards(activeReport).map(([heading, body]) => heading + ' — ' + body),
+      ...(activeReport.question_reviews || []).map(
+        (q, i) =>
+          'Q' +
+          (i + 1) +
+          ' · ' +
+          q.question_text +
+          ' — ' +
+          q.answer_snippet +
+          ' (' +
+          q.score +
+          '/100) ' +
+          q.evidence_note +
+          ' Try: ' +
+          q.one_fix +
+          ' Example: ' +
+          answerExample(q),
+      ),
+      ...(activeReport.integrity_events || []).map(
+        (e) => formatDuration(e.time_sec) + ' · ' + e.detail,
+      ),
       '',
       '## Dimensions',
       ...['technical_depth', 'relevance', 'confidence', 'body_language']
@@ -105,10 +126,11 @@ export default function ReportPage({
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
+      setCopyError(false);
       setCopiedSummary(true);
       setTimeout(() => setCopiedSummary(false), 2000);
     } catch {
-      // ignore clipboard errors
+      setCopyError(true);
     }
   };
 
@@ -127,9 +149,9 @@ export default function ReportPage({
 
   if (!activeReport) {
     return (
-      <main className="qt-page qt-page-report overflow-x-clip px-5 pb-24 pt-28">
+      <main className="qt-page qt-page-report px-5 pb-12 pt-6">
         <div className="film-grain pointer-events-none fixed inset-0" />
-        <div className="relative z-10 mx-auto max-w-5xl">
+        <div className="relative z-10 mx-auto max-w-6xl">
           <span className="qt-chip">
             <Sparkles size={12} className="text-[var(--data-secondary)]" aria-hidden="true" />
             Coaching Debrief
@@ -172,7 +194,7 @@ export default function ReportPage({
                         </p>
                       </div>
                       <span className="text-[1.125rem] font-medium tabular-nums text-white">
-                        {item.overall_score ?? '—'}/100
+                        {item.overall_score == null ? 'Not scored' : item.overall_score + '/100'}
                       </span>
                     </button>
                   </li>
@@ -205,7 +227,7 @@ export default function ReportPage({
   const hasViolations = (integritySummary.total_violations || 0) > 0;
 
   return (
-    <main className="qt-page qt-page-report overflow-x-clip px-5 pb-24 pt-28 print:bg-white print:pt-6 print:text-black">
+    <main className="qt-page qt-page-report px-5 pb-12 pt-6 print:bg-white print:pt-6 print:text-black">
       <div className="film-grain pointer-events-none fixed inset-0 print:hidden" />
 
       {justFinished && (
@@ -220,7 +242,9 @@ export default function ReportPage({
               <div>
                 <p className="qt-caption">Session complete</p>
                 <h2 id="report-done-title" className="qt-h2 mt-1">
-                  Your debrief is ready
+                  {activeReport.overall_score == null
+                    ? 'Not enough answers for a score'
+                    : 'Your debrief is ready'}
                 </h2>
               </div>
               <button
@@ -236,9 +260,10 @@ export default function ReportPage({
               <ScoreRing score={activeReport.overall_score} size={132} />
             </div>
             <p className="qt-caption text-center text-[var(--text-secondary)]">
-              {savedWithVideo
-                ? 'AI + mic video saved privately in IndexedDB.'
-                : 'Transcript and report saved privately in your browser.'}
+              {activeReport.storage_warning ||
+                (savedWithVideo
+                  ? 'AI + mic video saved privately in IndexedDB.'
+                  : 'Transcript and report saved privately in your browser.')}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <button type="button" onClick={onDismissPopup} className="qt-btn-primary flex-1">
@@ -265,6 +290,7 @@ export default function ReportPage({
                   {activeReport.provider || 'offline_fallback'}
                 </span>
               </div>
+              {activeReport.storage_warning && <p role="alert">{activeReport.storage_warning}</p>}
               <h1 className="qt-display print:text-black">
                 <span className="text-white">Interview report</span>{' '}
               </h1>
@@ -273,7 +299,7 @@ export default function ReportPage({
               </p>
             </div>
 
-            <div className="shrink-0">
+            <div className="lg:shrink-0">
               <ScoreRing
                 score={activeReport.overall_score}
                 size={126}
@@ -338,7 +364,7 @@ export default function ReportPage({
                 <Printer size={14} aria-hidden="true" /> PDF
               </button>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               <span
                 className={`inline-flex items-center gap-1.5 text-[12px] ${hasViolations ? 'text-[var(--status-danger)]' : 'text-[var(--status-success)]'}`}
               >
@@ -359,6 +385,9 @@ export default function ReportPage({
             </div>
           </div>
 
+          {copyError && (
+            <p role="alert">Clipboard access is blocked. Use PDF or JSON to save this report.</p>
+          )}
           {showMethod && (
             <p className="qt-caption mt-3 border-l-2 border-[var(--data-secondary)] pl-3 text-[var(--text-secondary)]">
               {activeReport.scoring_method === 'content_v2'
@@ -376,7 +405,13 @@ export default function ReportPage({
                   key={i}
                   className="qt-caption flex justify-between gap-4 text-[var(--status-danger)]"
                 >
-                  <span>{ev.detail}</span>
+                  <span>
+                    {ev.detail}
+                    <span className="block mt-1 text-white/70">
+                      {eventAdvice[ev.type] ||
+                        'Check the recording around this time. This event has no score penalty.'}
+                    </span>
+                  </span>
                   <span className="shrink-0 tabular-nums">{formatDuration(ev.time_sec)}</span>
                 </li>
               ))}
@@ -400,6 +435,14 @@ export default function ReportPage({
           ))}
         </nav>
         <div className={page === 'Overview' ? 'space-y-6' : 'hidden print:block'}>
+          <section className="grid gap-4 md:grid-cols-2">
+            {summaryCards(activeReport).map(([title, text]) => (
+              <article key={title} className="qt-panel">
+                <h2 className="text-[#cba6e8] mb-2">{title}</h2>
+                <p className="qt-body">{text}</p>
+              </article>
+            ))}
+          </section>
           <section
             className="grid gap-5 lg:grid-cols-12"
             aria-label="Visual score charts and signal gauges"
@@ -475,7 +518,25 @@ export default function ReportPage({
           />
         </div>
         <div className={page === 'Delivery' ? '' : 'hidden print:block'}>
-          <Reflection key={activeReport.session_id} report={activeReport} />
+          <section className="grid gap-5 md:grid-cols-2">
+            {[dimensions.confidence, dimensions.body_language].filter(Boolean).map((d) => (
+              <article className="qt-panel space-y-4" key={d.label}>
+                <h2 className="qt-h2">{d.label}</h2>
+                <p className="text-2xl text-[#e1f534]">
+                  {d.measured ? d.score + '/100' : 'Not scored'}
+                </p>
+                <p className="qt-body">{d.measured ? d.why_it_mattered : d.unmeasured_reason}</p>
+                {d.evidence?.map((e) => (
+                  <p key={e}>{e}</p>
+                ))}
+                <p className="text-[#cba6e8]">{d.one_fix}</p>
+              </article>
+            ))}
+            <p className="qt-caption md:col-span-2">
+              Delivery and framing are coaching signals. They cannot establish confidence,
+              personality or honesty and carry no weight in the answer score.
+            </p>
+          </section>
         </div>
         <div className={page === 'Scoring' ? '' : 'hidden print:block'}>
           <section aria-labelledby="score-breakdown-heading">
@@ -537,7 +598,7 @@ export default function ReportPage({
                         <div
                           className="h-full rounded-full transition-all duration-700"
                           style={{
-                            width: measured ? `${Math.max(4, d.score)}%` : '0%',
+                            width: measured ? `${d.score}%` : '0%',
                             backgroundColor: dBand.bar,
                           }}
                         />
@@ -650,7 +711,7 @@ export default function ReportPage({
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 rounded-[9px] border border-white/10 bg-black/35 p-1 text-[12px] print:hidden">
+              <div className="flex flex-wrap items-center gap-1.5 rounded-[9px] border border-white/10 bg-black/35 p-1 text-[12px] print:hidden">
                 {[
                   ['all', `All (${reviews.length})`],
                   [
@@ -787,6 +848,9 @@ export default function ReportPage({
                                 {q.reference_answer || q.ideal_answer_hint}
                               </p>
                             )}
+                            {answerExample(q) !== (q.reference_answer || q.ideal_answer_hint) && (
+                              <p className="qt-body">Try saying · {answerExample(q)}</p>
+                            )}
                             {(q.one_fix || q.improvement) && (
                               <p className="qt-caption text-white">
                                 Improve next:{' '}
@@ -809,57 +873,63 @@ export default function ReportPage({
   );
 }
 
-function Reflection({ report }) {
-  const key = accountKey('reflection_' + report.session_id);
-  const [values, setValues] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key)) || {};
-    } catch {
-      return {};
-    }
-  });
-  const [error, setError] = useState(false);
-  return (
-    <section className="qt-panel space-y-4 p-6">
-      <h2 className="qt-h2">Confidence and clarity check</h2>
-      <p className="qt-body">
-        Replay one answer in History. Can you hear the main point on the first listen? Mark words
-        you had to replay. Record the same answer again using shorter sentences and a pause before
-        the result.
-      </p>
-      <p className="qt-caption">
-        Your own ratings · 1 low to 5 high · excluded from the score. Pace and camera movement
-        cannot establish personality, confidence or pronunciation.
-      </p>
-      <div className="flex flex-wrap items-center gap-4">
-        {report.confidence_before && <span>Before practice · {report.confidence_before}/5</span>}
-        {['Confidence now', 'Speech clarity'].map((label) => (
-          <label key={label}>
-            {label}
-            <select
-              className="qt-input mt-2"
-              value={values[label] || ''}
-              onChange={(e) => {
-                const next = { ...values, [label]: e.target.value };
-                setValues(next);
-                try {
-                  localStorage.setItem(key, JSON.stringify(next));
-                } catch {
-                  setError(true);
-                }
-              }}
-            >
-              <option value="">Rate yourself</option>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
-          </label>
-        ))}
-      </div>
-      {error && <p>Storage unavailable. Your ratings will reset when you leave.</p>}
-    </section>
-  );
+const eventAdvice = {
+  face_lost:
+    'No face was detected for over 2.5 seconds. Check lighting, obstructions and camera position.',
+  multiple_faces:
+    'The camera model detected multiple faces in consecutive samples. Check for people or faces on screens behind you.',
+  possible_phone:
+    'A phone-like object appeared repeatedly. Check the frame for a device or a similar object. The detector cannot tell how it was used.',
+  tab_hidden: 'The browser reported a hidden page. Switching tabs or minimizing can cause this.',
+  window_blur:
+    'Another window or a browser dialog may have taken focus. This does not establish a tab switch.',
+  audio_without_mouth_motion:
+    'The mic picked up sound while mouth movement was unclear. Check room noise and camera angle. This cannot identify a speaker.',
+};
+function answerExample(q) {
+  const prompt = q.question_text || '';
+  const outline = q.reference_answer || q.ideal_answer_hint;
+  if (/second highest distinct salary/i.test(prompt))
+    return 'I would select MAX(salary) below the maximum salary. With 90, 90 and 80 this returns 80, since both 90s are excluded. If every salary is equal the result is NULL.';
+  if (/inner join|left join/i.test(prompt))
+    return 'I would join customers to orders on customer ID. An inner join loses customers with no orders. A left join keeps them with NULL order fields, which I would verify with a customer who has never ordered.';
+  if (/background|introduce yourself|tell me about yourself/i.test(prompt))
+    return 'I work on [your specialty]. In [project], I owned [specific change]. I chose it because [constraint] and checked the result with [test]. That relates to this role through [requirement].';
+  if (/tell me about a time|describe a time|disagreement/i.test(prompt))
+    return 'When [specific event] happened, I was responsible for [goal]. I chose [action] because [reason]. We observed [outcome]. Next time I would [lesson].';
+  if (outline) return outline;
+  return 'I would start with [approach] because [constraint]. For example, [input] should produce [output]. I would verify this using [test].';
+}
+function summaryCards(report) {
+  const rows = [...(report.question_reviews || [])].sort((a, b) => b.score - a.score);
+  if (!rows.length) return [['Next step', 'Answer two questions before ending the next session.']];
+  const best = rows[0],
+    weak = rows.at(-1);
+  const matched = best.matched_keywords?.slice(0, 4).join(', ');
+  const quote = (q) => '“' + (q.answer_snippet || 'No transcript').slice(0, 165) + '”';
+  const example = answerExample(weak);
+  return [
+    [
+      matched ? 'Strength · ' + formatDuration(best.timestamp_sec) : 'Evidence to build on',
+      quote(best) +
+        (matched
+          ? ' Covered ' + matched + '.'
+          : ' No expected terms were matched. Try naming the method you used.'),
+    ],
+    [
+      'Gap · ' + formatDuration(weak.timestamp_sec),
+      weak.question_text +
+        ' ' +
+        (weak.missing_keywords?.length
+          ? 'Explain ' + weak.missing_keywords.slice(0, 4).join(', ') + '.'
+          : weak.evidence_note || 'Review the reasoning behind your decision.'),
+    ],
+    [
+      'Example answer or outline',
+      example || 'State your decision, why it fit the constraint and how you verified it.',
+    ],
+    ['Next attempt', weak.one_fix || 'Try the same answer again with one verifiable result.'],
+  ];
 }
 
 function TurnSignals({ reviews, onAnswer }) {

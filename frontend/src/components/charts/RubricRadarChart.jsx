@@ -139,10 +139,10 @@ export default function RubricRadarChart({ dimensions = {} }) {
         {/* Dots & Labels */}
         {axes.map((a) => {
           const [dx, dy] = pt(a.animatedVal, a.angleDeg);
-          const [lx, ly] = pt(124, a.angleDeg);
+          const [lx, ly] = pt(100, a.angleDeg);
           const anchor = a.angleDeg === 0 ? 'start' : a.angleDeg === 180 ? 'end' : 'middle';
-          const textX = a.angleDeg === 0 ? lx - 12 : a.angleDeg === 180 ? lx + 12 : lx;
-          const textY = a.angleDeg === -90 ? ly + 4 : a.angleDeg === 90 ? ly + 4 : ly;
+          const textX = a.angleDeg === 0 ? lx + 11 : a.angleDeg === 180 ? lx - 11 : lx;
+          const textY = a.angleDeg === -90 ? ly - 22 : a.angleDeg === 90 ? ly + 22 : ly;
           return (
             <g key={a.key}>
               {a.measured ? (

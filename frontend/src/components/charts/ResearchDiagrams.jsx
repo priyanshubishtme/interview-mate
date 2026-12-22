@@ -11,7 +11,9 @@ export default function ResearchFigure({ articleId }) {
         <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#CBA6E8]">
           Conceptual Figure
         </span>
-        <span className="text-[11px] text-[#9A97A6]">Mechanism summary (not raw trial data)</span>
+        <span className="text-[11px] text-[#9A97A6]">
+          Practice illustration · no study data plotted
+        </span>
       </div>
 
       {articleId === 'mach-2013' && (
@@ -96,70 +98,20 @@ export default function ResearchFigure({ articleId }) {
       )}
 
       {articleId === 'roediger-2006' && (
-        <svg
-          viewBox="0 0 640 190"
-          className="w-full"
-          role="img"
-          aria-label="Conceptual retention curve comparing active retrieval versus passive re-reading"
-        >
-          <line x1="60" y1="150" x2="590" y2="150" stroke="rgba(255,255,255,0.22)" />
-          <line x1="60" y1="24" x2="60" y2="150" stroke="rgba(255,255,255,0.22)" />
-          <text x="325" y="176" textAnchor="middle" fontSize="11" fill="#9A97A6">
-            Time after study session (immediate → days later)
-          </text>
-          <text
-            x="20"
-            y="92"
-            transform="rotate(-90 20 92)"
-            textAnchor="middle"
-            fontSize="11"
-            fill="#9A97A6"
-          >
-            Recall strength
-          </text>
-
-          {/* Passive re-reading */}
-          <path
-            d="M 75 40 C 190 48, 300 96, 575 130"
-            fill="none"
-            stroke="#9A97A6"
-            strokeWidth="2.4"
-            strokeDasharray="6 5"
-          />
-          <text x="572" y="120" textAnchor="end" fontSize="11.5" fill="#9A97A6">
-            Passive re-reading
-          </text>
-
-          {/* Active spoken retrieval */}
-          <path
-            d="M 75 56 C 185 52, 320 62, 575 74"
-            fill="none"
-            stroke="#E1F534"
-            strokeWidth="2.8"
-          />
-          <text x="572" y="62" textAnchor="end" fontSize="11.5" fontWeight="500" fill="#E1F534">
-            Active spoken retrieval
-          </text>
-
-          <circle cx="96" cy="43" r="4" fill="#9A97A6" />
-          <text x="108" y="34" fontSize="10" fill="#C8C6D2">
-            Illusion of fluency early on
-          </text>
-          <line
-            x1="465"
-            y1="70"
-            x2="465"
-            y2="117"
-            stroke="#5FD6A8"
-            strokeWidth="1.5"
-            strokeDasharray="3 3"
-          />
-          <text x="457" y="99" textAnchor="end" fontSize="10.5" fill="#5FD6A8">
-            Testing advantage
-          </text>
-        </svg>
+        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            'Study one example',
+            'Close your notes',
+            'Explain from memory',
+            'Check and retry later',
+          ].map((item, i) => (
+            <li key={item} className="p-4 border rounded-xl border-white/10 bg-white/5">
+              <span className="block font-mono text-[#e1f534] mb-2">0{i + 1}</span>
+              {item}
+            </li>
+          ))}
+        </ol>
       )}
-
       {articleId === 'ericsson-1993' && (
         <svg
           viewBox="0 0 640 165"
@@ -212,45 +164,20 @@ export default function ResearchFigure({ articleId }) {
       )}
 
       {articleId === 'mccarthy-2004' && (
-        <svg
-          viewBox="0 0 640 190"
-          className="w-full"
-          role="img"
-          aria-label="Conceptual inverted-U relationship between arousal and verbal fluency"
-        >
-          <line x1="60" y1="150" x2="590" y2="150" stroke="rgba(255,255,255,0.22)" />
-          <line x1="60" y1="24" x2="60" y2="150" stroke="rgba(255,255,255,0.22)" />
-          {/* Optimal zone highlight */}
-          <rect x="245" y="28" width="160" height="122" fill="#5FD6A8" fillOpacity="0.09" />
-          <text x="325" y="46" textAnchor="middle" fontSize="11" fontWeight="500" fill="#5FD6A8">
-            Calm focus zone
-          </text>
-
-          <path d="M 85 136 Q 325 -16 565 136" fill="none" stroke="#CBA6E8" strokeWidth="2.8" />
-          <circle cx="325" cy="60" r="5" fill="#E1F534" />
-          <circle cx="485" cy="95" r="5" fill="#FF8A9B" />
-          <text x="485" y="83" textAnchor="middle" fontSize="10.5" fill="#FF8A9B">
-            High anxiety
-          </text>
-          <text x="485" y="114" textAnchor="middle" fontSize="9.5" fill="#9A97A6">
-            (190 WPM / blanks)
-          </text>
-          <text x="325" y="176" textAnchor="middle" fontSize="11" fill="#9A97A6">
-            Interview arousal / evaluation pressure
-          </text>
-          <text
-            x="20"
-            y="90"
-            transform="rotate(-90 20 90)"
-            textAnchor="middle"
-            fontSize="11"
-            fill="#9A97A6"
-          >
-            Verbal fluency
-          </text>
-        </svg>
+        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            'Notice a pause',
+            'Replay the prompt',
+            'Check audio and context',
+            'Practise a clarification',
+          ].map((item, i) => (
+            <li key={item} className="p-4 border rounded-xl border-white/10 bg-white/5">
+              <span className="block font-mono text-[#e1f534] mb-2">0{i + 1}</span>
+              {item}
+            </li>
+          ))}
+        </ol>
       )}
-
       {articleId === 'bandura-1977' && (
         <svg
           viewBox="0 0 640 164"

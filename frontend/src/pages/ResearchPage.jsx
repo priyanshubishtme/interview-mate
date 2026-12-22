@@ -25,138 +25,131 @@ const RESEARCH_ARTICLES = [
     id: 'mach-2013',
     num: '01',
     tag: 'Automated Coaching',
-    readTime: '3 min read',
+    readTime: '2 min read',
     authors: 'Hoque, M. E. et al. (2013) · MIT Media Lab',
     title: 'MACH: My Automated Conversation coacH',
-    venue: 'ACM UbiComp ’13, pp. 697–706',
-    doi: 'https://doi.org/10.1145/2493432.2493502',
-    summary:
-      'In a randomized study of 90 students, practicing with a 3D virtual interviewer plus post-session visual analytics improved counselor-rated interview performance.',
+    venue: 'ACM UbiComp 2013',
+    doi: 'https://www.media.mit.edu/publications/mach-my-automated-conversation-coach/',
+    summary: 'How to turn a replay into useful feedback',
     whyItWorks: [
-      'Most candidates rely on vague impressions after practice instead of concrete timing, posture, and phrasing data.',
-      'MIT Media Lab showed that pairing an automated 3D interviewer with objective post-call analytics (pace, fillers, expressions, head nods) led to higher ratings from career counselors than standard prep alone.',
-      'Timestamped visual feedback turns fuzzy anxiety into one actionable adjustment per session.',
+      'The MACH project explored a virtual conversation partner that could respond to a speaker and display feedback after practice. Its designers studied interview rehearsal. The study concerned their own system, participants and evaluation procedure. It does not validate a Rehearse Lift score.',
+      'Consider the answer “We made the page faster.” A replay can reveal whether the listener ever heard who made the change or how it was checked. A speech-rate graph cannot answer either question. First listen for the claim, then use the transcript to locate the evidence.',
+      'Listen to the first sentence without watching the video. If it gives the context but hides the decision, start the next take with the decision. Compare the two versions using the same prompt and check that the reason still makes sense.',
     ],
     howWeUseIt: [
-      'A full-screen 3D pixel interviewer speaks aloud with WordBoundary lip-sync and stays attentive while listening.',
-      'MediaPipe WASM computes gaze, posture, and framing locally inside your browser — zero video uploaded.',
-      'Report & History link each metric to exact questions and one concrete next fix.',
+      'Open a saved recording in History and find one project answer.',
+      'Use the timestamps to compare the words with the audio. Correct any mistaken transcription before judging yourself.',
     ],
     takeaway:
-      'Replay 60 seconds of one saved session and focus on a single habit (e.g., silent pause instead of “um”) before retrying.',
+      'Try “I cached the dashboard query because it ran on every refresh.” Follow with the measurement you actually made.',
   },
   {
     id: 'roediger-2006',
     num: '02',
     tag: 'Retrieval Practice',
-    readTime: '3 min read',
+    readTime: '2 min read',
     authors: 'Roediger, H. L., & Karpicke, J. D. (2006)',
     title: 'Test-Enhanced Learning: Taking Memory Tests Improves Long-Term Retention',
     venue: 'Psychological Science, 17(3), 249–255',
     doi: 'https://doi.org/10.1111/j.1467-9280.2006.01693.x',
-    summary:
-      'Actively recalling ideas from memory outperforms passive re-reading, avoiding the illusion of competence created by familiar notes.',
+    summary: 'Why closing your notes can expose a gap',
     whyItWorks: [
-      'Silently re-reading your resume creates familiarity, which feels like mastery even when spoken recall breaks down under follow-up questions.',
-      'Roediger and Karpicke demonstrated that practice testing produced stronger delayed retention than spending equal time re-studying passages.',
-      'Spoken retrieval strengthens the exact pathway used inside real technical interviews.',
+      'Roediger and Karpicke compared studying passages again with trying to recall them. On delayed tests, prior retrieval benefited recall. The result was about memory for the studied material. It does not say that reciting a prepared script improves hiring outcomes.',
+      'Try explaining a left join without a query in front of you. Could you describe the output when a customer has no orders? If that case is missing, look it up and then close the reference before explaining it again.',
+      'Change the example on your next attempt. Use departments without employees instead of customers without orders. Being able to explain which rows survive the join is more informative than remembering the exact words of the first explanation.',
     ],
     howWeUseIt: [
-      'In live practice you hear one question at a time. You can also type an answer if dictation fails.',
-      'Question Prep lives in its own separate page (?view=questions) so live calls remain unspoiled.',
-      'Smart follow-ups push you to retrieve trade-offs and measurable outcomes on the fly.',
+      'Start in Question prep, write down a prompt and close the answer outline.',
+      'Give the answer aloud, check it against a worked example and repeat later with changed inputs.',
     ],
     takeaway:
-      'Skim tricky concepts inside Questions, close it, then take the live mock call cold to test real spoken recall.',
+      'Tomorrow, draw two tiny tables from memory and predict the result before running the query.',
   },
   {
     id: 'ericsson-1993',
     num: '03',
     tag: 'Deliberate Practice',
-    readTime: '4 min read',
+    readTime: '2 min read',
     authors: 'Ericsson, K. A., Krampe, R. T., & Tesch-Römer, C. (1993)',
     title: 'The Role of Deliberate Practice in the Acquisition of Expert Performance',
     venue: 'Psychological Review, 100(3), 363–406',
     doi: 'https://doi.org/10.1037/0033-295X.100.3.363',
-    summary:
-      'Durable skill growth comes from goal-directed repetition paired with immediate diagnostic feedback targeting the weakest sub-skill.',
+    summary: 'Make each rehearsal test one skill',
     whyItWorks: [
-      'Repeating ten unmeasured mock calls locks in the same vague answers instead of sharpening weak areas.',
-      'Deliberate practice splits performance into observable sub-skills, gives honest diagnostic feedback immediately after each rep, and targets gaps directly.',
+      'Ericsson, Krampe and Tesch-Römer described practice organized specifically to improve performance. Their research on expertise did not establish a universal number of hours for mastering interviews. A practical adaptation is to isolate one difficult step and get informative feedback about that step.',
+      'Suppose you can implement a sliding window but struggle to explain why it works. Repeating the entire interview spends most of your time on unrelated tasks. Instead, trace one input aloud, pointing out the condition that stays true after each update.',
+      'Use a second input that challenges the condition. For example, if your approach relies on a sum increasing when you extend a window, try adding a negative number. A useful improvement is naming the assumption before the interviewer has to ask.',
     ],
     howWeUseIt: [
-      'Zero-base grading starts every turn at 0/100 and rewards concrete mechanisms, reasoning, and verified concepts.',
-      'Each review tags Matched vs. Missing expected keywords clearly so gaps are obvious at a glance.',
-      'Candidate Profile tracks recurring missed concepts across sessions so you drill what matters most.',
+      'Choose a missed concept in Answers. Identify the exact sentence where the reasoning jumped ahead.',
+      'Repeat the explanation and test it with an edge case. Check the reasoning independently of the score.',
     ],
     takeaway:
-      'Before your next call, open Profile and explain your top 3 recurring missed concepts aloud in one crisp sentence each.',
+      'Finish with the sentence “This works because …” and name one condition under which it would fail.',
   },
   {
     id: 'mccarthy-2004',
     num: '04',
     tag: 'Interview Anxiety',
-    readTime: '3 min read',
+    readTime: '2 min read',
     authors: 'McCarthy, J. M., & Goffin, R. D. (2004)',
     title: 'Measuring Job Interview Anxiety: Beyond Weak Knees and Sweaty Palms',
     venue: 'Personnel Psychology, 57(3), 607–637',
     doi: 'https://doi.org/10.1111/j.1744-6570.2004.00002.x',
-    summary:
-      'Interview anxiety spans communication, appearance, social, performance, and behavioral dimensions, directly affecting verbal fluency under scrutiny.',
+    summary: 'When an answer stalls, identify the obstacle',
     whyItWorks: [
-      'Strong engineers still blank out or rush above 190 WPM when evaluation pressure saturates working memory.',
-      'Breaking anxiety into concrete observable factors helps candidates rehearse in a calm environment before real stakes arrive.',
+      'McCarthy and Goffin investigated interview anxiety using a multidimensional questionnaire. Concerns about appearance, communication, interaction, performance and behaviour can be different experiences. A camera frame or speaking speed cannot tell us which concern a person has.',
+      'Imagine a long pause after a system-design question. The speaker might be organizing requirements, waiting for audio, translating a term or feeling uncertain. Those explanations call for different responses. Review the actual recording before deciding what to practise.',
+      'For an unclear prompt, ask “Should I optimize for the number of reads or for write latency?” For a missing fact, say “I have not used that feature. I would check its failure behaviour with a small test.” This lets the interviewer hear your reasoning without inventing an answer.',
     ],
     howWeUseIt: [
-      'Zero video uploads: webcam processing stays in browser RAM, removing the discomfort of storing video on remote servers.',
-      'Observable signal framing: reports never diagnose personality, honesty, or emotion — only pace, fillers, framing, and concept coverage.',
+      'Compare a pause with the surrounding transcript. Treat device issues separately from answer quality.',
+      'Try a short warm-up. Rehearse a clarification, a known fact and a way to verify what is uncertain.',
     ],
-    takeaway:
-      'Start with a 5-minute Junior warm-up purely to normalize hearing your voice aloud before tackling a 20-minute Senior loop.',
+    takeaway: 'Practise asking for a moment to think, then state your first assumption aloud.',
   },
   {
     id: 'bandura-1977',
     num: '05',
     tag: 'Confidence & Mastery',
-    readTime: '3 min read',
+    readTime: '2 min read',
     authors: 'Bandura, A. (1977)',
     title: 'Self-Efficacy: Toward a Unifying Theory of Behavioral Change',
     venue: 'Psychological Review, 84(2), 191–215',
     doi: 'https://doi.org/10.1037/0033-295X.84.2.191',
-    summary:
-      'Mastery experiences — successfully completing realistic, progressively harder tasks — are the most durable source of confidence.',
+    summary: 'Build confidence around a specific task',
     whyItWorks: [
-      'Empty affirmations collapse during a hard follow-up question. Grounded confidence comes from proof that you have navigated realistic pressure.',
-      'Bandura places direct mastery experiences at the top of the drivers of self-efficacy.',
+      'Bandura described self-efficacy as a belief about being able to carry out a task. The paper discusses experience, observation, encouragement and physical reactions as possible sources of that belief. A technical score is not a direct measurement of it.',
+      'Replace “I need to be confident” with a task you can check, such as “I can explain one difficult decision from my project without reading notes.” Try a familiar question first. Then ask a follow-up that changes one constraint.',
+      'If the second attempt breaks down, find the missing step. Perhaps the first answer named the tool but never compared an alternative. Rehearse just that comparison and revisit the question on a different day. A lower score on a harder prompt need not mean you learned less.',
     ],
     howWeUseIt: [
-      'Difficulty ladder: progress cleanly from 5-min Junior warm-ups to 10-min Mid and 20-min Senior interviews.',
-      'History & Profile plot your real score progression chart so growth is tangible across sessions.',
+      'Use the same role and difficulty for comparisons in History.',
+      'Raise one constraint at a time, such as a tighter deadline or a larger input, while keeping the central project the same.',
     ],
-    takeaway:
-      'Complete 3 short sessions across a week and watch your pace, filler rate, and concept coverage climb together.',
+    takeaway: 'Write down one thing you can now explain and the next follow-up you want to handle.',
   },
   {
     id: 'zero-base-engine',
     num: '06',
     tag: 'System Transparency',
-    readTime: '3 min read',
+    readTime: '2 min read',
     authors: 'Rehearse Lift Engineering Notes',
-    title: 'How Zero-Base Scoring & the Dual AI Brain Work',
+    title: 'Inside the Rehearse Lift scoring rubric',
     venue: 'Open-Source Architecture',
     doi: null,
-    summary:
-      'How Rehearse Lift avoids inflated scores, handles missing API keys gracefully, and routes live LLMs with transparent fallback layers.',
+    summary: 'What the score can and cannot tell you',
     whyItWorks: [
-      'A transcript can include the expected words while the underlying claim is wrong.',
-      'Review reasoning against the example and test the claim. Camera and delivery metrics have zero weight in the overall score.',
+      'The local scorer compares the transcript with the expected concepts for the question. It also looks for signs of reasoning, role vocabulary, detail and examples. A keyword match can miss a synonym or reward a mistaken statement. A high result is a reason to inspect the answer, not a factual certificate.',
+      'The overall score combines technical depth at 55% with relevance at 45%, normalized over measured dimensions. Two substantive answers are required for a session score. Individual responses remain available for review. With a configured language model, the server requests an assessment and falls back to the local rubric if it cannot use the result.',
+      'Speech timing and camera observations are separate practice aids. They never lower the answer score. A face detector missing a frame is evidence about the image, not proof that the candidate left or used outside help.',
     ],
     howWeUseIt: [
-      'Live AI mode (Gemini → Groq → OpenRouter): custom resume-grounded plans, contextual follow-ups, semantic grading, and server voice STT.',
-      'Offline mode (0 keys): deterministic resume parsing, 7 role banks, metric-aware follow-ups, stem-aware keyword checking, and free Edge neural voices.',
+      'Compare one actual answer with the expected concept list. Check the proposed correction with documentation or a small test.',
+      'Use the Scoring tab for the formula and Delivery for coaching signals.',
     ],
     takeaway:
-      'On localhost, paste a Gemini key in the API Keys panel below whenever you want live LLM follow-ups and server STT backup.',
+      'Keep the statement you can defend. Rewrite the unsupported claim with a checkable example.',
   },
 ];
 
@@ -178,15 +171,15 @@ function KeyPanel() {
             setBankOnly(e.target.checked);
             setBank(e.target.checked);
             setActive(getActiveUserKeyProviders());
-            setMessage('');
+            setMessage(e.target.checked ? 'Personal keys cleared. Bank mode is active.' : '');
           }}
         />{' '}
         Use only the question bank and local scoring for this page session
       </label>
       <p className="qt-caption">
-        This disables language models and server transcription, including server keys. Resume
-        parsing still uses your backend. Browser dictation and Edge voice playback may use the
-        internet.
+        Selecting this clears active personal keys and disables language models and server
+        transcription, including server keys. Resume parsing still uses your backend. Browser
+        dictation and Edge voice playback may use the internet.
       </p>
       {!localKeysAllowed() ? (
         <p>Open the app and API on localhost to use personal keys.</p>
@@ -196,7 +189,10 @@ function KeyPanel() {
             Optional. Keys stay in this page’s memory until you refresh, sign out or clear them. The
             local backend contacts the selected providers with your resume, job and answers. Gemini
             or Groq can also receive audio for transcription. Browser dictation and Edge voices may
-            use online services even without keys.
+            use online services even without keys. Keys travel in request headers. Anyone with
+            access to this page’s developer tools or a privileged extension could read them. Use a
+            trusted browser and a restricted key. Clearing a key here does not revoke it at the
+            provider.
           </p>
           <form
             autoComplete="off"
@@ -233,7 +229,16 @@ function KeyPanel() {
               <button
                 type="button"
                 className="qt-btn-secondary"
-                onClick={async () => {
+                disabled={bank}
+                onClick={async (event) => {
+                  if (
+                    [...new FormData(event.currentTarget.form).values()].some((v) =>
+                      String(v).trim(),
+                    )
+                  ) {
+                    setMessage('Apply your entries with Replace active keys before testing.');
+                    return;
+                  }
                   try {
                     setMessage((await testApiKeys()).message);
                   } catch (e) {
@@ -276,24 +281,24 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
         : 'Research';
   const setPage = (name) => onNavigate('research', name.toLowerCase().replace(' ', '-'));
   const [search, setSearch] = useState('');
-  const [selectedArticleId, setSelectedArticleId] = useState(null);
+  const selectedArticleId = initialSection;
   useEffect(() => {
     onStatusChange?.('ready');
   }, [onStatusChange]);
   function openArticle(id) {
-    setSelectedArticleId(id);
+    onNavigate('research', id);
     window.scrollTo(0, 0);
   }
   const selectedArticle = RESEARCH_ARTICLES.find((a) => a.id === selectedArticleId) || null;
 
   if (selectedArticle) {
     return (
-      <main className="qt-page overflow-x-clip px-5 pb-24 pt-28">
+      <main className="qt-page research-detail px-5 pb-12 pt-6">
         <div className="film-grain pointer-events-none fixed inset-0" />
-        <article className="relative z-10 mx-auto max-w-3xl space-y-8">
+        <article className="relative z-10 mx-auto max-w-6xl space-y-8">
           <button
             type="button"
-            onClick={() => setSelectedArticleId(null)}
+            onClick={() => onNavigate('research')}
             className="qt-btn-secondary min-h-[40px]"
           >
             <ArrowLeft size={15} aria-hidden="true" /> Back to Research Articles
@@ -306,7 +311,8 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
                 <Clock size={12} aria-hidden="true" /> {selectedArticle.readTime}
               </span>
             </div>
-            <h1 className="qt-display">{selectedArticle.title}</h1>
+            <h1 className="qt-display">{selectedArticle.summary}</h1>
+            <p>{selectedArticle.title}</p>
             <p className="qt-caption">
               {selectedArticle.authors} · <span className="italic">{selectedArticle.venue}</span>
             </p>
@@ -317,7 +323,7 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
                 rel="noreferrer"
                 className="qt-btn-secondary mt-2 min-h-[40px] border-[var(--status-success)]/40 text-[var(--status-success)]"
               >
-                Open original paper (DOI) <ExternalLink size={14} aria-hidden="true" />
+                Read the source <ExternalLink size={14} aria-hidden="true" />
               </a>
             )}
           </header>
@@ -326,7 +332,11 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
           <ResearchFigure articleId={selectedArticle.id} />
 
           <section className="space-y-4">
-            <h2 className="qt-h2">Why it works</h2>
+            <h2 className="qt-h2">
+              {selectedArticle.doi
+                ? 'From the study to your next interview'
+                : 'How the rubric works'}
+            </h2>
             {selectedArticle.whyItWorks.map((para, i) => (
               <p key={i} className="qt-body max-w-[65ch]">
                 {para}
@@ -360,7 +370,7 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-8">
             <button
               type="button"
-              onClick={() => setSelectedArticleId(null)}
+              onClick={() => onNavigate('research')}
               className="qt-btn-secondary"
             >
               <ArrowLeft size={15} aria-hidden="true" /> All articles
@@ -375,9 +385,9 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
   }
 
   return (
-    <main className="qt-page overflow-x-clip px-5 pb-24 pt-28">
+    <main className="qt-page px-5 pb-12 pt-6">
       <div className="film-grain pointer-events-none fixed inset-0" />
-      <article className="relative z-10 mx-auto max-w-5xl space-y-6">
+      <article className="relative z-10 mx-auto max-w-6xl space-y-6">
         <header>
           <h1 className="qt-display">Research &amp; API keys</h1>
         </header>
@@ -396,55 +406,73 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
         {page === 'Data flow' && (
           <section className="space-y-4">
             <h2 className="qt-h2">Where your data goes</h2>
-            <div className="qt-panel grid items-center gap-3 p-5 md:grid-cols-[1fr_auto_1fr_auto_1fr] text-sm">
-              <div>
-                <strong className="text-[#5fd6a8]">Your browser</strong>
-                <p className="mt-2">Camera checks · IndexedDB recordings</p>
-              </div>
-              <span className="text-[#cba6e8]">↔</span>
-              <div>
-                <strong className="text-[#e1f534]">Interview server</strong>
-                <p className="mt-2">Resume parsing · Questions · Scoring</p>
-              </div>
-              <span className="text-[#cba6e8]">↔</span>
-              <div>
-                <strong className="text-[#cba6e8]">Online services</strong>
-                <p className="mt-2">Speech · Optional AI feedback</p>
-              </div>
+            <p className="qt-body">
+              Follow each row from capture to its destination. The interview server runs on your
+              machine only when you use the local backend. Bank mode still uses that server.
+            </p>
+            <div className="space-y-4" aria-label="Architecture by data type">
+              {[
+                [
+                  'Camera and recording',
+                  'Video and microphone → browser recorder',
+                  'Local camera checks · MediaPipe downloads model files from Google',
+                  'IndexedDB · up to three saved recordings. No video upload by this app.',
+                ],
+                [
+                  'Voice and transcription',
+                  'Microphone → browser dictation',
+                  'The browser may contact its own speech service. If transcription fails and server transcription is enabled, an audio clip goes to the API.',
+                  'Groq or Gemini can receive that clip. The spoken question text goes to Edge TTS for online playback.',
+                ],
+                [
+                  'Resume and answers',
+                  'PDF, DOCX or text → interview API',
+                  'The server extracts resume text and prepares questions. Local bank mode skips language models.',
+                  'With AI enabled, configured providers may receive resume text, job details, interview transcripts and coaching context.',
+                ],
+                [
+                  'Personal API keys',
+                  'Password fields → page memory',
+                  'Localhost requests use private headers for AI operations and connection tests. No keys go in URLs or saved profiles.',
+                  'The local API authenticates to each selected provider over HTTPS. Clear keys or reload to remove the browser copy.',
+                ],
+                [
+                  'Feedback and history',
+                  'Turn text, speech metrics, camera statistics and event times → API',
+                  'The API returns the report. The browser stores the session in IndexedDB.',
+                  'Local storage holds your setup draft, recent reports and progress. The question sheet uses session storage. Clearing site data deletes these copies.',
+                ],
+              ].map(([title, ...steps]) => (
+                <section key={title} className="qt-panel p-5">
+                  <h3 className="qt-h2 mb-4">{title}</h3>
+                  <ol className="grid md:grid-cols-3 gap-6">
+                    {steps.map((text, i) => (
+                      <li
+                        key={text}
+                        className="relative rounded-xl border border-white/10 p-4 bg-black/30 text-sm leading-relaxed"
+                      >
+                        <strong className="mb-2 block text-[#cba6e8]">
+                          {['Input', 'Processing', 'Destination'][i]}
+                        </strong>
+                        {text}
+                        {i < 2 && (
+                          <span
+                            className="absolute left-1/2 top-full md:top-1/2 md:left-full md:pl-1 text-[#e1f534] rotate-90 md:rotate-0"
+                            aria-hidden="true"
+                          >
+                            →
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              ))}
             </div>
-            {[
-              [
-                'Resume & job',
-                'Browser → Interview server',
-                'The server extracts your resume and builds a plan. Bank mode uses local questions and scoring.',
-              ],
-              [
-                'Camera & microphone',
-                'Camera → Browser',
-                'Face checks run on this device. Browser dictation may use an online service. Optional server transcription sends audio to Gemini or Groq.',
-              ],
-              [
-                'Questions & voice',
-                'Server → Selected provider',
-                'With AI enabled, providers may receive resume details, role and answers. Edge receives the text it reads aloud. Personal keys stay in page memory and travel to the local server for requests.',
-              ],
-              [
-                'Report & replay',
-                'Browser → IndexedDB',
-                'This browser stores transcripts, scores, events and up to three recordings per account. Drafts and report summaries also use local storage. Clearing site data removes your history.',
-              ],
-            ].map(([title, path, body]) => (
-              <article
-                className="grid gap-3 border-b border-white/10 py-5 md:grid-cols-[1fr_2fr]"
-                key={title}
-              >
-                <div>
-                  <h3>{title}</h3>
-                  <p className="mt-2 text-sm text-[#cba6e8]">{path}</p>
-                </div>
-                <p className="qt-body">{body}</p>
-              </article>
-            ))}
+            <p className="qt-body">
+              Local profiles separate history on this browser. They do not encrypt the database.
+              Anyone with access to the browser profile or developer tools may be able to read it.
+            </p>
           </section>
         )}
         {page === 'API keys' && <KeyPanel />}
@@ -491,8 +519,9 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
                       </span>
                     </div>
                     <h3 className="mt-3 text-[1.125rem] font-medium leading-[1.35] text-white group-hover:text-[var(--interactive)]">
-                      {article.title}
+                      {article.summary}
                     </h3>
+                    <p className="qt-body mt-2">{article.title}</p>
                     <p className="qt-caption mt-1">{article.authors}</p>
                   </div>
 
@@ -508,7 +537,7 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
                         onClick={(e) => e.stopPropagation()}
                         className="qt-caption inline-flex items-center gap-1 text-[var(--status-success)] underline underline-offset-4 hover:text-white"
                       >
-                        DOI <ExternalLink size={11} aria-hidden="true" />
+                        Source <ExternalLink size={11} aria-hidden="true" />
                       </a>
                     )}
                   </div>

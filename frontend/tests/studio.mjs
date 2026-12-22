@@ -1,0 +1,124 @@
+import { createServer } from 'vite';
+import React from 'react';
+import { renderToStaticMarkup as html } from 'react-dom/server';
+import assert from 'node:assert/strict';
+import { createPhoneMonitor } from '../src/lib/vision.js';
+import { makeWorkbook } from '../src/lib/workbook.js';
+import { drills } from '../src/lib/aptitude.js';
+const monitor = createPhoneMonitor();
+const sample = (score = 0.8, categoryName = 'cell phone') =>
+  monitor([{ categories: [{ categoryName, score }] }]);
+assert.equal(sample(0.99, 'book'), false);
+assert.equal(sample(0.5), false);
+assert.deepEqual([sample(), sample(), sample(), sample()], [false, false, true, false]);
+for (let i = 0; i < 3; i++) monitor([]);
+assert.deepEqual([sample(), sample(), sample()], [false, false, true]);
+const pdf = makeWorkbook(
+  'test',
+  drills.map(([, q, c, k, w]) => [q, w, c]),
+);
+assert(pdf.includes('A. Rs. 500') && pdf.includes('Answer key') && pdf.includes('D. Rs. 520'));
+assert.equal(pdf.indexOf('xref'), Number(pdf.split('startxref')[1].trim().split('\n')[0]));
+const server = await createServer({
+  server: { middlewareMode: true, hmr: false },
+  appType: 'custom',
+});
+globalThis.location = new URL('http://127.0.0.1:5173/');
+globalThis.window = { location, matchMedia: () => ({ matches: false }) };
+globalThis.localStorage = globalThis.sessionStorage = {
+  getItem: (k) => null,
+  removeItem: () => {},
+};
+const report = {
+  session_id: 'sample',
+  role: 'Full-stack Engineer',
+  overall_score: 60,
+  question_reviews: [
+    {
+      question_id: 't1',
+      question_text: 'How did you fix the bug?',
+      answer_snippet: 'I traced the error',
+      score: 60,
+    },
+  ],
+  dimensions: { relevance: { score: 75, measured: true } },
+  integrity_events: [{ type: 'possible_phone', time_sec: 15, detail: 'Possible phone' }],
+};
+let n = 0;
+try {
+  for (const [name, sections] of Object.entries({
+    Landing: [''],
+    Setup: ['role', 'format', 'voice', 'resume'],
+    Questions: ['', 'companies', 'aptitude', 'aptitude-list', 'aptitude-cheat'],
+    History: ['sessions', 'progress'],
+    Research: [
+      '',
+      'api-keys',
+      'data-flow',
+      'mach-2013',
+      'bandura-1977',
+      'roediger-2006',
+      'mccarthy-2004',
+      'ericsson-1993',
+      'zero-base-engine',
+    ],
+    Report: ['overview', 'answers', 'scoring', 'delivery'],
+  }))
+    for (const section of sections) {
+      const { default: C } = await server.ssrLoadModule('/src/pages/' + name + 'Page.jsx');
+      const rendered = html(
+        React.createElement(C, { section, initialSection: section, activeReport: report }),
+      );
+      assert(rendered.includes('<main'));
+      if (name === 'Landing') {
+        assert.equal(rendered.match(/data-scene=/g)?.length, 3);
+        assert(rendered.includes('Resources links'));
+      }
+      if (name === 'Setup') {
+        assert(!rendered.includes('sticky bottom'));
+        assert(rendered.includes('setup-shell'));
+        assert(rendered.includes('Back'));
+        assert(!rendered.includes('self-rating'));
+      }
+      if (name === 'Questions' && !section) assert(rendered.includes('prep-grid'));
+      if (section === 'aptitude-list') assert(rendered.includes('60. Grammar'));
+      if (section === 'aptitude-cheat') assert(rendered.includes('Alligation'));
+      if (section === 'data-flow') assert(rendered.includes('Architecture by data type'));
+      if (name === 'Report') {
+        assert(rendered.includes('Dimension profile'));
+        assert(rendered.includes('I traced the error'));
+        assert(rendered.includes('phone-like'));
+        assert(!rendered.includes('Rate yourself'));
+      }
+      n++;
+    }
+  const api = await server.ssrLoadModule('/src/lib/api.js');
+  const calls = [];
+  globalThis.fetch = async (url, opts) => {
+    calls.push([url, opts]);
+    return new Response('{}');
+  };
+  const fake = 'TEST_NOT_A_KEY';
+  api.saveSessionByokKeys({ groq: fake, openrouter: fake });
+  await api.checkHealth();
+  await api.getBanks();
+  await api.parseResumeText('example');
+  await api.synthesizeTTS('test', 'example');
+  await api.transcribeFallbackAudio(new Blob(['sample']));
+  await api.finishInterview({});
+  api.setBankOnly(true);
+  await api.startInterview({}, {});
+  for (const [, opts] of calls.slice(0, 4)) assert(!JSON.stringify(opts).includes(fake));
+  assert.equal(calls[4][1].headers['X-Groq-Api-Key'], fake);
+  assert(!calls[4][1].headers['X-OpenRouter-Api-Key']);
+  assert.equal(calls[5][1].headers['X-OpenRouter-Api-Key'], fake);
+  assert(!JSON.stringify(calls[6]).includes(fake));
+  assert.equal(calls[6][1].headers['X-Practice-Mode'], 'bank');
+  assert(calls.every(([, opts]) => opts.redirect === 'error' && opts.cache === 'no-store'));
+  assert.deepEqual(api.getActiveUserKeyProviders(), []);
+  window.location = new URL('https://example.org/');
+  assert.throws(() => api.saveSessionByokKeys({ groq: fake }));
+  console.log(n, 'page renders, phone event gating, PDF and key routing checks passed');
+} finally {
+  await server.close();
+}

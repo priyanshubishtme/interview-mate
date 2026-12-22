@@ -89,7 +89,6 @@ export default function SetupPage({
   const saved = useRef(loadSetupDraft() || initialState);
   const fileInputRef = useRef(null);
 
-  const [confidenceBefore, setConfidenceBefore] = useState(initialState?.confidenceBefore ?? '');
   const [recognitionLanguage, setRecognitionLanguage] = useState(
     initialState?.recognitionLanguage || 'en-IN',
   );
@@ -250,7 +249,6 @@ export default function SetupPage({
     onComplete({
       config: currentConfig,
       resume,
-      confidenceBefore,
       recognitionLanguage,
       approvedQuestions: null,
     });
@@ -258,11 +256,11 @@ export default function SetupPage({
   const activeVoices = CHARACTER_VOICES[persona].voices;
 
   return (
-    <main className="qt-page flex flex-col justify-between overflow-x-clip pt-24">
+    <main className="qt-page setup-shell pt-6">
       <div className="film-grain pointer-events-none fixed inset-0" />
-      <div className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-5 pb-12">
+      <div className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-6">
         {/* Studio Header + Tactile 2-Step Button Stepper */}
-        <header className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <header className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="qt-caption">Interview setup · {step} of 4</p>
             <h1 className="qt-display mt-2">
@@ -276,7 +274,7 @@ export default function SetupPage({
               }
             </h1>
           </div>
-          <nav className="grid grid-cols-4 gap-1 sm:w-[420px]" aria-label="Setup steps">
+          <nav className="grid grid-cols-4 gap-1 sm:w-[420px] shrink-0" aria-label="Setup steps">
             {[
               [1, 'Role', Boolean(role.trim())],
               [2, 'Format', true],
@@ -328,49 +326,7 @@ export default function SetupPage({
         )}
 
         {step === 1 && (
-          <div className="mx-auto max-w-3xl mb-5 flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-[0.875rem]">
-            <span className="inline-flex flex-wrap items-center gap-2 text-white">
-              <Sparkles size={14} className="text-[var(--data-secondary)]" aria-hidden="true" />
-              {memoryPayload ? (
-                <>
-                  Profile active
-                  {memoryPayload.display_name ? ` for ${memoryPayload.display_name}` : ''}
-                  {memoryPayload.goals ? ` — ${memoryPayload.goals}` : ''}
-                  {weakMemTags.length > 0
-                    ? ` · reviewing: ${weakMemTags.map((t) => t.keyword).join(', ')}`
-                    : ''}
-                </>
-              ) : (
-                'Feedback appears after the interview.'
-              )}
-            </span>
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => onNavigate?.('research', 'api-keys')}
-                className={`rounded-md border px-2.5 py-0.5 text-[11.5px] transition ${
-                  myKeyProviders.length > 0
-                    ? 'border-[#5FD6A8]/40 bg-[#5FD6A8]/12 text-[#5FD6A8]'
-                    : 'border-amber-400/35 bg-amber-500/10 text-amber-200 hover:border-[#E1F534]'
-                }`}
-              >
-                {myKeyProviders.length > 0
-                  ? `Using your key (${myKeyProviders[0]})`
-                  : 'Add your API key →'}
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate?.('profile')}
-                className="qt-caption underline underline-offset-4 hover:text-white"
-              >
-                Edit Profile
-              </button>
-            </div>
-          </div>
-        )}
-        {/* ================= STEP 1: BUTTON-RICH ROLE & INTERVIEWER ================= */}
-        {step === 1 && (
-          <div className="grid gap-6 mx-auto max-w-3xl w-full">
+          <div className="grid gap-6 mx-auto max-w-6xl w-full">
             <section className="qt-panel space-y-6 p-6 sm:p-7">
               <div>
                 <label htmlFor="role-input" className="qt-caption block uppercase tracking-[0.1em]">
@@ -440,11 +396,51 @@ export default function SetupPage({
                   className="qt-input mt-2 resize-none"
                 />
               </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5 text-[0.875rem]">
+                <span className="inline-flex flex-wrap items-center gap-2 text-white">
+                  <Sparkles size={14} className="text-[var(--data-secondary)]" aria-hidden="true" />
+                  {memoryPayload ? (
+                    <>
+                      Profile active
+                      {memoryPayload.display_name ? ` for ${memoryPayload.display_name}` : ''}
+                      {memoryPayload.goals ? ` — ${memoryPayload.goals}` : ''}
+                      {weakMemTags.length > 0
+                        ? ` · reviewing: ${weakMemTags.map((t) => t.keyword).join(', ')}`
+                        : ''}
+                    </>
+                  ) : (
+                    'Feedback appears after the interview.'
+                  )}
+                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.('research', 'api-keys')}
+                    className={`rounded-md border px-2.5 py-0.5 text-[11.5px] transition ${
+                      myKeyProviders.length > 0
+                        ? 'border-[#5FD6A8]/40 bg-[#5FD6A8]/12 text-[#5FD6A8]'
+                        : 'border-amber-400/35 bg-amber-500/10 text-amber-200 hover:border-[#E1F534]'
+                    }`}
+                  >
+                    {myKeyProviders.length > 0
+                      ? `Using your key (${myKeyProviders[0]})`
+                      : 'Add your API key →'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.('profile')}
+                    className="qt-caption underline underline-offset-4 hover:text-white"
+                  >
+                    Edit Profile
+                  </button>
+                </div>
+              </div>
             </section>
           </div>
         )}
         {step === 2 && (
-          <section className="qt-panel space-y-6 p-5 mx-auto max-w-3xl">
+          <section className="qt-panel space-y-6 p-5 mx-auto max-w-6xl">
             {' '}
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
@@ -519,8 +515,8 @@ export default function SetupPage({
           </section>
         )}
         {step === 3 && (
-          <div className="mx-auto w-full max-w-2xl">
-            <section className="qt-panel flex flex-col justify-between space-y-5 p-6">
+          <div className="mx-auto w-full max-w-6xl">
+            <section className="qt-panel voice-grid">
               <div className="space-y-5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="qt-caption inline-flex items-center gap-1.5 uppercase tracking-[0.1em]">
@@ -557,7 +553,7 @@ export default function SetupPage({
                             : 'border-white/10 bg-[#0d0c12] hover:border-white/25'
                         }`}
                       >
-                        <div className="aspect-square w-full overflow-hidden rounded-[10px] bg-black">
+                        <div className="aspect-square w-full max-w-[255px] mx-auto overflow-hidden rounded-[10px] bg-black">
                           <img
                             src={item.image}
                             alt={item.label}
@@ -572,7 +568,8 @@ export default function SetupPage({
                     );
                   })}
                 </div>
-
+              </div>
+              <div className="space-y-5">
                 <div>
                   <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Interviewer voice</p>
                   <div className="space-y-2">
@@ -593,9 +590,6 @@ export default function SetupPage({
                     ))}
                   </div>
                 </div>
-              </div>
-
-              <div className="space-y-4">
                 <label className="block text-sm">
                   My speaking language
                   <select
@@ -612,21 +606,6 @@ export default function SetupPage({
                   With live captions, say “repeat question” before answering or “finish answer” as a
                   separate phrase after a pause.
                 </p>
-                <label className="block text-sm">
-                  How confident do you feel right now?
-                  <select
-                    className="qt-input mt-2"
-                    value={confidenceBefore}
-                    onChange={(e) => setConfidenceBefore(e.target.value)}
-                  >
-                    <option value="">Optional self-rating</option>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <option key={n} value={n}>
-                        {n} / 5
-                      </option>
-                    ))}
-                  </select>
-                </label>
               </div>
             </section>
           </div>
@@ -887,23 +866,22 @@ export default function SetupPage({
         )}
       </div>
 
-      {/* Crisp Solid Sticky Bottom Dock */}
-      <div className="sticky bottom-0 left-0 right-0 z-40 border-t border-white/10 bg-[#08070c]/95 px-5 py-3.5 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+      {/* In-flow step actions */}
+      <div className="relative z-10 px-5 pb-8">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
           <div className="flex items-center gap-3">
-            {step > 1 && (
-              <button
-                type="button"
-                disabled={parsing || previewingVoice}
-                onClick={() => {
-                  setStep(step - 1);
-                  window.scrollTo({ top: 0, behavior: 'instant' });
-                }}
-                className="qt-btn-secondary min-h-[40px]"
-              >
-                <ArrowLeft size={14} aria-hidden="true" /> Back
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={parsing || previewingVoice}
+              onClick={() => {
+                if (step > 1) setStep(step - 1);
+                else onNavigate('landing');
+                window.scrollTo({ top: 0, behavior: 'instant' });
+              }}
+              className="qt-btn-secondary min-h-[40px]"
+            >
+              <ArrowLeft size={14} aria-hidden="true" /> Back
+            </button>
             <span className="qt-caption hidden sm:block max-w-[40vw] truncate">
               <span className="text-white">{role || 'Role'}</span> · {lengthMinutes}m · {difficulty}{' '}
               · {focus.replace('_', ' ')}
@@ -940,8 +918,9 @@ export default function SetupPage({
               Tab changes and paste attempts appear in the report.
             </li>
             <li>
-              When camera tracking is available, missing or extra faces and audio without visible
-              speech can trigger warnings. These events do not affect your score.
+              When camera tracking is available, a possible phone, missing or extra faces and audio
+              without visible speech can trigger warnings. Device detection runs locally after a
+              model download. These events do not affect your score.
             </li>
             <li>
               Choose recording on the next screen. Your browser keeps up to three videos. Voice and

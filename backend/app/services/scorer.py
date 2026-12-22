@@ -171,7 +171,7 @@ def _derive_expected_keywords(turn: TurnRecord, req: FinishInterviewRequest) -> 
 def _evaluate_turn_strictly(turn: TurnRecord, req: FinishInterviewRequest) -> dict:
     ans = turn.answer_text.strip()
     ans_low = ans.lower()
-    ans_words = re.findall(r"[a-zA-Z0-9\+\.#%]+", ans_low)
+    ans_words = re.findall(r"[\w+#%]+", ans_low)
     word_count = len(ans_words)
     unique_words = len(set(ans_words))
     ans_stems = {_stem(w) for w in ans_words}
@@ -205,9 +205,9 @@ def _evaluate_turn_strictly(turn: TurnRecord, req: FinishInterviewRequest) -> di
     )
     if is_non_answer:
         return {
-            "score": 0 if word_count == 0 else 4,
-            "depth": 0 if word_count == 0 else 4,
-            "relevance": 0 if word_count == 0 else 4,
+            "score": 0,
+            "depth": 0,
+            "relevance": 0,
             "verdict": "Unanswered / No Substance",
             "expected": expected,
             "matched": matched,
@@ -217,7 +217,7 @@ def _evaluate_turn_strictly(turn: TurnRecord, req: FinishInterviewRequest) -> di
             "note": (
                 "No answer was provided for this question."
                 if word_count == 0
-                else f"Response (\"{ans[:80]}\") did not provide meaningful technical or role-relevant content (0/{len(expected)} expected concepts matched)."
+                else f"Response (\"{ans[:80]}\") was too short, repetitive or declined the question ({len(matched)}/{len(expected)} concepts matched)."
             ),
             "fix": f"Attempt a structured answer covering: {', '.join(expected[:5])}. {ref_answer}",
         }
@@ -231,9 +231,9 @@ def _evaluate_turn_strictly(turn: TurnRecord, req: FinishInterviewRequest) -> di
     # Completely off-topic / nonsense (zero expected concepts AND zero domain/resume/reasoning overlap)
     if len(matched) == 0 and role_hits == 0 and resume_hits == 0 and reasoning_hits == 0:
         return {
-            "score": 6,
-            "depth": 6,
-            "relevance": 5,
+            "score": 0,
+            "depth": 0,
+            "relevance": 0,
             "verdict": "Off-topic / low coverage",
             "expected": expected,
             "matched": [],
@@ -330,6 +330,7 @@ def _evaluate_turn_strictly(turn: TurnRecord, req: FinishInterviewRequest) -> di
 def _compute_confidence(turns: list[TurnRecord]) -> DimensionScore:
     turns = [t for t in turns if t.speech_metrics.measured]
     valid = [t for t in turns if t.speech_metrics.word_count >= 8 and t.speech_metrics.duration_sec >= 3]
+    turns = valid
     total_words = sum(t.speech_metrics.word_count for t in turns)
     total_sec = sum(t.speech_metrics.duration_sec for t in turns)
 
@@ -372,6 +373,8 @@ def _compute_confidence(turns: list[TurnRecord]) -> DimensionScore:
         breakdown.append({"metric": "Vocal Steadiness (CV)", "weight": "20%", "actual": f"{avg_cv:.2f}", "target": "0.20–0.55", "score": _clamp(steady_score)})
         final = pace_score * 0.30 + filler_score * 0.30 + pause_score * 0.20 + steady_score * 0.20
     else:
+        for row, weight in zip(breakdown, ("37.5%", "37.5%", "25%")):
+            row["weight"] = weight
         final = (pace_score * 0.30 + filler_score * 0.30 + pause_score * 0.20) / 0.80
 
     score_int = _clamp(final)
@@ -412,7 +415,7 @@ def _compute_confidence(turns: list[TurnRecord]) -> DimensionScore:
             "voice_steadiness_cv": round(avg_cv, 2) if avg_cv is not None else None,
         },
         formula_breakdown=breakdown,
-        why_it_mattered="Deterministic delivery score computed purely from audio timing & word counts (30% pace, 30% filler rate, 20% pauses, 20% volume steadiness). Does NOT judge emotion.",
+        why_it_mattered="Practice targets use pace, filler rate and pauses. Volume variation counts only when recorded. Weights are normalized over available signals. These are coaching heuristics, not measures of emotion.",
         evidence=evidence[:3],
         one_fix=fix,
     )
@@ -529,7 +532,7 @@ def _compute_body_language(turns: list[TurnRecord]) -> DimensionScore:
 def _build_integrity_summary(events: list) -> dict:
     f11_hits = sum(1 for e in events if e.type in {"f11_violation", "f11_pressed"})
     fs_exits = sum(1 for e in events if e.type == "fullscreen_exit")
-    tab_switches = sum(1 for e in events if e.type in {"tab_hidden", "window_blur"})
+    tab_switches = sum(1 for e in events if e.type == "tab_hidden")
     blocked_actions = sum(1 for e in events if e.type in {"copy_blocked", "paste_blocked", "shortcut_blocked"})
     total_flags = len(events)
     if f11_hits > 0:
@@ -593,7 +596,8 @@ def _fallback_text_scores(req: FinishInterviewRequest) -> tuple[DimensionScore, 
                 missing_keywords=ev["missing"],
                 reference_answer=ev["reference"],
                 tags=ev["tags"],
-                evidence_note=ev["note"],
+                evidence_note=(f'{ev["note"]} Depth {ev["depth"]}/100 × 55%, '
+                               f'relevance {ev["relevance"]}/100 × 45%.'),
                 one_fix=ev["fix"],
             )
         )
@@ -722,11 +726,17 @@ async def build_report(req: FinishInterviewRequest) -> InterviewReport:
         f"Transcript:\n{transcript_payload}"
     )
 
-    parsed, provider, error = await generate_json(SCORING_SYSTEM_PROMPT, user_prompt)
+    answered = sum(ev["verdict"] != "Unanswered / No Substance" for ev in det_evals.values())
+    if answered >= 2:
+        parsed, provider, error = await generate_json(SCORING_SYSTEM_PROMPT, user_prompt)
+    else:
+        parsed, provider, error = None, "local", None
     demo_mode = False
     notice: str | None = None
 
-    if parsed and not _valid_provider_report(parsed):
+    if parsed and (not _valid_provider_report(parsed)
+                   or len(parsed["question_reviews"]) != len(req.turns)
+                   or {str(r.get("question_id")) for r in parsed["question_reviews"]} != set(det_evals)):
         parsed = None
         error = "Incomplete provider report. Using local estimates."
     if parsed:
@@ -780,8 +790,8 @@ async def build_report(req: FinishInterviewRequest) -> InterviewReport:
                     score=q_score,
                     correctness_verdict=str(r.get("correctness_verdict", det["verdict"])),
                     expected_keywords=det["expected"],
-                    matched_keywords=[str(x) for x in (r.get("matched_keywords") or det["matched"])],
-                    missing_keywords=[str(x) for x in (r.get("missing_keywords") or det["missing"])],
+                    matched_keywords=det["matched"],
+                    missing_keywords=det["missing"],
                     reference_answer=str(r.get("reference_answer") or det["reference"]),
                     tags=[str(tag) for tag in r.get("tags", det["tags"])][:3],
                     evidence_note=str(r.get("evidence_note", det["note"])),
@@ -813,6 +823,18 @@ async def build_report(req: FinishInterviewRequest) -> InterviewReport:
 
     overall = _clamp(w_sum / w_total) if w_total > 0 else None
 
+    if answered < 2:
+        overall = None
+        summary = (f"Too few answers for an interview score. {answered} usable out of {len(req.turns)} turns. "
+                   "Give at least two substantive answers. You can still review individual responses below.")
+        for dim in dims.values():
+            dim.score = None
+            dim.measured = False
+            dim.unmeasured_reason = summary
+            dim.evidence = []
+            dim.formula_breakdown = []
+            dim.rubric_anchor = "Insufficient answers"
+            dim.why_it_mattered = summary
     return InterviewReport(
         session_id=req.session_id,
         provider=provider,

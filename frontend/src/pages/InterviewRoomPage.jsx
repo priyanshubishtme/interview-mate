@@ -29,7 +29,13 @@ import { clearPrewarm, getPrewarmPromise } from '../lib/prewarmer';
 import { createSpeaker, isSpeechRecognitionSupported, prefetchTTS } from '../lib/speech';
 import { saveReport } from '../lib/storage';
 import { formatBytes, saveSessionRecord } from '../lib/vault';
-import { analyzeFrame, createVisionTurnAggregator, loadVisionModels } from '../lib/vision';
+import {
+  loadPhoneDetector,
+  createPhoneMonitor,
+  analyzeFrame,
+  createVisionTurnAggregator,
+  loadVisionModels,
+} from '../lib/vision';
 
 function fmtTimer(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -110,6 +116,8 @@ export default function InterviewRoomPage({
   const [captionText, setCaptionText] = useState('');
   const [interimText, setInterimText] = useState('');
   const [finalAnswer, setFinalAnswer] = useState('');
+  const [phoneState, setPhoneState] = useState('starting');
+  const [analysisStage, setAnalysisStage] = useState('');
   const [visionReady, setVisionReady] = useState(false);
   const [warning, setWarning] = useState('');
   const warningTimer = useRef(null);
@@ -328,7 +336,7 @@ export default function InterviewRoomPage({
 
     const onVisibility = () => {
       if (document.hidden && !finishingRef.current) {
-        logIntegrity('tab_hidden', 'Switched browser tab or minimized window');
+        logIntegrity('tab_hidden', 'Interview tab became hidden or the window was minimized');
       }
     };
 
@@ -642,6 +650,58 @@ export default function InterviewRoomPage({
 
     let cancelled = false;
     let visionTimer = null;
+    let phoneTimer, detector;
+    let lastVideoTime = -1;
+    const monitor = createPhoneMonitor();
+    function stopPhone() {
+      clearInterval(phoneTimer);
+      detector?.close();
+      detector = null;
+    }
+    async function startPhone() {
+      try {
+        const model = await loadPhoneDetector();
+        if (cancelled || finishingRef.current) {
+          model.close();
+          return;
+        }
+        detector = model;
+        phoneTimer = setInterval(() => {
+          const video = videoRef.current;
+          if (finishingRef.current || cancelled) {
+            stopPhone();
+            return;
+          }
+          if (
+            document.hidden ||
+            proctorLockedRef.current ||
+            !video ||
+            video.readyState < 2 ||
+            video.paused ||
+            video.currentTime === lastVideoTime
+          ) {
+            monitor([]);
+            setPhoneState('paused');
+            return;
+          }
+          try {
+            lastVideoTime = video.currentTime;
+            const { detections } = detector.detectForVideo(video, performance.now());
+            setPhoneState('on');
+            if (monitor(detections))
+              logIntegrity(
+                'possible_phone',
+                'Possible phone in three consecutive camera checks. Review the recording.',
+              );
+          } catch {
+            stopPhone();
+            setPhoneState('unavailable');
+          }
+        }, 1500);
+      } catch {
+        if (!cancelled) setPhoneState('unavailable');
+      }
+    }
     let micRaf = null;
     let audioCtx = null;
     let openedFreshStream = false;
@@ -935,6 +995,7 @@ export default function InterviewRoomPage({
       // Defer MediaPipe WASM compilation slightly so Q1 neural voice starts speaking instantaneously
       const visionBootTimer = setTimeout(() => {
         if (cancelled) return;
+        startPhone();
         loadVisionModels()
           .then((models) => {
             if (!cancelled) {
@@ -942,7 +1003,7 @@ export default function InterviewRoomPage({
               if (models.faceLandmarker) setVisionReady(true);
               if (!models.faceLandmarker)
                 setCameraError(
-                  'Face tracking unavailable. Camera events and framing scores are disabled.',
+                  'Face tracking unavailable. Face events and framing scores are disabled.',
                 );
             }
           })
@@ -956,7 +1017,14 @@ export default function InterviewRoomPage({
       let multiple = 0,
         unexpectedAudio = 0;
       visionTimer = setInterval(() => {
-        if (cancelled || !videoRef.current || !modelsRef.current || proctorLockedRef.current)
+        if (
+          cancelled ||
+          document.hidden ||
+          finishingRef.current ||
+          !videoRef.current ||
+          !modelsRef.current ||
+          proctorLockedRef.current
+        )
           return;
         const sample = analyzeFrame(
           videoRef.current,
@@ -999,7 +1067,8 @@ export default function InterviewRoomPage({
           setFaceLiveOk(false);
           if (!noFaceSinceRef.current) noFaceSinceRef.current = Date.now();
           if (Date.now() - noFaceSinceRef.current > 2500) {
-            if (!noFaceWarningRef.current) logIntegrity('face_lost', 'Face left frame (>2.5s)');
+            if (!noFaceWarningRef.current)
+              logIntegrity('face_lost', 'No face detected for over 2.5 seconds');
             setNoFaceWarning(true);
           }
         }
@@ -1041,6 +1110,7 @@ export default function InterviewRoomPage({
         speakerRef.current.stop(() => {
           mouthOpenRef.current = 0;
         });
+      stopPhone();
       if (visionTimer) clearInterval(visionTimer);
       if (compositorRef.current.visionBootTimer)
         clearTimeout(compositorRef.current.visionBootTimer);
@@ -1075,6 +1145,7 @@ export default function InterviewRoomPage({
           mouthOpenRef.current = 0;
         });
       phaseRef.current = 'finishing';
+      setAnalysisStage('Finalizing your recording…');
       setPhase('finishing');
       setProctorLock(null);
       setCaptionText('Finalizing local recording & grading answers against rubric...');
@@ -1110,6 +1181,7 @@ export default function InterviewRoomPage({
 
       try {
         const totalDurationSec = (Date.now() - startClockRef.current) / 1000;
+        setAnalysisStage('Analysing ' + turnsToScore.length + ' responses against the rubric…');
         const report = await finishInterview({
           session_id: session?.session_id || `local-${Date.now()}`,
           config: setupRef.current.config,
@@ -1118,7 +1190,7 @@ export default function InterviewRoomPage({
           total_duration_sec: totalDurationSec,
           integrity_events: integrityEventsRef.current,
         });
-        report.confidence_before = setupRef.current.confidenceBefore || null;
+        setAnalysisStage('Saving your report in this browser…');
         saveReport(report);
         clearPrewarm();
         try {
@@ -1142,6 +1214,8 @@ export default function InterviewRoomPage({
             { maxVideosToKeep: 3 },
           );
         } catch {
+          report.storage_warning =
+            'The recording and full session could not be saved. Download your report before closing this page.';
           videoBlob = null;
         }
         onFinished(report, Boolean(videoBlob));
@@ -1341,9 +1415,23 @@ export default function InterviewRoomPage({
 
   return (
     <div className="grid h-[100dvh] w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-black text-white select-none">
+      {phase === 'finishing' && (
+        <div
+          className="fixed inset-0 z-[80] bg-black/95 grid place-items-center p-5"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="qt-panel p-8 text-center space-y-4">
+            <Loader2 className="animate-spin text-[#e1f534] mx-auto" />
+            <h2 className="qt-h2">Preparing your report</h2>
+            <p>{analysisStage}</p>
+          </div>
+        </div>
+      )}
       {/* Row 1: Minimal Floating Studio Status Bar + Live Proctoring Indicator */}
       <header className="z-30 flex flex-wrap items-center justify-between gap-2 px-3 pt-3 pb-1">
         <div className="inline-flex items-center gap-2 rounded-[10px] border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] sm:text-[11px]">
+          <span>Phone check · {phoneState}</span>
           {integrityCount > 0 ? (
             <>
               <ShieldAlert size={13} className="text-amber-300" />

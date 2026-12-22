@@ -121,9 +121,9 @@ export default function ProfilePage({ onAccountChange, onNavigate, onOpenReport,
   const scored = (profile.sessions || []).filter((s) => typeof s.overall === 'number').slice(-10);
 
   return (
-    <main className="qt-page overflow-x-clip px-5 pb-24 pt-28">
+    <main className="qt-page px-5 pb-12 pt-6">
       <div className="film-grain pointer-events-none fixed inset-0" />
-      <div className="relative z-10 mx-auto max-w-5xl space-y-8">
+      <div className="relative z-10 mx-auto max-w-6xl space-y-8">
         <Account onChange={onAccountChange} />
         <header className="flex flex-wrap items-center justify-between gap-5">
           <div className="flex items-center gap-4">

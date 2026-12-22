@@ -291,3 +291,39 @@ export function createVisionTurnAggregator() {
     },
   };
 }
+
+// Download model weights only. Inference reads the camera element on this device.
+export async function loadPhoneDetector() {
+  const { FilesetResolver, ObjectDetector } = await import('@mediapipe/tasks-vision');
+  const files = await FilesetResolver.forVisionTasks(WASM_URL);
+  return ObjectDetector.createFromOptions(files, {
+    baseOptions: {
+      modelAssetPath:
+        'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite',
+      delegate: 'CPU',
+    },
+    runningMode: 'VIDEO',
+    scoreThreshold: 0.75,
+    categoryAllowlist: ['cell phone'],
+    maxResults: 1,
+  });
+}
+export function createPhoneMonitor() {
+  let consecutive = 0,
+    absent = 0,
+    flagged = false;
+  return (detections) => {
+    const seen = detections.some((d) =>
+      d.categories?.some((c) => c.categoryName === 'cell phone' && c.score >= 0.75),
+    );
+    if (!seen) {
+      consecutive = 0;
+      if (++absent >= 3) flagged = false;
+      return false;
+    }
+    absent = 0;
+    if (++consecutive < 3 || flagged) return false;
+    flagged = true;
+    return true;
+  };
+}

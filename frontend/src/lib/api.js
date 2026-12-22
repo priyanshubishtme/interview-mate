@@ -14,6 +14,7 @@ try {
 let keys = {};
 let bankOnly = false;
 let revision = 0;
+if (typeof window !== 'undefined') window.addEventListener?.('pagehide', clearSessionByokKeys);
 export function getPracticeRevision() {
   return revision;
 }
@@ -21,6 +22,7 @@ export function isBankOnly() {
   return bankOnly;
 }
 export function setBankOnly(value) {
+  if (value) keys = {};
   bankOnly = value;
   revision++;
 }
@@ -49,13 +51,26 @@ export function clearSessionByokKeys() {
 function readSessionByokKeys() {
   return !bankOnly && localKeysAllowed() ? { ...keys } : {};
 }
-export function buildByokHeaders() {
+// Only send the providers required by the exact operation. Public bank, health,
+// parsing and synthesis requests must never carry personal credentials.
+function buildByokHeaders(url) {
   if (bankOnly) return { 'X-Practice-Mode': 'bank' };
+  if (
+    ![
+      '/api/interview/start',
+      '/api/interview/preview',
+      '/api/interview/turn',
+      '/api/interview/finish',
+      '/api/settings/keys/test',
+      '/api/stt',
+    ].includes(url)
+  )
+    return {};
   const keys = readSessionByokKeys();
   const headers = {};
   if (keys.gemini) headers['X-Gemini-Api-Key'] = keys.gemini;
   if (keys.groq) headers['X-Groq-Api-Key'] = keys.groq;
-  if (keys.openrouter) headers['X-OpenRouter-Api-Key'] = keys.openrouter;
+  if (keys.openrouter && url !== '/api/stt') headers['X-OpenRouter-Api-Key'] = keys.openrouter;
   return headers;
 }
 
@@ -71,10 +86,11 @@ async function fetchJson(url, options = {}) {
     const res = await fetch(`${API_BASE}${url}`, {
       ...options,
       redirect: 'error',
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
       headers: {
-        ...(/^\/api\/(interview\/|settings\/keys|health$|stt$)/.test(url)
-          ? buildByokHeaders()
-          : {}),
+        ...buildByokHeaders(url),
         ...(options.headers || {}),
       },
       signal: controller.signal,
@@ -115,6 +131,15 @@ export async function checkHealth() {
   const start = performance.now();
   const data = await fetchJson('/api/health', { timeoutMs: 5000 });
   const latencyMs = Math.round(performance.now() - start);
+  const providers = getActiveUserKeyProviders();
+  if (providers.length)
+    return {
+      ...data,
+      llm_providers: providers,
+      demo_mode: false,
+      stt_fallback_enabled: providers.some((p) => p === 'gemini' || p === 'groq'),
+      latencyMs,
+    };
   return { ...data, latencyMs };
 }
 

@@ -150,16 +150,17 @@ export default function LandingPage({ section, onNavigate, onStatusChange }) {
           </div>
         </div>
       </section>
+      <Walkthrough persona={persona} />
       <section id="showcase" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-14">
         <h2 className="mb-6 text-3xl tracking-tight">Choose a practice session</h2>
         <div className="grid gap-3 md:grid-cols-3">
           {[
             [
               'Company questions',
-              '70 prompts with answer outlines and sample papers.',
+              '100 prompts with answer outlines and sample papers.',
               'companies',
             ],
-            ['Aptitude practice', '36 drills, a formula sheet and worked answers.', 'aptitude'],
+            ['Aptitude practice', '60 drills, a formula sheet and worked answers.', 'aptitude'],
             [
               'Resume rehearsal',
               'Build an editable question sheet for your target role.',
@@ -178,7 +179,7 @@ export default function LandingPage({ section, onNavigate, onStatusChange }) {
           ))}
         </div>
       </section>
-      <PrivacyAndFaqSection onNavigate={onNavigate} />
+      <PrivacyAndFaqSection />
       <SiteFooter onNavigate={onNavigate} />
     </main>
   );
@@ -207,7 +208,7 @@ const FAQ_ITEMS = [
   },
 ];
 
-function PrivacyAndFaqSection({ onNavigate }) {
+function PrivacyAndFaqSection() {
   const [openFaq, setOpenFaq] = useState(-1);
 
   return (
@@ -215,14 +216,11 @@ function PrivacyAndFaqSection({ onNavigate }) {
       <div className="mx-auto max-w-6xl space-y-14">
         {/* Interactive Frequently Asked Questions (Smooth Grid Accordion CSS + Exact Alignment) */}
         <div className="grid items-start gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-4 lg:sticky lg:top-28">
+          <div className="lg:col-span-4">
             <h2 className="text-3xl font-medium tracking-tight">Common questions</h2>
             <p className="mt-3 text-sm text-white/60">
               Learn what gets saved and how feedback works.
             </p>
-            <button className="qt-btn-primary mt-5" onClick={() => onNavigate('setup')}>
-              Start a mock →
-            </button>
           </div>
           <div className="faq-list lg:col-span-8">
             {FAQ_ITEMS.map((item, idx) => {
@@ -262,47 +260,210 @@ function PrivacyAndFaqSection({ onNavigate }) {
   );
 }
 
-function SiteFooter({ onNavigate }) {
-  const links = [
-    ['setup', 'Live interview'],
-    ['questions', 'Questions'],
-    ['history', 'History'],
-    ['research', 'Research'],
-    ['report', 'Report'],
-  ];
+const scenes = [
+  [
+    'The question',
+    'Start with a real project',
+    'The interviewer uses your resume and role to ask what you did and why it mattered.',
+  ],
+  [
+    'The interview',
+    'Take time to answer',
+    'Speak at your own pace. Finish your answer when you are ready for a follow-up or the next question.',
+  ],
+  [
+    'The report',
+    'Review the evidence',
+    'After the interview, compare your answer with the feedback. Pick one change and rehearse again.',
+  ],
+];
 
+function Walkthrough({ persona }) {
+  const ref = useRef(null);
+  const [stage, setStage] = useState(0);
+  const [typed, setTyped] = useState(0);
+  const question = 'How did you make the dashboard load faster?';
+  useEffect(() => {
+    const items = ref.current.querySelectorAll('[data-scene]');
+    if (
+      !window.IntersectionObserver ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setTyped(question.length);
+      return;
+    }
+    let timer;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const index = Number(entry.target.dataset.scene);
+          setStage(index);
+          if (index === 0 && !timer) {
+            let i = 0;
+            timer = setInterval(() => {
+              setTyped(++i);
+              if (i >= question.length) clearInterval(timer);
+            }, 42);
+          }
+        }
+      },
+      { rootMargin: '-32% 0px -32% 0px' },
+    );
+    items.forEach((el) => observer.observe(el));
+    return () => {
+      observer.disconnect();
+      clearInterval(timer);
+    };
+  }, []);
   return (
-    <footer className="relative overflow-hidden border-t border-white/10 bg-[#040406] px-6 pb-8 pt-10 text-white">
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px"
-        style={{ background: 'linear-gradient(90deg, transparent, #CBA6E8, #E1F534, transparent)' }}
-      />
-      <div className="mx-auto max-w-6xl">
-        <div className="flex flex-wrap items-center justify-between gap-6 border-b border-white/10 pb-6">
-          <div className="max-w-sm">
-            <Logo size={30} showText />
-            <p className="mt-3 text-[13px] leading-relaxed text-[#9CA3AF]">
-              Recordings stay on this device.
-            </p>
-          </div>
-          <nav
-            aria-label="Footer"
-            className="flex flex-wrap gap-x-5 gap-y-3 text-sm text-[#D6D2E0]"
+    <section ref={ref} className="tour" aria-label="How the interview works" id="preview">
+      <div className="tour-index">
+        <p className="pixel-greeting text-[#d3acfb]">Studio preview</p>
+        <h2 className="mt-4 text-4xl tracking-tight">Inside a mock interview</h2>
+        <nav aria-label="Preview steps">
+          {scenes.map(([title], i) => (
+            <button
+              key={title}
+              onClick={() =>
+                document.getElementById('scene-' + i)?.scrollIntoView({ block: 'center' })
+              }
+              aria-current={stage === i ? 'step' : undefined}
+            >
+              <span>0{i + 1}</span>
+              {title}
+            </button>
+          ))}
+        </nav>
+      </div>
+      <div className="min-w-0">
+        {scenes.map(([label, title, copy], i) => (
+          <article
+            key={label}
+            id={'scene-' + i}
+            data-scene={i}
+            className={stage === i ? 'in-view' : ''}
           >
-            {links.map(([route, label]) => (
+            <div className="tour-screen qt-panel">
+              <div className="flex items-center justify-between text-xs text-white/70">
+                <span className="font-mono text-[#e1f534]">0{i + 1} / 03</span>Sample · {label}
+              </div>
+              {i === 0 ? (
+                <div className="my-auto py-6">
+                  <p className="qt-caption mb-4">Full-stack engineer · Project deep dive</p>
+                  <h3
+                    aria-label={question}
+                    className="text-2xl sm:text-4xl tracking-tight min-h-[3.6em]"
+                  >
+                    <span aria-hidden="true">
+                      {question.slice(0, typed)}
+                      <span className="text-[#e1f534]">▍</span>
+                    </span>
+                  </h3>
+                </div>
+              ) : i === 1 ? (
+                <div className="flex flex-col sm:flex-row items-center gap-6 my-auto py-4">
+                  <img
+                    loading="lazy"
+                    alt="Interviewer"
+                    className="rounded-xl w-28 sm:w-2/5 aspect-square object-cover grayscale"
+                    src={'/models/interviewer-bust-' + persona + '.jpg'}
+                  />
+                  <div>
+                    <p className="text-[#5fd6a8] text-sm">Your turn</p>
+                    <div aria-hidden="true" className="my-4 h-10 flex items-center gap-1">
+                      {Array.from({ length: 24 }, (_, j) => (
+                        <i
+                          key={j}
+                          className="w-1 rounded bg-[#5fd6a8]"
+                          style={{
+                            height: 8 + Math.abs(Math.sin(j * 1.76)) * 28,
+                            animationDelay: -j * 0.11 + 's',
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <p>“I traced the delay to a repeated query and cached the result.”</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4 my-auto py-5">
+                  {[
+                    ['What worked', 'You named the bottleneck and explained your fix.'],
+                    ['What was missing', 'How did you verify the page was faster?'],
+                    ['Try next', 'Compare load times before and after using the same dataset.'],
+                  ].map(([a, b]) => (
+                    <div className="border-l-2 border-[#cba6e8] pl-4 last:border-[#e1f534]" key={a}>
+                      <p className="text-sm text-[#d3acfb]">{a}</p>
+                      <p>{b}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <h3 className="qt-h2 mt-6">{title}</h3>
+            <p className="qt-body mt-2">{copy}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+function SiteFooter({ onNavigate }) {
+  const groups = [
+    [
+      'Practice',
+      [
+        ['Mock interview', 'setup'],
+        ['Resume & job', 'questions'],
+        ['Companies', 'questions', 'companies'],
+        ['Aptitude', 'questions', 'aptitude'],
+      ],
+    ],
+    [
+      'Review',
+      [
+        ['Latest report', 'report'],
+        ['Recordings', 'history'],
+        ['Progress', 'history', 'progress'],
+      ],
+    ],
+    [
+      'Resources',
+      [
+        ['Research', 'research'],
+        ['API keys', 'research', 'api-keys'],
+        ['Data flow', 'research', 'data-flow'],
+      ],
+    ],
+  ];
+  return (
+    <footer className="border-t border-white/10 bg-[#0c0b11] px-5 py-12">
+      <div className="mx-auto max-w-6xl grid grid-cols-2 gap-8 md:grid-cols-4">
+        <div>
+          <Logo size={28} showText />
+          <p className="qt-caption mt-3">© {new Date().getFullYear()} Rehearse Lift</p>
+          <button
+            className="inline-block mt-5 text-sm text-[#e1f534]"
+            onClick={() => window.scrollTo(0, 0)}
+          >
+            Back to top ↑
+          </button>
+        </div>
+        {groups.map(([name, links]) => (
+          <nav aria-label={name + ' links'} key={name} className="flex flex-col items-start">
+            <h3 className="font-medium mb-3">{name}</h3>
+            {links.map(([title, route, page]) => (
               <button
-                key={route}
-                type="button"
-                onClick={() => onNavigate(route)}
-                className="transition-colors hover:text-[#E1F534]"
+                key={title}
+                className="py-2 text-left text-sm text-white/70 hover:text-[#e1f534]"
+                onClick={() => onNavigate(route, page)}
               >
-                {label}
+                {title}
               </button>
             ))}
           </nav>
-        </div>
-
-        <div className="pt-5 text-xs text-white/50">© {new Date().getFullYear()} Rehearse Lift</div>
+        ))}
       </div>
     </footer>
   );

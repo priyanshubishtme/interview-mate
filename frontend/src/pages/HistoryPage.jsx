@@ -62,7 +62,7 @@ function ProgressAreaChart({ points }) {
     <div className="mt-3 w-full overflow-x-auto">
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="h-[188px] w-full max-w-[680px]"
+        className="h-[188px] min-w-[540px] w-full max-w-[680px]"
         role="img"
         aria-label="Interview score progression chart"
       >
@@ -114,7 +114,10 @@ function ProgressAreaChart({ points }) {
                 {pt.overall}
               </text>
               <text x={cx} y={H - 8} textAnchor="middle" fontSize="11" fill="#9A97A6">
-                #{i + 1}
+                {new Date(pt.date).toLocaleDateString(undefined, {
+                  day: 'numeric',
+                  month: 'numeric',
+                })}
               </text>
             </g>
           );
@@ -253,7 +256,7 @@ export default function HistoryPage({ section, onPage, onOpenReport, onStartNew,
   const integritySummary = selected?.report?.integrity_summary || {};
 
   return (
-    <main className="qt-page qt-page-mint overflow-x-clip px-5 pb-24 pt-28">
+    <main className="qt-page qt-page-mint px-5 pb-12 pt-6">
       <div className="film-grain pointer-events-none fixed inset-0" />
       <div className="relative z-10 mx-auto max-w-6xl space-y-8">
         <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -311,16 +314,24 @@ export default function HistoryPage({ section, onPage, onOpenReport, onStartNew,
         </nav>
         {showProgress && (
           <>
+            <p className="qt-body">
+              This browser keeps your transcripts and reports in its local database. Only the three
+              most recent recordings are retained. Progress uses up to 30 recent sessions stored
+              separately in your local profile. Clearing site data removes both. Download important
+              recordings first.
+            </p>
             <div className="flex flex-wrap gap-x-8 gap-y-2 border-y border-[var(--border-subtle)] py-3.5">
               <p className="qt-caption">
                 Saved: <span className="text-white tabular-nums">{sessions.length}</span> (
                 {videoCount} video)
               </p>
               <p className="qt-caption">
-                Used: <span className="text-white tabular-nums">{formatBytes(totalBytes)}</span>
+                Recording size:{' '}
+                <span className="text-white tabular-nums">{formatBytes(totalBytes)}</span>
               </p>
               <p className="qt-caption">
-                Free quota: <span className="text-white tabular-nums">{quotaFreeLabel}</span>
+                Estimated space available:{' '}
+                <span className="text-white tabular-nums">{quotaFreeLabel}</span>
               </p>
               <p className="qt-caption">
                 Formats: <span className="text-white">720p Standard / 540p Compact</span>
@@ -353,6 +364,52 @@ export default function HistoryPage({ section, onPage, onOpenReport, onStartNew,
                   )}
                 </div>
                 <ProgressAreaChart points={scoredPoints} />
+                <p className="qt-caption">
+                  Last 12 scored sessions, oldest first. The change above compares your first and
+                  latest scored sessions in this profile. Unscored sessions are excluded.
+                </p>
+                <div className="mt-4 space-y-3">
+                  {['technical', 'relevance', 'confidence', 'body_language'].map((k, i) => {
+                    const vals = scoredPoints.filter((p) => Number.isFinite(p[k])).slice(-12);
+                    if (!vals.length) return null;
+                    return (
+                      <div key={k}>
+                        <div className="flex justify-between text-sm">
+                          <span>{dimAverages[i].label}</span>
+                          <span>
+                            {vals[0][k]} → {vals.at(-1)[k]}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex h-12 gap-1 items-end">
+                          {vals.map((v) => (
+                            <span
+                              key={v.session_id}
+                              className="flex-1 max-w-12 bg-white/5 h-full flex items-end"
+                              role="img"
+                              aria-label={new Date(v.date).toLocaleDateString() + ' score ' + v[k]}
+                              title={
+                                new Date(v.date).toLocaleString() +
+                                ' · ' +
+                                v.role +
+                                ' · ' +
+                                v[k] +
+                                '/100'
+                              }
+                            >
+                              <span
+                                style={{
+                                  height: v[k] + '%',
+                                  backgroundColor: dimAverages[i].color,
+                                  width: '100%',
+                                }}
+                              />
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="qt-panel flex flex-col justify-between gap-4 p-6">
@@ -373,7 +430,7 @@ export default function HistoryPage({ section, onPage, onOpenReport, onStartNew,
                         <div
                           className="h-full rounded-full transition-all duration-500"
                           style={{
-                            width: row.avg !== null ? `${Math.max(4, row.avg)}%` : '0%',
+                            width: row.avg !== null ? `${row.avg}%` : '0%',
                             backgroundColor: row.color,
                           }}
                         />

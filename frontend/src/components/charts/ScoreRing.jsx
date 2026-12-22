@@ -4,13 +4,12 @@ import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
 export function getScoreBand(score) {
   if (score === null || score === undefined || Number.isNaN(Number(score))) {
     return {
-      label: 'Insufficient audio',
+      label: 'Not scored',
       color: 'text-[var(--text-secondary)]',
       stroke: '#9A97A6',
       bar: '#9A97A6',
       Icon: Info,
-      summary:
-        'Too little spoken audio was captured to calculate a fair score, so no number was guessed.',
+      summary: 'There is not enough evidence to calculate a score.',
     };
   }
   const n = Number(score);
@@ -55,7 +54,7 @@ export function getScoreBand(score) {
 }
 
 /** Animated radial SVG ring (respects prefers-reduced-motion). */
-export default function ScoreRing({ score, size = 124, label = 'Zero-base strict rubric' }) {
+export default function ScoreRing({ score, size = 124, label = 'Answer quality' }) {
   const measured = score !== null && score !== undefined && !Number.isNaN(Number(score));
   const target = measured ? Math.max(0, Math.min(100, Number(score))) : 0;
   const band = getScoreBand(score);
@@ -105,7 +104,7 @@ export default function ScoreRing({ score, size = 124, label = 'Zero-base strict
   const offset = circ * (1 - displayVal / 100);
 
   return (
-    <div className="flex items-center gap-5">
+    <div className="flex flex-wrap items-center gap-5">
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <svg
           viewBox="0 0 116 116"

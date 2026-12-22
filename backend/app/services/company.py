@@ -19,7 +19,7 @@ BANKS = {
     "Cognizant": [
         ("How would you list customers and their orders with an inner join? What about customers with no orders?",
          "SELECT c.name, o.id FROM customers c INNER JOIN orders o ON c.id = o.customer_id. Use LEFT JOIN to include customers with no match and NULL order fields.", ["join", "customer", "left", "null"]),
-        ("Split an array into chunks of size k. How would you handle the last chunk?",
+        ("Given an array and a positive integer k, split the array into consecutive chunks of at most k elements. Keep any partial final chunk. Example: [1,2,3] and k=2 returns [[1,2],[3]].",
          "Reject nonpositive k. Step by k and slice up to min(i+k, n). Trace five elements with k equal to two. Copying takes linear time.", ["slice", "index", "linear", "size"]),
         ("When would you choose Java over Python for a service?",
          "Compare static typing, runtime characteristics and team familiarity. Name one workload and explain how you would benchmark the choice.", ["type", "runtime", "team", "benchmark"]),
@@ -36,7 +36,7 @@ BANKS = {
 # Practice themes, not leaked or employer-certified interview questions.
 BANKS.update({
     "Infosys": [
-        ("Find the maximum sum of a contiguous part of an array with negative entries.",
+        ("Given a nonempty integer array, return the maximum sum of a nonempty contiguous subarray in linear time. Example: [-3, 4, -1, 2] returns 5. For [-5, -2], return -2.",
          "Track the best sum ending here and the best overall. Start with the first value. Trace an all-negative input.", ["sum", "negative", "maximum", "linear"]),
         ("How do you find a cycle in a linked list without extra memory?",
          "Advance two pointers at different speeds. If they meet there is a cycle. Stop when the fast one reaches null.", ["slow", "fast", "pointer", "null"]),
@@ -66,9 +66,9 @@ BANKS.update({
          "Compare percentiles before and after release. Trace slow dependencies, mitigate and verify recovery.", ["latency", "trace", "release", "percentile"]),
     ],
     "Microsoft": [
-        ("Find the shortest path in an unweighted grid with blocked cells.",
+        ("Given a rectangular grid of open (0) and blocked (1) cells, return the fewest orthogonal moves from the top left to the bottom right, or -1 if unreachable. Example: [[0,1],[0,0]] returns 2.",
          "Use breadth-first search. Mark cells visited on enqueue and track distance. Test unreachable targets.", ["queue", "visited", "distance", "path"]),
-        ("Design an LRU cache with constant-time get and put.",
+        ("Implement an LRU cache of positive capacity with average constant-time get and put. Return -1 on a miss. Reads and updates refresh recency. Example: at capacity 2, put A=1, put B=2, get A, put C=3. Now get B returns -1.",
          "Use a hash map for lookup and a doubly linked list for recency. Evict from the tail at capacity.", ["map", "list", "tail", "capacity"]),
         ("How would you test a shared document editor after a network outage?",
          "Simulate offline edits, reconnect in different orders and check convergence, conflicts and data loss.", ["offline", "conflict", "test", "data"]),
@@ -121,13 +121,13 @@ BANKS["Cognizant"].extend([
 ])
 
 BANKS["Infosys"].extend([
-    ("Find the longest substring without repeated characters.",
+    ("Given a string, return its longest substring without repeated characters. Break ties by earliest start and return an empty string for empty input. Example: abba returns ab.",
      "Track last indices and move the left boundary past a duplicate only if it is inside the current window. Trace abba.",
      ["window", "index", "duplicate", "length"]),
     ("How many paths cross an obstacle grid moving only down or right?",
      "Set blocked cells to zero. Each free cell sums its upper and left neighbors. Initialize the start if free.",
      ["grid", "sum", "path", "dynamic"]),
-    ("Find the first position of a target in a sorted array with duplicates.",
+    ("Given a nondecreasing integer array and a target, return its first zero-based index in logarithmic time or -1 if absent. Example: [1,2,2,4] and 2 returns 1.",
      "Binary search for the first element at least as large as the target. Check bounds and equality before returning.",
      ["binary", "search", "index", "target"]),
     ("How can you tell if two strings are anagrams?",
@@ -172,7 +172,7 @@ BANKS["Amazon"].extend([
     ("How would you estimate storage for purchase events?",
      "Multiply daily orders by events per order and bytes per event. Include retention and replicas. State the units.",
      ["storage", "event", "bytes", "replica"]),
-    ("Find a pair of product prices equal to a budget.",
+    ("Given integer prices and a budget, return any two distinct zero-based indices whose prices sum to the budget, or an empty list. Example: [4,2,4] and 8 returns [0,2].",
      "Scan once and look up the complement in a set before inserting the current price. Test two equal prices.",
      ["set", "complement", "price", "linear"]),
     ("Tell me about a decision you reversed after seeing customer data.",
@@ -203,6 +203,62 @@ BANKS["Microsoft"].extend([
      "Explain the barrier, the change you made, how you checked it with users and one remaining limitation.",
      ["user", "feedback", "test", "accessibility"]),
 ])
+
+
+
+# The example and solution stay together in the UI, workbook and live bank.
+_EXTRA = {
+    "TCS": [
+        ("Given a list of integers, move zeros to the end in place without changing the order of other items. Example: [0,4,0,2] becomes [4,2,0,0].", "Write nonzero values at a moving index, then fill the remaining slots with zeros. Use linear time and constant extra space.", ["index", "linear", "zero", "space"]),
+        ("Given a positive decimal integer, return the sum of its digits without converting it to a string. Example: 208 returns 10.", "Add the remainder modulo ten and divide by ten using integer division. Repeat until zero.", ["remainder","modulo","divide","zero"]),
+        ("Given two strings, return their longest common prefix, or an empty string if there is none. Example: flight and flip return fli.", "Compare corresponding characters until the first mismatch or the end of the shorter string. Return the prefix ending before that index.", ["compare","index","prefix","length"]),
+        ("How would you distinguish a primary key from a unique constraint in SQL?", "A primary key identifies each row and disallows nulls. A table can have several unique constraints. Check how your database handles nulls.", ["unique","primary","null","row"]),
+        ("Why might a Java program throw a null pointer exception only in production?", "Compare input data and configuration, reproduce the failing path with a missing value and enforce an explicit contract at the boundary.", ["input","null","test","configuration"]),
+        ("Tell me about handing a project over to a new teammate.", "Describe a setup obstacle, a reproducible example, and how you confirmed the teammate could run a test independently.", ["setup","example","test","team"]),
+    ],
+    "Cognizant": [
+        ("Given two unsorted integer arrays, return their distinct intersection in the order of the first array. Example: [3,2,3,1] and [2,3] return [3,2].", "Build a set from the second array. Scan the first and remove each match after emitting it. Expected linear time.", ["set","match","remove","linear"]),
+        ("Given an ASCII string, return its run-length encoding as character-count pairs. Example: aaabbca returns a3b2c1a1. Empty input returns an empty string.", "Track the current character and count. Emit on change and flush the last run after the loop.", ["character","count","last","loop"]),
+        ("Given a list of integer readings, return the first zero-based index where the sum to the left equals the sum to the right. Return -1 if none exists. Example: [2,4,2] returns 1.", "Compute the total once. At each index compare the left sum with total minus left minus current. Then update left.", ["sum","total","index","linear"]),
+        ("How would you diagnose an API returning valid JSON with the wrong values?", "Check a known input against the stored row, inspect field mapping and caching, then add a contract test for the response.", ["mapping","cache","test","input"]),
+        ("How does a shallow copy differ from a deep copy in Python?", "Show a nested list. A shallow copy shares inner objects, while a deep copy recursively copies them. Mutate an inner list to demonstrate.", ["nested","list","copy","object"]),
+        ("Tell me about explaining a technical constraint to a client who needed a quick fix.", "Name the deadline and risk. Present two options, explain what the client chose and how you verified the outcome.", ["client","risk","option","result"]),
+    ],
+    "Infosys": [
+        ("Given positive integers and a positive target, return the minimum length of a contiguous subarray whose sum reaches the target, or 0 if none exists. Example: [2,3,1,2,4,3] and 7 return 2.", "Extend the right edge and shrink the left while the sum qualifies. Positive values make this sliding window linear.", ["window","sum","positive","linear"]),
+        ("Given a string of round and square brackets, return whether every bracket closes in the correct order. Example: ([]) is valid and ([)] is invalid. Empty input is valid.", "Push opening brackets onto a stack. Reject a mismatched close or an empty pop. Require an empty stack at the end.", ["stack","empty","push","match"]),
+        ("Given an array of daily prices, return the largest profit from one buy followed by one sale. Return zero if no profitable sale exists. Example: [8,2,6,1] returns 4.", "Track the minimum price seen so far and the best difference at each step. A descending list returns zero.", ["minimum","difference","profit","linear"]),
+        ("When does memoization help a recursive solution?", "Show repeated states in a recurrence. Identify a complete cache key and compare the number of unique states with the recursion tree.", ["state","cache","key","recursion"]),
+        ("How would you test a solution that times out only on large inputs?", "Construct a worst-case input, count dominant operations, profile the hot loop and compare scaling after the change.", ["input","loop","profile","time"]),
+        ("Tell me about a time your first algorithm was wrong.", "Give a failing example, identify the broken assumption, explain the revised invariant and add a regression test.", ["example","assumption","test","algorithm"]),
+    ],
+    "Accenture": [
+        ("Given a list of invoice amounts in paise, return the running totals in order. Refunds are negative. Example: [500,-100,50] returns [500,400,450].", "Accumulate an integer sum and append it after each amount. Check empty input and refunds larger than the balance.", ["sum","integer","refund","append"]),
+        ("Given a sequence of ticket IDs, return each duplicated ID once in order of its second occurrence. Example: [A,B,B,A,B] returns [B,A].", "Count IDs in a map. Emit only when the count reaches two, ignoring later repeats.", ["count","map","order","duplicate"]),
+        ("Given a list of integer task durations and a positive limit, return the number of tasks strictly exceeding the limit. Example: [2,5,8,5] with limit 5 returns 1.", "Scan once and increment a counter for values greater than the limit. Test equality and empty input.", ["count","limit","greater","test"]),
+        ("How would you define success for a customer-support automation pilot?", "Pick a baseline, a target such as resolution time and a guardrail such as reopened tickets. Agree on a review date.", ["baseline","time","ticket","target"]),
+        ("How would you plan a rollback for a schema migration?", "Keep old readers compatible, back up existing data and rehearse restoration. Define a failure threshold before switching traffic.", ["backup","restore","schema","test"]),
+        ("Tell me about a request you declined to protect a deadline.", "Explain the consequence, what you offered instead, who agreed and whether the reduced scope met the goal.", ["deadline","scope","goal","team"]),
+    ],
+    "Amazon": [
+        ("Given an array of order values and an integer k between 1 and its length, return the largest sum of any k consecutive values. Example: [2,1,7,3] and 2 return 10.", "Sum the first window, then add the incoming value and subtract the outgoing value. Track the maximum in linear time.", ["window","sum","maximum","linear"]),
+        ("Given nonnegative package weights in dispatch order and a positive truck capacity, return the minimum trips without reordering or splitting packages. Return -1 if a package is too heavy. Example: [3,4,2] and 6 return 2.", "Fill each truck with the longest prefix that fits. Start a new trip when the next package exceeds capacity. Empty input needs zero trips.", ["greedy","capacity","prefix","order"]),
+        ("Given a list of timestamps sorted in whole seconds, return the most arrivals in any half-open 60-second interval. Example: [0,30,59,60] returns 3.", "Move a left pointer while the gap is at least 60. Take the maximum window length ending at each arrival.", ["window","pointer","maximum","time"]),
+        ("How would you protect checkout when a recommendation service slows down?", "Set a timeout, isolate resources and show a fallback. Monitor checkout errors and test the degraded path.", ["timeout","fallback","error","test"]),
+        ("How would you measure whether faster delivery estimates helped customers?", "Compare promise accuracy, late deliveries and cancellations against a baseline. Segment by region to catch uneven effects.", ["customer","baseline","accuracy","region"]),
+        ("Tell me about a time you took responsibility for an incident outside your assignment.", "State the customer impact, how you coordinated with the owner, what you fixed and what changed afterwards.", ["customer","impact","owner","fix"]),
+    ],
+    "Microsoft": [
+        ("Given inclusive meeting intervals, merge all overlapping intervals and return them in ascending order. Example: [[5,7],[1,3],[3,4]] returns [[1,4],[5,7]].", "Sort by start and extend the previous end when the next start is at most that end. Sorting costs O(n log n).", ["sort","start","end","merge"]),
+        ("Given a binary tree, return node values by level from left to right. An empty tree returns an empty list. Example: root 4 with children 2 and 7 returns [[4],[2,7]].", "Use a queue. Process the current queue length as one level while adding children for the next.", ["queue","level","child","length"]),
+        ("Given a sorted array of unique integers, return the first index where a target could be inserted while preserving order. Example: [1,3,7] and 5 return 2. Use logarithmic time.", "Use binary search over a half-open range. If the midpoint is smaller, move the lower bound past it. Otherwise lower the upper bound.", ["binary","search","index","bound"]),
+        ("How would you design undo and redo for a text editor?", "Store reversible operations on two stacks. Undo moves an operation to redo. A new edit clears the redo stack. Discuss memory limits.", ["stack","undo","redo","memory"]),
+        ("How would you investigate an intermittent crash after a software update?", "Group crash signatures by version, compare affected environments, isolate the change and roll back if impact warrants it.", ["version","crash","change","impact"]),
+        ("Tell me about incorporating a different perspective into a design review.", "Name the initial assumption, what a reviewer challenged, how you tested both designs and what the team chose.", ["review","test","design","team"]),
+    ],
+}
+for _company, _questions in _EXTRA.items():
+    BANKS[_company].extend(_questions)
 
 
 def tailor(items, config, resume):

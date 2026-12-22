@@ -9,7 +9,7 @@ from app.config import request_byok_keys, settings
 from app.routes import health, interview, resume, settings as settings_route, speech
 
 app = FastAPI(
-    title="Rehearslyft API",
+    title="Rehearse Lift API",
     description="Stateless FastAPI proxy for resume parsing, grounded questions, neural TTS, and zero-base scoring.",
     version="1.5.0",
 )
@@ -60,6 +60,10 @@ async def security_and_byok_middleware(request: Request, call_next):
         if v
     }
     if byok:
+        if path not in {"/api/settings/keys", "/api/settings/keys/test", "/api/stt",
+                        "/api/interview/preview", "/api/interview/start",
+                        "/api/interview/turn", "/api/interview/finish"}:
+            return JSONResponse(status_code=403, content={"detail": "Keys are not accepted on this route."})
         local_hosts = {"localhost", "127.0.0.1", "::1"}
         origin = request.headers.get("origin")
         if (not request.client or request.client.host not in local_hosts
@@ -75,6 +79,8 @@ async def security_and_byok_middleware(request: Request, call_next):
         request_byok_keys.reset(token)
 
     # 3. Standard HTTP security headers
+    if path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -102,4 +108,4 @@ app.include_router(settings_route.router)
 
 @app.get("/")
 async def root() -> dict:
-    return {"app": "Rehearslyft API", "version": "1.5.0", "docs": "/docs", "health": "/api/health"}
+    return {"app": "Rehearse Lift API", "version": "1.5.0", "docs": "/docs", "health": "/api/health"}

@@ -46,7 +46,7 @@ export default function Navbar({
   // Strict minimal distraction-free bar INSIDE the Interview Room (no Landing/Setup/Report links!)
   if (interviewMeta) {
     return (
-      <header className="pointer-events-none fixed left-0 right-0 top-4 z-50 flex justify-center px-3">
+      <header className="pointer-events-none absolute left-0 right-0 top-4 z-50 flex justify-center px-3">
         <div className="glass-pill pointer-events-auto flex items-center gap-3.5 rounded-[10px] px-3 py-1.5 text-[12px] text-white">
           <Logo size={20} showText />
           <span className="h-3.5 w-px bg-white/15" />
@@ -69,7 +69,7 @@ export default function Navbar({
   }
 
   return (
-    <header className="pointer-events-none fixed left-0 right-0 top-4 z-50 flex justify-center px-3">
+    <header className="pointer-events-none absolute left-0 right-0 top-4 z-50 flex justify-center px-3">
       <nav
         aria-label="Primary navigation"
         className="pointer-events-auto flex w-full max-w-6xl justify-between items-center gap-1 rounded-2xl border border-white/10 bg-[#121117] shadow-lg px-4 py-2 text-[12px] text-white sm:gap-4"
@@ -92,6 +92,7 @@ export default function Navbar({
         <div className="hidden items-center gap-1 lg:flex">
           <span className="mr-2 h-3.5 w-px bg-white/15" />
           {[
+            ['preview', 'How it works', () => document.getElementById('preview')?.scrollIntoView()],
             ['showcase', 'Practice', jumpToShowcase],
             ['questions', 'Question prep', () => onNavigate('questions')],
             ['report', 'Report', () => onNavigate('report')],
@@ -99,7 +100,7 @@ export default function Navbar({
             ['research', 'Research', () => onNavigate('research')],
             ['profile', currentAccount() ? 'Profile' : 'Sign in', () => onNavigate('profile')],
           ].map(([key, label, fn]) => {
-            const active = key === 'showcase' ? route === 'landing' : route === key;
+            const active = route === key;
             return (
               <button
                 key={key}
@@ -149,6 +150,7 @@ export default function Navbar({
         <div className="glass-pill pointer-events-auto absolute right-3 top-16 max-h-[75dvh] overflow-y-auto flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] lg:hidden">
           {[
             ['landing', 'Home'],
+            ['preview', 'How it works'],
             ['questions', 'Question Prep Sheet'],
             ['showcase', 'Practice'],
             ['report', 'Report'],
@@ -161,7 +163,8 @@ export default function Navbar({
               type="button"
               onClick={() => {
                 setMenuOpen(false);
-                if (key === 'showcase') jumpToShowcase();
+                if (key === 'preview') document.getElementById('preview')?.scrollIntoView();
+                else if (key === 'showcase') jumpToShowcase();
                 else onNavigate(key);
               }}
               className={`rounded-[8px] min-h-11 px-3 py-2 text-left transition hover:bg-white/10 ${

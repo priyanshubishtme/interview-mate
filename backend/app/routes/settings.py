@@ -12,9 +12,7 @@ def _mask_key(raw: str) -> Optional[str]:
     clean = (raw or "").strip()
     if not clean:
         return None
-    if len(clean) <= 6:
-        return "••••"
-    return f"••••{clean[-4:]}"
+    return "••••"
 
 
 def _build_status_payload(env_persisted: Optional[bool] = None, message: Optional[str] = None) -> dict:

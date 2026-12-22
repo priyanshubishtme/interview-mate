@@ -109,7 +109,7 @@ function Studio({ signedIn, onAccountChange }) {
       const url = new URL(location.pathname, location.origin);
       if (nextRoute !== 'landing') url.searchParams.set('view', nextRoute);
       if (sectionId) url.searchParams.set('page', sectionId);
-      if (url.href !== location.href) history.pushState(null, '', url);
+      if (url.href !== location.href) history.pushState({ studio: true }, '', url);
     }
     setSection(sectionId);
     setRoute(nextRoute);
@@ -127,7 +127,21 @@ function Studio({ signedIn, onAccountChange }) {
           <Account onChange={onAccountChange} />
         </Modal>
       )}
-      {route !== 'interview' && (
+      {!['landing', 'interview', 'check', 'setup'].includes(route) && (
+        <div className="inner-back print:hidden">
+          <button
+            type="button"
+            className="qt-btn-secondary"
+            onClick={() => {
+              if (history.state?.studio) history.back();
+              else navigate(section ? route : 'landing');
+            }}
+          >
+            ← Back
+          </button>
+        </div>
+      )}
+      {route === 'landing' && (
         <Navbar route={route} onNavigate={navigate} status={status} interviewMeta={null} />
       )}
 

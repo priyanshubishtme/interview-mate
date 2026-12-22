@@ -39,7 +39,7 @@ class InterviewMateApiTests(unittest.TestCase):
         gem = r_user_a.json()["providers"]["gemini"]
         self.assertTrue(gem["configured"])
         self.assertEqual(gem["source"], "browser_session")
-        self.assertEqual(gem["hint"], "••••8421")
+        self.assertEqual(gem["hint"], "••••")
 
         # Next request with no header must NEVER inherit User A's key
         r_user_b = self.client.get("/api/settings/keys")
@@ -48,8 +48,12 @@ class InterviewMateApiTests(unittest.TestCase):
 
         # Health endpoint honors per-request BYOK header
         r_health_a = self.client.get("/api/health", headers={"X-Groq-Api-Key": "GROQ_TEST_9999"})
-        self.assertIn("groq", r_health_a.json()["llm_providers"])
-        self.assertTrue(r_health_a.json()["stt_fallback_enabled"])
+        self.assertEqual(r_health_a.status_code, 403)
+        self.assertEqual(r_user_a.headers["cache-control"], "no-store")
+        for path in ("/api/interview/banks", "/api/tts", "/api/resume/parse"):
+            res = self.client.get(path, headers={"X-Gemini-Api-Key": secret})
+            self.assertEqual(res.status_code, 403)
+            self.assertNotIn(secret, res.text)
 
     def test_cors_preflight_allows_byok_headers(self) -> None:
         for origin in (
@@ -176,6 +180,71 @@ class InterviewMateApiTests(unittest.TestCase):
         self.assertEqual(remote.get(endpoint, headers=headers).status_code, 403)
         self.assertEqual(self.client.post(endpoint, json={}).status_code, 405)
 
+    def test_docx_to_four_turn_report(self):
+        from io import BytesIO
+        from docx import Document
+        doc = Document()
+        doc.add_paragraph("Sample Candidate")
+        doc.add_paragraph("Skills: Python, SQL, FastAPI")
+        doc.add_paragraph("Projects")
+        doc.add_paragraph("DataDesk | Built a dashboard in Python and SQL for reporting on retail orders. Cached repeated queries.")
+        buf = BytesIO()
+        doc.save(buf)
+        headers = {"X-Practice-Mode": "bank"}
+        uploaded = self.client.post("/api/resume/parse", files={"file": ("sample.docx", buf.getvalue())})
+        self.assertEqual(uploaded.status_code, 200)
+        resume = uploaded.json()
+        self.assertGreater(resume["char_count"], 80)
+        inputs = {"config": {"role": "Full-Stack Engineer", "length_minutes": 5,
+                             "company": "TCS", "job_description": "Build SQL dashboards in Python."},
+                  "resume": resume}
+        def send(action, **extra):
+            result = self.client.post("/api/interview/" + action, headers=headers, json={**inputs, **extra})
+            self.assertEqual(result.status_code, 200, result.text)
+            return result.json()
+        self.assertEqual(len(send("preview")["questions"]), 4)
+        session = send("start")
+        inputs["session_id"] = session["session_id"]
+        history = []
+        examples = ["I built DataDesk using Python and SQL. I owned the API for reporting.",
+                    "I used a SQL join because each customer could have several orders.",
+                    "I would test edge cases, including missing data and duplicate records.",
+                    "What would success look like in the first three months?"]
+        for i, q in enumerate(session["questions"]):
+            history.append({"turn_id": f"t{i}", "question_id": q["id"], "question_text": q["text"],
+                            "expected_keywords": q["expected_keywords"], "answer_text": examples[i],
+                            "category": q["category"], "ideal_answer_hint": q["ideal_answer_hint"]})
+            decision = send("turn", plan=session["questions"], current_question_index=i,
+                            followups_used_on_current=1, history=history, latest_answer=examples[i])
+            self.assertIsNone(decision.get("coaching"))
+        report = send("finish", turns=history)
+        self.assertIsNotNone(report["overall_score"])
+        self.assertEqual([r["answer_snippet"] for r in report["question_reviews"]], examples)
+
+    def test_progress_threshold_and_visibility_events(self):
+        headers = {"X-Practice-Mode": "bank"}
+        payload = {"session_id": "practice", "config": {"role": "Engineer"}, "resume": {},
+                   "integrity_events": [{"type": t, "time_sec": 3, "detail": t}
+                                        for t in ("window_blur", "tab_hidden", "possible_phone", "multiple_faces")],
+                   "turns": []}
+        for n in range(3):
+            report = self.client.post("/api/interview/finish", json=payload, headers=headers).json()
+            self.assertEqual(report["overall_score"] is None, n < 2)
+            self.assertEqual(report["integrity_summary"]["tab_switches"], 1)
+            self.assertEqual(len(report["integrity_events"]), 4)
+            self.assertEqual(len(report["question_reviews"]), n)
+            payload["turns"].append({"turn_id":str(n), "question_id":str(n),
+                "question_text":"Explain your query", "expected_keywords":["sql", "join"],
+                "answer_text":"I used a SQL left join because customers without any orders must be included."})
+
+    def test_company_workbooks(self):
+        banks = self.client.get("/api/interview/banks").json()
+        questions = [q for rows in banks.values() for q, _, _ in rows]
+        self.assertEqual(len(set(questions)), 100)
+        for rows in banks.values():
+            self.assertGreaterEqual(sum("Example:" in q for q, _, _ in rows), 3)
+            self.assertTrue(all(q and a and keywords for q,a,keywords in rows))
+
     def test_bank_mode_disables_configured_keys(self):
         from unittest.mock import patch
         from app.config import settings
@@ -215,6 +284,9 @@ class InterviewMateApiTests(unittest.TestCase):
         followup = {**turn, "turn_id": "t2", "is_followup": True, "answer_text": ""}
         payload = {**base, "turns": [turn, followup]}
         report = self.client.post("/api/interview/finish", json=payload).json()
+        self.assertIsNone(report["overall_score"])
+        self.assertIn("Too few", report["overall_summary"])
+        self.assertFalse(any(d["measured"] for d in report["dimensions"].values()))
         self.assertGreater(report["question_reviews"][0]["score"], report["question_reviews"][1]["score"])
         turn["speech_metrics"] = {"duration_sec": 60, "measured": True, "word_count": 160, "wpm": 160}
         turn["vision_metrics"] = {"measured": True, "eye_contact_ratio": 0.1, "face_detected_ratio": 0.9}

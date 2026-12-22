@@ -603,3 +603,236 @@ body {
     font-size: 13px;
   }
 }
+
+/* Shared page grid. Controls remain in normal flow, including at browser zoom. */
+:root {
+  --page-width: 72rem;
+  --gutter: clamp(1rem, 3vw, 1.5rem);
+  --panel-pad: clamp(1rem, 2.5vw, 1.75rem);
+}
+.qt-page {
+  padding-inline: var(--gutter);
+  overflow-wrap: anywhere;
+}
+.qt-page > .mx-auto,
+.inner-back,
+.setup-shell > div > .mx-auto {
+  width: 100%;
+  max-width: var(--page-width);
+}
+.inner-back {
+  width: min(var(--page-width), calc(100% - 2 * var(--gutter)));
+  margin: auto;
+  padding-top: 1.25rem;
+}
+.inner-back button {
+  font-size: 0.9rem;
+}
+.qt-page :is(.grid, .flex) > * {
+  min-width: 0;
+}
+.qt-page :is(input, textarea, select, .qt-chip, .qt-btn-primary, .qt-btn-secondary) {
+  max-width: 100%;
+}
+.qt-page .qt-panel {
+  min-width: 0;
+}
+.setup-shell > .relative {
+  padding-inline: 0;
+}
+.setup-shell .qt-panel,
+.prep-grid {
+  padding: var(--panel-pad);
+}
+.setup-shell header h1 {
+  font-size: clamp(1.65rem, 3.15vw, 2.25rem);
+}
+.voice-grid,
+.prep-grid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.voice-grid > *,
+.prep-grid > * {
+  min-width: 0;
+}
+.prep-grid > :not(:nth-child(2), :nth-child(3)) {
+  grid-column: 1/-1;
+}
+.prep-grid textarea.qt-input {
+  height: auto;
+  min-height: 7rem;
+  resize: vertical;
+}
+.qt-page-report .qt-panel {
+  padding: var(--panel-pad);
+}
+.qt-page-report .qt-chip {
+  white-space: normal;
+}
+.qt-page-report svg[role='img'] {
+  max-width: 100%;
+}
+.qt-page-report :is(pre, code) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.qt-page figure {
+  overflow-x: auto;
+}
+.qt-page figure svg {
+  min-width: 32rem;
+}
+.qt-page article > header + figure {
+  scrollbar-color: #655974 #16141e;
+}
+.qt-page article > p.qt-body {
+  max-width: 75ch;
+}
+@media (min-width: 960px) {
+  .voice-grid,
+  .prep-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2rem;
+  }
+  .voice-grid > :last-child,
+  .prep-grid > :nth-child(3) {
+    border-left: 1px solid var(--border-subtle);
+    padding-left: 2rem;
+  }
+  .setup-shell .qt-panel {
+    min-height: 31rem;
+  }
+}
+@media (max-width: 640px) {
+  .setup-shell nav button {
+    font-size: 0.8rem;
+  }
+  .setup-shell nav button span {
+    font-size: inherit;
+  }
+  .qt-page-report .qt-panel .flex {
+    flex-wrap: wrap;
+  }
+  .qt-page-report .qt-btn-secondary {
+    font-size: 0.85rem;
+    padding-inline: 0.75rem;
+  }
+  .qt-page .qt-panel {
+    padding: 1rem;
+  }
+}
+.tour {
+  max-width: var(--page-width);
+  margin: 4rem auto 0;
+  padding: 0 var(--gutter);
+  display: grid;
+  grid-template-columns: 0.8fr 1.35fr;
+  gap: 7%;
+  align-items: start;
+  scroll-margin-top: 6rem;
+}
+.tour-index {
+  position: sticky;
+  top: 30vh;
+  padding-block: 1rem;
+}
+.tour-index nav {
+  margin-top: 2rem;
+  display: grid;
+}
+.tour-index button {
+  display: flex;
+  gap: 1.25rem;
+  border-left: 2px solid #ffffff20;
+  padding: 1rem;
+  color: var(--text-muted);
+  text-align: left;
+}
+.tour-index button span {
+  font: 0.8rem monospace;
+  align-self: center;
+}
+.tour-index button[aria-current] {
+  border-color: var(--interactive);
+  color: var(--interactive);
+  background: linear-gradient(90deg, #e1f5340c, transparent);
+}
+.tour article {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 78svh;
+  padding-block: 2.5rem;
+}
+.tour-screen {
+  display: flex;
+  flex-direction: column;
+  min-height: clamp(19rem, 40vh, 26rem);
+  padding: var(--panel-pad);
+  background: radial-gradient(ellipse at 100% 0%, #2a203d, transparent 72%), #100e16;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tour-screen {
+    transition:
+      transform 0.55s ease-out,
+      opacity 0.5s;
+    transform: translateY(16px) scale(0.97);
+    opacity: 0.75;
+  }
+  .in-view .tour-screen {
+    transform: none;
+    opacity: 1;
+  }
+  .in-view .tour-screen i {
+    animation: voice-bars 0.7s ease-in-out infinite alternate;
+  }
+}
+@keyframes voice-bars {
+  to {
+    transform: scaleY(0.3);
+  }
+}
+@media (max-width: 850px), (max-height: 580px) {
+  .tour {
+    display: block;
+    margin-top: 2rem;
+  }
+  .tour-index {
+    position: static;
+  }
+  .tour-index nav {
+    display: none;
+  }
+  .tour article {
+    min-height: 0;
+    padding-block: 1.75rem;
+  }
+}
+
+.inner-back:has(+ .research-detail) {
+  display: none;
+}
+
+.prep-grid [aria-label='Full resume text'] {
+  min-height: 12rem;
+}
+.inner-back button {
+  border: 0;
+  padding: 0;
+  color: var(--text-secondary);
+}
+
+@media print {
+  .print-sheet h2:not(:first-of-type) {
+    break-before: page;
+  }
+  .print-sheet p {
+    white-space: pre-line;
+    break-inside: avoid;
+  }
+  .print-sheet h3 {
+    break-inside: avoid;
+  }
+}

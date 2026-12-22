@@ -1,4 +1,13 @@
-import { printSheet } from '../lib/printSheet';
+import { downloadWorkbook } from '../lib/workbook';
+const topicOf = (q) =>
+  q.includes('Example:')
+    ? 'Coding'
+    : /^(Tell me|Describe|What would)/.test(q)
+      ? 'Behavioral'
+      : /SQL|join|database|quer(y|ies)|schema|index |employees|customers|migration/i.test(q)
+        ? 'Data and SQL'
+        : 'Technical interview';
+
 import React, { useState } from 'react';
 import { getBanks } from '../lib/api';
 const links = [
@@ -78,6 +87,9 @@ const plans = {
 export default function Guide() {
   const [query, setQuery] = useState('');
   const [company, setCompany] = useState('TCS');
+  const [topic, setTopic] = useState('');
+  const [picked, setPicked] = useState([]);
+  const [onlyPicked, setOnlyPicked] = useState(false);
   const [mode, setMode] = useState('Questions');
   const [banks, setBanks] = useState(null);
   const [error, setError] = useState('');
@@ -91,11 +103,14 @@ export default function Guide() {
   }, []);
 
   const visibleBanks = Object.entries(banks || {})
-    .filter(([name]) => !company || company === name)
+    .filter(([name]) => onlyPicked || !company || company === name)
     .map(([name, items]) => [
       name,
       items.filter((row) =>
-        [name, ...row].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+        onlyPicked
+          ? picked.includes(row[0])
+          : (!topic || topicOf(row[0]) === topic) &&
+            [name, ...row].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
       ),
     ])
     .filter(([, items]) => items.length > 0);
@@ -143,7 +158,19 @@ export default function Guide() {
                 'Give the situation and task briefly, explain your own actions, then name an outcome you can support.',
               ],
               [
-                '03 · When you’re unsure',
+                '03 · Pacing',
+                'Give the conclusion in one sentence. Pause, explain one decision, then slow down for the outcome. Try the same answer in 60 seconds and then 30. Keep the evidence.',
+              ],
+              [
+                '04 · Filler drill',
+                'Record one minute. Mark each repeated “like”, “um” or “basically” during playback. Repeat with a silent breath at one transition. Keep natural pauses.',
+              ],
+              [
+                '05 · STAR in practice',
+                'Situation — A release broke search. Task — I owned the fix. Action — I reproduced the bug and added a regression test. Result — Search passed the failing case. Replace each detail with a true example of your own.',
+              ],
+              [
+                '06 · When you’re unsure',
                 'Say what you have not used, clarify the constraint, then explain a first approach and how you would verify it.',
               ],
             ].map(([title, body]) => (
@@ -182,8 +209,10 @@ export default function Guide() {
                 className="qt-input"
                 value={company}
                 onChange={(e) => {
+                  setOnlyPicked(false);
                   setCompany(e.target.value);
                   setQuery('');
+                  setTopic('');
                 }}
               >
                 {['', ...Object.keys(banks || {})].map((name) => (
@@ -193,10 +222,39 @@ export default function Guide() {
                 ))}
               </select>
             </label>
+            <select
+              className="qt-input sm:!w-auto"
+              aria-label="Practice topic"
+              value={topic}
+              onChange={(e) => {
+                setOnlyPicked(false);
+                setTopic(e.target.value);
+              }}
+            >
+              <option value="">All topics</option>
+              {[
+                ...new Set(
+                  Object.entries(banks || {})
+                    .filter(([c]) => !company || c === company)
+                    .flatMap(([, items]) => items.map(([q]) => topicOf(q))),
+                ),
+              ].map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
             {visibleBanks.length > 0 && (
               <button
                 className="text-sm text-[#e1f534] py-3"
-                onClick={() => printSheet('Company practice questions', visibleBanks)}
+                onClick={() =>
+                  downloadWorkbook(
+                    onlyPicked
+                      ? 'Selected questions'
+                      : (company || 'Companies') + ' - ' + (topic || 'All topics'),
+                    visibleBanks.flatMap(([c, items]) =>
+                      items.map(([q, a]) => [c + ' | ' + topicOf(q) + ' | ' + q, a]),
+                    ),
+                  )
+                }
               >
                 Save PDF
               </button>
@@ -207,13 +265,27 @@ export default function Guide() {
               </button>
             )}
           </div>
+          <div className="flex gap-4 items-center flex-wrap">
+            <button
+              className="qt-btn-secondary"
+              disabled={!onlyPicked && !picked.length}
+              aria-pressed={onlyPicked}
+              onClick={() => setOnlyPicked(!onlyPicked)}
+            >
+              {onlyPicked ? 'Return to bank' : 'Show selected (' + picked.length + ')'}
+            </button>
+            <span className="qt-caption">Save PDF exports the questions currently shown.</span>
+          </div>
           <input
             type="search"
             className="qt-input"
             aria-label="Search company drills"
             placeholder="Search company questions or topics"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setOnlyPicked(false);
+              setQuery(e.target.value);
+            }}
           />
           <p className="qt-caption">
             Original drills based on public hiring themes. Find employer samples in the PDF library.
@@ -257,6 +329,20 @@ export default function Guide() {
                           {String(index + 1).padStart(2, '0')}
                         </span>
                         <div className="min-w-0 space-y-2">
+                          <label className="qt-caption flex gap-2 items-center">
+                            <input
+                              type="checkbox"
+                              checked={picked.includes(question)}
+                              onChange={(e) =>
+                                setPicked(
+                                  e.target.checked
+                                    ? [...picked, question]
+                                    : picked.filter((q) => q !== question),
+                                )
+                              }
+                            />{' '}
+                            Select · {topicOf(question)}
+                          </label>
                           <p className="font-medium text-white">{question}</p>
                           <p className="qt-body">Answer outline: {hint}</p>
                           {keywords?.length > 0 && (
@@ -274,6 +360,54 @@ export default function Guide() {
       )}
       {mode === 'PDF library' && (
         <div>
+          <h3 className="qt-h2">Company workbooks</h3>
+          <p className="qt-caption my-3">
+            Choose a topic to preview the complete set or download a PDF with a separate answer key.
+            These are original exercises.
+          </p>
+          {Object.entries(banks || {}).map(([c, items]) => (
+            <section key={c} className="border-t border-white/10 py-4">
+              <h4 className="text-[#cba6e8]">{c}</h4>
+              <div className="grid sm:grid-cols-2 gap-2 mt-2">
+                {[...new Set(items.map(([q]) => topicOf(q)))].map((t) => {
+                  const rows = items.filter(([q]) => topicOf(q) === t);
+                  return (
+                    <div
+                      key={t}
+                      className="flex justify-between bg-white/5 rounded-lg px-4 py-3 gap-2"
+                    >
+                      <button
+                        className="text-left"
+                        onClick={() => {
+                          setOnlyPicked(false);
+                          setTopic(t);
+                          setCompany(c);
+                          setQuery('');
+                          setMode('Questions');
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        {t} ({rows.length})
+                      </button>
+                      <button
+                        className="text-[#e1f534]"
+                        aria-label={'Download ' + c + ' ' + t + ' PDF'}
+                        onClick={() =>
+                          downloadWorkbook(
+                            c + ' - ' + t,
+                            rows.map(([q, a]) => [q, a]),
+                          )
+                        }
+                      >
+                        PDF ↓
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+          <h3 className="qt-h2 my-5">External sample papers</h3>
           <h3 className="qt-h2">Sample papers and reference guides</h3>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {links.map(([name, url]) => (

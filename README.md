@@ -1,19 +1,19 @@
-# Rehearslyft
+# Rehearse Lift
 
 Practice with a pixel interviewer, study a resume and job-specific question sheet, or rehearse original exercises for TCS, Cognizant, Infosys, Accenture, Amazon and Microsoft. The React app needs a running FastAPI backend in both modes.
 
 ## First practice
 
 1. Sign in or create a local account before adding personal keys. Guest use is supported. Reloading signs you out.
-2. Open Research for company exercises and optional API settings. Bank-only mode bypasses all language models and server transcription. Voice playback, browser dictation and model downloads can still use the network.
+2. Open Research for evidence, data flow and optional API settings. Bank-only mode bypasses all language models and server transcription. Voice playback, browser dictation and model downloads can still use the network.
 3. Under Questions, try Companies or Aptitude for independent practice. In Resume & job, upload PDF or DOCX or paste a resume. Add a job description, choose a bank and generate a sheet. Export edits before leaving. Live setup carries over the generated sheet’s inputs and builds a fresh plan. Topics and questions can repeat.
-4. Choose your listening language, interviewer and feedback timing. Check your camera and mic. Use a private space and headphones. Try Compact recording on slower devices.
+4. Choose your speaking language and interviewer. Check your camera and mic. Use a private space and headphones. Try Compact recording on slower devices.
 5. Say “repeat question” before your response or “finish answer” as a separate phrase after pausing if live captions work. Otherwise use Replay and Done. If recognition fails, a typed answer skips speech scoring.
-6. Review your transcript, replace an answer or continue. History holds recent recordings. Compare the opening sentence of your next attempt with your previous one.
+6. Finish the interview to review your transcript, answer evidence and next steps. History holds recent recordings. Compare the opening sentence of your next attempt with your previous one.
 
 ## What the app can measure
 
-The overall score covers answer content. Speech delivery, camera feedback, confidence self-ratings and proctor events stay separate. See [rubric](docs/SCORING_RUBRIC.md), [data flow](docs/API_KEYS_AND_STORAGE.md) and [practice resources](docs/PRACTICE.md).
+The overall score covers answer content. Speech delivery, camera feedback and proctor events stay separate. See [rubric](docs/SCORING_RUBRIC.md), [data flow](docs/API_KEYS_AND_STORAGE.md) and [practice resources](docs/PRACTICE.md).
 
 ## Quick Start (Windows PowerShell)
 

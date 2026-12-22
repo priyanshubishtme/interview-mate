@@ -448,7 +448,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   };
 
   return (
-    <main className="qt-page overflow-x-clip px-5 pb-12 pt-24 text-white">
+    <main className="qt-page px-5 pb-12 pt-6 text-white">
       <div className="film-grain pointer-events-none fixed inset-0" />
       <div className="relative z-10 mx-auto max-w-6xl">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
@@ -456,7 +456,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
             <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
               Pre-Flight Device &amp; Proctoring Check
             </span>
-            <h1 className="mt-2 text-[clamp(24px,3vw,34px)] font-normal leading-[1.1] tracking-[-0.03em]">
+            <h1 className="qt-display mt-2">
               <span className="text-white">Verify camera, mic & audio.</span>{' '}
               <span className="text-[#A8A4B3]">Cam & mic must pass to start.</span>
             </h1>
@@ -467,7 +467,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
               onClick={onBack}
               className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#161618] px-3.5 py-2 text-[12.5px] text-white hover:bg-[#232327]"
             >
-              <ArrowLeft size={14} /> Edit Setup
+              <ArrowLeft size={14} /> Back to setup
             </button>
           </div>
         </div>
