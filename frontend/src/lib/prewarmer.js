@@ -14,13 +14,17 @@ export function startPrewarm(setupData, onProgress = null) {
   const key = buildJobKey(setupData);
 
   if (activeJob && activeJob.key === key) {
+    if (onProgress) activeJob.progress = onProgress;
     if (onProgress && activeJob.status) onProgress(activeJob.status);
     return activeJob.promise;
   }
 
+  const job = { key, progress: onProgress };
+  activeJob = job;
   const emit = (status) => {
-    if (activeJob && activeJob.key === key) activeJob.status = status;
-    onProgress?.(status);
+    if (activeJob !== job) return;
+    job.status = status;
+    job.progress?.(status);
   };
 
   emit({
@@ -99,11 +103,11 @@ export function startPrewarm(setupData, onProgress = null) {
         ready: false,
         error: msg,
       });
-      if (activeJob && activeJob.key === key) activeJob = null;
+      if (activeJob === job) activeJob = null;
       throw err;
     });
 
-  activeJob = { key, promise, result: null, status: null };
+  job.promise = promise;
   return promise;
 }
 

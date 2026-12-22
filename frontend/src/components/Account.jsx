@@ -6,8 +6,8 @@ export default function Account({ onChange }) {
   const [busy, setBusy] = useState(false);
   const email = currentAccount();
   return (
-    <section className="qt-panel p-5 space-y-4">
-      <h2 className="qt-h2 break-all">{email || 'Local sign in'}</h2>
+    <section className="space-y-5">
+      <h2 className="qt-h2 break-all">{email || (create ? 'Create your account' : 'Sign in')}</h2>
       {email ? (
         <button className="qt-btn-secondary" onClick={() => window.location.reload()}>
           Sign out
@@ -15,12 +15,12 @@ export default function Account({ onChange }) {
       ) : (
         <>
           <p className="qt-caption">
-            Use one browser on a trusted device. Each account has separate reports, recordings and
-            drafts. Guest history stays in Guest. Local files are unencrypted. Refresh signs you
-            out. No password reset.
+            Reports and recordings stay in this browser. Refreshing signs you out. Guest sessions
+            stay separate. Use a trusted device. Local files are unencrypted and passwords cannot be
+            reset.
           </p>
           <form
-            className="grid gap-4 items-end sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]"
+            className="grid gap-5"
             onSubmit={async (e) => {
               e.preventDefault();
               const data = new FormData(e.currentTarget);
@@ -68,7 +68,7 @@ export default function Account({ onChange }) {
               setError('');
             }}
           >
-            {create ? 'Back to sign in' : 'Sign up on this browser'}
+            {create ? 'Back to sign in' : 'Create a local account'}
           </button>
           <p role="alert">{error}</p>
         </>

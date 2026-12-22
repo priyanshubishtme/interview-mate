@@ -84,7 +84,7 @@ export default function InterviewRoomPage({
   const lastRecordedUiBytesRef = useRef(0);
   const turnStartSecRef = useRef(0);
   const finishingRef = useRef(false);
-  const autoSendEnabledRef = useRef(true);
+  const autoSendEnabledRef = useRef(false);
   const autoSendPausedRef = useRef(false);
   const liveSpokenRef = useRef('');
   const handleSubmitAnswerRef = useRef(null);
@@ -127,7 +127,7 @@ export default function InterviewRoomPage({
   noFaceWarningRef.current = noFaceWarning;
   const [faceLiveOk, setFaceLiveOk] = useState(false);
   const [silenceSec, setSilenceSec] = useState(0);
-  const [autoSendEnabled, setAutoSendEnabled] = useState(true);
+  const [autoSendEnabled, setAutoSendEnabled] = useState(false);
   autoSendEnabledRef.current = autoSendEnabled;
   const [autoSendCountdown, setAutoSendCountdown] = useState(null); // null | { leftSec: number, pct: number, extended: boolean }
   const [thinkingSec, setThinkingSec] = useState(0);
@@ -1333,9 +1333,9 @@ export default function InterviewRoomPage({
   }, [phase]);
 
   return (
-    <div className="grid h-[100dvh] w-screen grid-rows-[auto_1fr_auto] overflow-hidden bg-black text-white select-none">
+    <div className="grid h-[100dvh] w-full grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-black text-white select-none">
       {/* Row 1: Minimal Floating Studio Status Bar + Live Proctoring Indicator */}
-      <header className="z-30 flex items-center justify-between gap-3 px-4 pt-3 pb-1">
+      <header className="z-30 flex flex-wrap items-center justify-between gap-2 px-3 pt-3 pb-1">
         <div className="inline-flex items-center gap-2 rounded-[10px] border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] sm:text-[11px]">
           {integrityCount > 0 ? (
             <>
@@ -1362,7 +1362,7 @@ export default function InterviewRoomPage({
           )}
         </div>
 
-        <div className="glass-pill mx-auto flex items-center gap-3 rounded-[10px] px-3 py-1.5 text-[12px]">
+        <div className="glass-pill order-first mx-auto flex w-full items-center justify-center gap-3 rounded-[10px] px-3 py-1.5 text-[12px] md:order-none md:w-[330px]">
           <Logo size={18} />
           <span className="h-3.5 w-px bg-white/15" />
           <span className="font-medium tabular-nums text-[#E1F534]">
@@ -1510,7 +1510,7 @@ export default function InterviewRoomPage({
         </div>
 
         {/* Bottom-right "You" Camera PiP */}
-        <div className="absolute bottom-4 right-4 z-20 w-[156px] overflow-hidden rounded-[16px] border border-white/15 bg-[#111114] shadow-2xl sm:w-[204px]">
+        <div className="absolute top-3 lg:top-auto lg:bottom-4 right-3 z-20 w-[100px] overflow-hidden rounded-[16px] border border-white/15 bg-[#111114] shadow-2xl sm:w-[145px] lg:w-[204px]">
           <div className="relative aspect-[4/3] w-full bg-[#09090b]">
             <video
               ref={videoRef}
@@ -1687,19 +1687,19 @@ export default function InterviewRoomPage({
                       )}
                     </div>
                   ) : (
-                    <div className="min-w-[180px] flex-1 break-words max-h-32 overflow-y-auto text-[15px] leading-snug text-white">
+                    <div className="min-w-0 basis-[60%] grow sm:basis-0 break-words max-h-32 overflow-y-auto text-[15px] leading-snug text-white">
                       {liveSpoken || (
                         <span className="text-[#9A97A6]">
                           {silenceSec >= 8
-                            ? 'Take your time — speak naturally and pause when you finish...'
-                            : 'Listening — speak aloud and pause naturally to continue...'}
+                            ? 'Take your time. Finish when you’re ready.'
+                            : 'Speak at your own pace. Select Finish answer when ready.'}
                         </span>
                       )}
                     </div>
                   )}
 
                   {/* Quiet optional fallback only — natural pause auto-advances hands-free! */}
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5 ml-auto justify-end max-sm:w-full">
                     {!sttBlocked && (
                       <button
                         type="button"
@@ -1721,7 +1721,7 @@ export default function InterviewRoomPage({
                       type="button"
                       onClick={handleSubmitAnswer}
                       title="Advance immediately instead of waiting for silence"
-                      className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11.5px] transition ${
+                      className={`inline-flex min-h-10 items-center gap-1 rounded-full px-4 text-[13px] transition ${
                         !autoSendEnabled || sttBlocked
                           ? 'bg-[#E1F534] font-medium text-[#111114] hover:brightness-95'
                           : 'border border-white/15 bg-white/[0.06] text-[#C8C6D2] hover:bg-white/15 hover:text-white'
@@ -1732,7 +1732,7 @@ export default function InterviewRoomPage({
                         ? 'Submit'
                         : sttBlocked && !sttFallbackEnabledRef.current
                           ? 'Skip'
-                          : 'Done'}
+                          : 'Finish answer'}
                     </button>
                   </div>
                 </div>
@@ -1746,7 +1746,7 @@ export default function InterviewRoomPage({
                   {phase === 'initializing'
                     ? 'Preparing interview room & warming voice...'
                     : phase === 'thinking'
-                      ? `Evaluating your answer & planning follow-up (${thinkingSec}s)...`
+                      ? `Preparing the next question (${thinkingSec}s)...`
                       : 'Saving local video & grading answers...'}
                 </span>
               </div>

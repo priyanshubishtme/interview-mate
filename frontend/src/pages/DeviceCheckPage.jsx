@@ -461,11 +461,6 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
               <span className="text-[#A8A4B3]">Cam & mic must pass to start.</span>
             </h1>
           </div>
-          <p className="qt-caption max-w-3xl">
-            The room logs focus changes, fullscreen exits and possible extra faces. Background sound
-            can trigger a warning. These events never affect your score. Voice transcription may use
-            online services. Camera video stays in this browser.
-          </p>
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
@@ -473,24 +468,6 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
               className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#161618] px-3.5 py-2 text-[12.5px] text-white hover:bg-[#232327]"
             >
               <ArrowLeft size={14} /> Edit Setup
-            </button>
-            <button
-              type="button"
-              disabled={!canStart}
-              onClick={handleEnterRoom}
-              className={`inline-flex items-center gap-2 rounded-[10px] px-5 py-2.5 text-[13px] font-medium transition ${
-                canStart
-                  ? 'bg-[#E1F534] text-[#111114] hover:brightness-95 active:scale-[0.99]'
-                  : 'cursor-not-allowed bg-[#1e1e22] text-[#A8A4B3]'
-              }`}
-            >
-              {canStart ? (
-                <>
-                  Enter Full-Screen Interview <ArrowRight size={15} />
-                </>
-              ) : (
-                'Camera & Mic Required'
-              )}
             </button>
           </div>
         </div>
@@ -817,12 +794,6 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
                   </button>
                 </div>
               )}
-
-              <p className="rounded-[8px] border border-amber-400/20 bg-amber-500/5 px-3 py-2 text-[11px] leading-snug text-amber-200">
-                <strong>Proctored Mode:</strong> Interview runs fullscreen. Pressing{' '}
-                <strong>F11</strong> exits &amp; locks the session immediately; tab switches, focus
-                loss, and copy/paste are logged in your report.
-              </p>
             </div>
 
             <button

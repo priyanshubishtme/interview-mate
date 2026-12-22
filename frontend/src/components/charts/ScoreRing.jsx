@@ -54,7 +54,7 @@ export function getScoreBand(score) {
   };
 }
 
-/** Smoothly animated score count-up & radial SVG ring (respects prefers-reduced-motion). */
+/** Animated radial SVG ring (respects prefers-reduced-motion). */
 export default function ScoreRing({ score, size = 124, label = 'Zero-base strict rubric' }) {
   const measured = score !== null && score !== undefined && !Number.isNaN(Number(score));
   const target = measured ? Math.max(0, Math.min(100, Number(score))) : 0;
@@ -143,7 +143,7 @@ export default function ScoreRing({ score, size = 124, label = 'Zero-base strict
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-[1.9rem] font-medium leading-none tabular-nums text-white">
-            {measured ? Math.round(displayVal) : '—'}
+            {measured ? Math.round(target) : '—'}
           </span>
           <span className="qt-caption mt-0.5">{measured ? '/ 100' : 'n/a'}</span>
         </div>

@@ -1,3 +1,6 @@
+import Modal from './components/Modal';
+import Account from './components/Account';
+import { currentAccount } from './lib/account';
 import React, { useState } from 'react';
 import Navbar from './components/Navbar';
 const LandingPage = React.lazy(() => import('./pages/LandingPage'));
@@ -34,6 +37,8 @@ export default function App() {
 }
 function Studio({ signedIn, onAccountChange }) {
   const [route, setRoute] = useState(signedIn ? 'profile' : getInitialRoute);
+  const [login, setLogin] = useState(false);
+  const [section, setSection] = useState(null);
   const [status, setStatus] = useState('ready');
   const [interviewMeta, setInterviewMeta] = useState(null);
   const [recordingMode, setRecordingMode] = useState('screen');
@@ -74,6 +79,11 @@ function Studio({ signedIn, onAccountChange }) {
     }
     if (route === 'interview' && nextRoute !== 'interview' && document.fullscreenElement)
       document.exitFullscreen?.().catch(() => {});
+    if (nextRoute === 'profile' && !currentAccount()) {
+      setLogin(true);
+      return;
+    }
+    setSection(sectionId);
     setRoute(nextRoute);
     if (nextRoute !== 'interview') setInterviewMeta(null);
     if (nextRoute !== 'report') setJustFinished(false);
@@ -88,6 +98,11 @@ function Studio({ signedIn, onAccountChange }) {
 
   return (
     <div className="min-h-screen bg-black text-white">
+      {login && (
+        <Modal label="Account" onClose={() => setLogin(false)}>
+          <Account onChange={onAccountChange} />
+        </Modal>
+      )}
       {route !== 'interview' && (
         <Navbar route={route} onNavigate={navigate} status={status} interviewMeta={null} />
       )}
@@ -169,7 +184,14 @@ function Studio({ signedIn, onAccountChange }) {
         />
       )}
 
-      {route === 'research' && <ResearchPage onNavigate={navigate} onStatusChange={setStatus} />}
+      {route === 'research' && (
+        <ResearchPage
+          key={section}
+          initialSection={section}
+          onNavigate={navigate}
+          onStatusChange={setStatus}
+        />
+      )}
 
       {route === 'profile' && (
         <ProfilePage

@@ -19,7 +19,7 @@ import {
   getActiveUserKeyProviders,
   testApiKeys,
 } from '../lib/api';
-import Guide from '../components/Guide';
+
 const RESEARCH_ARTICLES = [
   {
     id: 'mach-2013',
@@ -62,7 +62,7 @@ const RESEARCH_ARTICLES = [
       'Spoken retrieval strengthens the exact pathway used inside real technical interviews.',
     ],
     howWeUseIt: [
-      'Live mock calls keep upcoming questions hidden until spoken aloud — voice-only, with no text editor box.',
+      'In live practice you hear one question at a time. You can also type an answer if dictation fails.',
       'Question Prep lives in its own separate page (?view=questions) so live calls remain unspoiled.',
       'Smart follow-ups push you to retrieve trade-offs and measurable outcomes on the fly.',
     ],
@@ -267,7 +267,8 @@ function KeyPanel() {
     </section>
   );
 }
-export default function ResearchPage({ onNavigate, onStatusChange }) {
+export default function ResearchPage({ initialSection, onNavigate, onStatusChange }) {
+  const [page, setPage] = useState(initialSection === 'api-keys' ? 'API keys' : 'Research');
   const [search, setSearch] = useState('');
   const [selectedArticleId, setSelectedArticleId] = useState(null);
   useEffect(() => {
@@ -371,127 +372,126 @@ export default function ResearchPage({ onNavigate, onStatusChange }) {
     <main className="qt-page overflow-x-clip px-5 pb-24 pt-28">
       <div className="film-grain pointer-events-none fixed inset-0" />
       <article className="relative z-10 mx-auto max-w-6xl space-y-12">
-        <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <span className="qt-chip">
-              <BookOpen size={12} className="text-[var(--data-secondary)]" aria-hidden="true" />
-              Evidence · Scientific Figures · API Keys
-            </span>
-            <h1 className="qt-display mt-3">
-              <span className="text-white">Grounded in research.</span>{' '}
-              <span className="text-[#A8A4B3]">Transparent by design.</span>
-            </h1>
-            <p className="qt-body mt-3 max-w-[62ch]">
-              Explore clickable peer-reviewed summaries with conceptual diagrams, and configure
-              optional free-tier API keys directly below without editing files by hand.
-            </p>
-          </div>
-          <nav
-            className="flex flex-wrap gap-5 text-[0.875rem] text-[var(--text-muted)]"
-            aria-label="Page sections"
-          >
-            <a href="#evidence-papers" className="underline underline-offset-4 hover:text-white">
-              Articles
-            </a>
-            <a href="#api-keys" className="underline underline-offset-4 hover:text-white">
-              API Keys
-            </a>
-          </nav>
+        <header>
+          <h1 className="qt-display">Research &amp; settings</h1>
         </header>
-
-        {/* Balanced 2x3 Clickable Article Library */}
-        <Guide />
-
-        <section id="evidence-papers" className="scroll-mt-24">
-          <input
-            type="search"
-            className="qt-input mb-5"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search evidence, metrics and coaching methods"
-            aria-label="Search research"
-          />
-          {search &&
-            !RESEARCH_ARTICLES.some((a) =>
-              JSON.stringify(a).toLowerCase().includes(search.toLowerCase().trim()),
-            ) && <p>No matching articles. Try “feedback” or “speech”.</p>}
-          <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="qt-h2">Research articles &amp; figures</h2>
-            <span className="qt-caption">
-              Click any card to read the article &amp; view its diagram
-            </span>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-2">
-            {RESEARCH_ARTICLES.filter((article) =>
-              JSON.stringify(article).toLowerCase().includes(search.toLowerCase().trim()),
-            ).map((article) => (
-              <article
-                key={article.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => openArticle(article.id)}
-                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && openArticle(article.id)}
-                className="qt-panel group flex cursor-pointer flex-col justify-between gap-4 p-6 transition hover:border-[var(--interactive)]/60"
-              >
+        <nav className="flex flex-wrap gap-2" aria-label="Research sections">
+          {['Research', 'Data flow', 'API keys'].map((name) => (
+            <button
+              key={name}
+              className={page === name ? 'qt-btn-primary' : 'qt-btn-secondary'}
+              aria-pressed={page === name}
+              onClick={() => setPage(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </nav>
+        {page === 'Data flow' && (
+          <section className="space-y-4">
+            <h2 className="qt-h2">Where your data goes</h2>
+            {[
+              [
+                'Resume & job',
+                'Browser → Interview server',
+                'The server extracts your resume and builds a plan. Bank mode uses local questions and scoring.',
+              ],
+              [
+                'Camera & microphone',
+                'Camera → Browser',
+                'Face checks run on this device. Browser dictation may use an online service. Optional server transcription sends audio to Gemini or Groq.',
+              ],
+              [
+                'Questions & voice',
+                'Server → Selected provider',
+                'With AI enabled, providers may receive resume details, role and answers. Edge receives the text it reads aloud. Personal keys stay in page memory and travel to the local server for requests.',
+              ],
+              [
+                'Report & replay',
+                'Browser → IndexedDB',
+                'This browser stores transcripts, scores, events and up to three recordings per account. Drafts and report summaries also use local storage. Clearing site data removes your history.',
+              ],
+            ].map(([title, path, body]) => (
+              <article className="qt-panel grid gap-4 p-6 md:grid-cols-[1fr_2fr]" key={title}>
                 <div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="qt-caption font-mono text-[var(--data-secondary)]">
-                      {article.num} · {article.tag}
-                    </span>
-                    <span className="qt-caption inline-flex items-center gap-1">
-                      <Clock size={12} aria-hidden="true" /> {article.readTime}
-                    </span>
-                  </div>
-                  <h3 className="mt-3 text-[1.125rem] font-medium leading-[1.35] text-white group-hover:text-[var(--interactive)]">
-                    {article.title}
-                  </h3>
-                  <p className="qt-caption mt-1">{article.authors}</p>
-                  <p className="qt-body mt-3 text-[0.95rem]">{article.summary}</p>
+                  <h3>{title}</h3>
+                  <p className="mt-2 text-sm text-[#cba6e8]">{path}</p>
                 </div>
-
-                <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3.5">
-                  <span className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-white group-hover:text-[var(--interactive)]">
-                    Read article &amp; figure <ArrowRight size={14} aria-hidden="true" />
-                  </span>
-                  {article.doi && (
-                    <a
-                      href={article.doi}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="qt-caption inline-flex items-center gap-1 text-[var(--status-success)] underline underline-offset-4 hover:text-white"
-                    >
-                      DOI <ExternalLink size={11} aria-hidden="true" />
-                    </a>
-                  )}
-                </div>
+                <p className="qt-body">{body}</p>
               </article>
             ))}
-          </div>
-        </section>
+          </section>
+        )}
+        {page === 'API keys' && <KeyPanel />}
+        {page === 'Research' && (
+          <section id="evidence-papers" className="scroll-mt-24">
+            <input
+              type="search"
+              className="qt-input mb-5"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search evidence, metrics and coaching methods"
+              aria-label="Search research"
+            />
+            {search &&
+              !RESEARCH_ARTICLES.some((a) =>
+                JSON.stringify(a).toLowerCase().includes(search.toLowerCase().trim()),
+              ) && <p>No matching articles. Try “feedback” or “speech”.</p>}
+            <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="qt-h2">Research articles &amp; figures</h2>
+              <span className="qt-caption">
+                Click any card to read the article &amp; view its diagram
+              </span>
+            </div>
 
-        {/* Dedicated API Keys Upload & Live Status Manager (Strictly inside Research, NOT Profile!) */}
-        <KeyPanel />
-        <section className="qt-panel flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="max-w-[65ch]">
-            <p className="qt-caption uppercase tracking-[0.1em] text-[var(--status-warning)]">
-              Honest Limitations
-            </p>
-            <p className="qt-body mt-1 text-[0.95rem]">
-              Observable practice signals only (pace, fillers, pauses, framing, concept coverage).
-              Never claims to measure emotion, honesty, or personality, and never guarantees hiring
-              outcomes.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('setup')}
-            className="qt-btn-primary shrink-0"
-          >
-            Start practice session
-          </button>
-        </section>
+            <div className="grid gap-5 md:grid-cols-2">
+              {RESEARCH_ARTICLES.filter((article) =>
+                JSON.stringify(article).toLowerCase().includes(search.toLowerCase().trim()),
+              ).map((article) => (
+                <article
+                  key={article.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openArticle(article.id)}
+                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && openArticle(article.id)}
+                  className="qt-panel group flex cursor-pointer flex-col justify-between gap-4 p-6 transition hover:border-[var(--interactive)]/60"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="qt-caption font-mono text-[var(--data-secondary)]">
+                        {article.num} · {article.tag}
+                      </span>
+                      <span className="qt-caption inline-flex items-center gap-1">
+                        <Clock size={12} aria-hidden="true" /> {article.readTime}
+                      </span>
+                    </div>
+                    <h3 className="mt-3 text-[1.125rem] font-medium leading-[1.35] text-white group-hover:text-[var(--interactive)]">
+                      {article.title}
+                    </h3>
+                    <p className="qt-caption mt-1">{article.authors}</p>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3.5">
+                    <span className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-white group-hover:text-[var(--interactive)]">
+                      Read article &amp; figure <ArrowRight size={14} aria-hidden="true" />
+                    </span>
+                    {article.doi && (
+                      <a
+                        href={article.doi}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="qt-caption inline-flex items-center gap-1 text-[var(--status-success)] underline underline-offset-4 hover:text-white"
+                      >
+                        DOI <ExternalLink size={11} aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
       </article>
     </main>
   );

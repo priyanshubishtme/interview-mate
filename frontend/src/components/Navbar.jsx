@@ -56,12 +56,13 @@ export default function Navbar({
     <header className="pointer-events-none fixed left-0 right-0 top-4 z-50 flex justify-center px-3">
       <nav
         aria-label="Primary navigation"
-        className="glass-pill pointer-events-auto flex max-w-full items-center gap-1 sm:gap-3 rounded-[10px] px-2.5 py-1.5 text-[12px] text-white sm:gap-4"
+        className="pointer-events-auto flex w-full max-w-5xl justify-between items-center gap-1 rounded-2xl border border-white/15 bg-[#121117]/95 shadow-lg px-3 py-2 text-[12px] text-white sm:gap-4"
       >
         {/* Logo + quick nav */}
         <button
           type="button"
           onClick={() => {
+            setMenuOpen(false);
             if (route === 'landing') window.scrollTo({ top: 0, behavior: 'smooth' });
             else onNavigate('landing');
           }}
@@ -76,7 +77,7 @@ export default function Navbar({
           <span className="mr-2 h-3.5 w-px bg-white/15" />
           {[
             ['showcase', 'Tour', jumpToShowcase],
-            ['questions', 'Questions', () => onNavigate('questions')],
+            ['questions', 'Question prep', () => onNavigate('questions')],
             ['report', 'Report', () => onNavigate('report')],
             ['history', 'History', () => onNavigate('history')],
             ['research', 'Research', () => onNavigate('research')],
@@ -90,7 +91,7 @@ export default function Navbar({
                 onClick={fn}
                 className={`rounded-[7px] px-2.5 py-1.5 text-[13px] transition ${
                   active
-                    ? 'bg-white/12 font-medium text-white'
+                    ? 'bg-white/10 font-medium text-[#e1f534]'
                     : 'text-[#C8C5D4] hover:bg-white/[0.06] hover:text-white'
                 }`}
               >
@@ -104,40 +105,36 @@ export default function Navbar({
         <button
           type="button"
           onClick={() => setMenuOpen((v) => !v)}
+          aria-expanded={menuOpen}
           aria-label="Navigation menu"
-          className="flex h-7 w-7 items-center justify-center rounded-[6px] text-white/90 hover:bg-white/10 lg:hidden"
+          className="flex h-10 w-10 items-center justify-center rounded-[6px] text-white/90 hover:bg-white/10 lg:hidden"
         >
           {menuOpen ? <X size={15} /> : <LayoutGrid size={15} />}
         </button>
 
-        {/* Setup + Start Interview */}
-        <div className="flex items-center gap-2 pl-1">
-          <button
-            type="button"
-            onClick={() => onNavigate('setup')}
-            className={`hidden rounded-[7px] px-2.5 py-1.5 text-[13px] transition hover:bg-white/10 hover:text-white sm:inline-block ${
-              route === 'setup' ? 'bg-white/12 font-medium text-white' : 'text-[#C8C5D4]'
-            }`}
-          >
-            Setup
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('setup')}
-            className="whitespace-nowrap rounded-[8px] bg-[#E1F534] px-3 py-1.5 font-medium text-[#111114] transition hover:brightness-95 active:scale-[0.97]"
-          >
-            <span className="sm:hidden">Start</span>
-            <span className="hidden sm:inline">Start Interview</span>
-          </button>
-        </div>
+        {route !== 'setup' && route !== 'check' && (
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onNavigate('setup');
+              }}
+              className="whitespace-nowrap rounded-[8px] bg-[#E1F534] px-3 py-1.5 font-medium text-[#111114] transition hover:brightness-95 active:scale-[0.97]"
+            >
+              <span className="sm:hidden">Start</span>
+              <span className="hidden sm:inline">Start Interview</span>
+            </button>
+          </div>
+        )}
       </nav>
 
       {menuOpen && (
-        <div className="glass-pill pointer-events-auto absolute top-14 max-h-[75dvh] overflow-y-auto flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] lg:hidden">
+        <div className="glass-pill pointer-events-auto absolute top-16 max-h-[75dvh] overflow-y-auto flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] lg:hidden">
           {[
             ['landing', 'Home'],
             ['questions', 'Question Prep Sheet'],
-            ['setup', 'Live Interview Setup'],
+            ['showcase', 'Tour'],
             ['report', 'Report'],
             ['history', 'History Vault'],
             ['research', 'Research & API Keys'],
@@ -148,7 +145,8 @@ export default function Navbar({
               type="button"
               onClick={() => {
                 setMenuOpen(false);
-                onNavigate(key);
+                if (key === 'showcase') jumpToShowcase();
+                else onNavigate(key);
               }}
               className={`rounded-[8px] px-3 py-2 text-left transition hover:bg-white/10 ${
                 route === key ? 'bg-white/10 text-[#E1F534]' : 'text-white/90'

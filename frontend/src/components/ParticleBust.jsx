@@ -312,7 +312,9 @@ export default function ParticleBust({
       };
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isLowPower ? 1 : 1.35));
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, isLowPower || mode === 'landing' ? 1 : 1.35),
+    );
     renderer.setSize(el.clientWidth || 1, el.clientHeight || 1);
     renderer.setClearColor(0x000000, 0);
     el.appendChild(renderer.domElement);
@@ -450,7 +452,7 @@ export default function ParticleBust({
           })
         : null;
     observer?.observe(el);
-    const frameDelay = prefersReduced ? 125 : isLowPower ? 50 : 32;
+    const frameDelay = prefersReduced ? 125 : isLowPower ? 33 : mode === 'landing' ? 15 : 32;
     const animate = (now) => {
       rafId = null;
       if (disposed || document.hidden || !visible) return;

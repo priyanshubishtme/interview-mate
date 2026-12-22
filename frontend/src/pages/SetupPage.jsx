@@ -1,3 +1,4 @@
+import Modal from '../components/Modal';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -84,6 +85,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
 
   const [confidenceBefore, setConfidenceBefore] = useState('');
   const [recognitionLanguage, setRecognitionLanguage] = useState('en-IN');
+  const [rules, setRules] = useState(false);
   const [step, setStep] = useState(1);
   const [role, setRole] = useState(saved.current?.config?.role || 'Full-Stack Engineer');
   const [company, setCompany] = useState(saved.current?.config?.company || '');
@@ -204,10 +206,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
   const handlePreviewVoice = async () => {
     setPreviewingVoice(true);
     try {
-      await playVoicePreview(
-        voice,
-        `Hi, I am your ${persona} AI interviewer. Ready whenever you are.`,
-      );
+      await playVoicePreview(voice, `Welcome. Which project best shows how you solve problems?`);
     } catch {
       // silent
     } finally {
@@ -216,13 +215,13 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
   };
 
   const handleContinueBar = () => {
-    if (step === 1) {
+    if (step < 3) {
       if (!role.trim()) {
         setParseError('Enter or select a target job role first.');
         return;
       }
       setParseError('');
-      setStep(2);
+      setStep(step + 1);
       window.scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
@@ -232,6 +231,9 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
       );
       return;
     }
+    setRules(true);
+  };
+  const acceptRules = () =>
     onComplete({
       config: currentConfig,
       resume,
@@ -239,7 +241,6 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
       recognitionLanguage,
       approvedQuestions: null,
     });
-  };
 
   const activeVoices = CHARACTER_VOICES[persona].voices;
 
@@ -250,30 +251,23 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
         {/* Studio Header + Tactile 2-Step Button Stepper */}
         <header className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <span className="qt-chip">
-              <Sparkles size={12} className="text-[var(--interactive)]" aria-hidden="true" />
-              Live Mock Interview Setup
-            </span>
-            <h1 className="qt-display mt-3">
-              <span className="text-white">Configure your session.</span>{' '}
-              <span className="text-[#A8A4B3]">Speak unspoiled.</span>
+            <p className="qt-caption">Interview setup · {step} of 3</p>
+            <h1 className="qt-display mt-2">
+              {['Choose your role', 'Choose your interviewer', 'Add your resume'][step - 1]}
             </h1>
-            <p className="qt-body mt-2 max-w-[60ch]">
-              Pick your role, difficulty, interviewer voice, and resume. Real questions stay hidden
-              until the live voice call begins.
-            </p>
           </div>
-
-          <nav className="grid grid-cols-2 gap-2.5 sm:w-[340px]" aria-label="Setup steps">
+          <nav className="grid grid-cols-3 gap-2 sm:w-[350px]" aria-label="Setup steps">
             {[
-              [1, 'Role & Voice', Boolean(role.trim())],
-              [2, 'Resume', hasValidResume || !resumeOnly],
+              [1, 'Role', Boolean(role.trim())],
+              [2, 'Voice', Boolean(voice)],
+              [3, 'Resume', hasValidResume || !resumeOnly],
             ].map(([num, label, ready]) => {
               const active = step === num;
               return (
                 <button
                   key={num}
                   type="button"
+                  disabled={num > step || (num > 1 && !role.trim())}
                   onClick={() => setStep(num)}
                   className={`flex min-h-[58px] flex-col justify-between rounded-[14px] border px-4 py-2.5 text-left transition ${
                     active
@@ -287,7 +281,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                     >
                       0{num}
                     </span>
-                    {ready && (
+                    {ready && num < step && (
                       <CheckCircle2
                         size={13}
                         className="text-[var(--status-success)]"
@@ -312,53 +306,54 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
           </div>
         )}
 
-        <div className="qt-panel mb-6 flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-[0.875rem]">
-          <span className="inline-flex flex-wrap items-center gap-2 text-white">
-            <Sparkles size={14} className="text-[var(--data-secondary)]" aria-hidden="true" />
-            {memoryPayload ? (
-              <>
-                Profile active
-                {memoryPayload.display_name ? ` for ${memoryPayload.display_name}` : ''}
-                {memoryPayload.goals ? ` — ${memoryPayload.goals}` : ''}
-                {weakMemTags.length > 0
-                  ? ` · reviewing: ${weakMemTags.map((t) => t.keyword).join(', ')}`
-                  : ''}
-              </>
-            ) : (
-              'Ready for a fresh voice-only interview.'
-            )}
-          </span>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate?.('research', 'api-keys')}
-              className={`rounded-md border px-2.5 py-0.5 text-[11.5px] transition ${
-                myKeyProviders.length > 0
-                  ? 'border-[#5FD6A8]/40 bg-[#5FD6A8]/12 text-[#5FD6A8]'
-                  : 'border-amber-400/35 bg-amber-500/10 text-amber-200 hover:border-[#E1F534]'
-              }`}
-            >
-              {myKeyProviders.length > 0
-                ? `Using your key (${myKeyProviders[0]})`
-                : 'Add your API key →'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate?.('profile')}
-              className="qt-caption underline underline-offset-4 hover:text-white"
-            >
-              Edit Profile
-            </button>
+        {step === 1 && (
+          <div className="mx-auto max-w-3xl mb-5 flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-[0.875rem]">
+            <span className="inline-flex flex-wrap items-center gap-2 text-white">
+              <Sparkles size={14} className="text-[var(--data-secondary)]" aria-hidden="true" />
+              {memoryPayload ? (
+                <>
+                  Profile active
+                  {memoryPayload.display_name ? ` for ${memoryPayload.display_name}` : ''}
+                  {memoryPayload.goals ? ` — ${memoryPayload.goals}` : ''}
+                  {weakMemTags.length > 0
+                    ? ` · reviewing: ${weakMemTags.map((t) => t.keyword).join(', ')}`
+                    : ''}
+                </>
+              ) : (
+                'Feedback appears after the interview.'
+              )}
+            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate?.('research', 'api-keys')}
+                className={`rounded-md border px-2.5 py-0.5 text-[11.5px] transition ${
+                  myKeyProviders.length > 0
+                    ? 'border-[#5FD6A8]/40 bg-[#5FD6A8]/12 text-[#5FD6A8]'
+                    : 'border-amber-400/35 bg-amber-500/10 text-amber-200 hover:border-[#E1F534]'
+                }`}
+              >
+                {myKeyProviders.length > 0
+                  ? `Using your key (${myKeyProviders[0]})`
+                  : 'Add your API key →'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate?.('profile')}
+                className="qt-caption underline underline-offset-4 hover:text-white"
+              >
+                Edit Profile
+              </button>
+            </div>
           </div>
-        </div>
-
+        )}
         {/* ================= STEP 1: BUTTON-RICH ROLE & INTERVIEWER ================= */}
         {step === 1 && (
-          <div className="grid gap-6 lg:grid-cols-[1.18fr_0.82fr]">
+          <div className="grid gap-6 mx-auto max-w-3xl w-full">
             <section className="qt-panel space-y-6 p-6 sm:p-7">
               <div>
                 <label htmlFor="role-input" className="qt-caption block uppercase tracking-[0.1em]">
-                  Target Job Role (select or type custom)
+                  Target role
                 </label>
                 <input
                   id="role-input"
@@ -497,8 +492,10 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                 />
               </div>
             </section>
-
-            {/* Right: Interviewer Persona & Voice Buttons */}
+          </div>
+        )}
+        {step === 2 && (
+          <div className="mx-auto w-full max-w-2xl">
             <section className="qt-panel flex flex-col justify-between space-y-5 p-6">
               <div className="space-y-5">
                 <div className="flex items-center justify-between gap-2">
@@ -553,9 +550,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                 </div>
 
                 <div>
-                  <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">
-                    Select Neural Voice (Free Edge TTS)
-                  </p>
+                  <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Interviewer voice</p>
                   <div className="space-y-2">
                     {activeVoices.map((v) => (
                       <button
@@ -614,7 +609,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
         )}
 
         {/* ================= STEP 2: RESUME UPLOAD & X-RAY ================= */}
-        {step === 2 && (
+        {step === 3 && (
           <div className="grid gap-6 lg:grid-cols-[1.08fr_0.92fr]">
             <section className="qt-panel space-y-5 p-6 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -700,7 +695,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                         : 'Drop PDF, DOCX, or TXT here (or click to browse)'}
                   </p>
                   <p className="qt-caption mt-1">
-                    Parsed locally by FastAPI. Never uploaded to third-party storage.
+                    Parsed locally. Check your extracted skills before continuing.
                   </p>
                 </div>
               ) : (
@@ -876,7 +871,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
               <button
                 type="button"
                 onClick={() => {
-                  setStep(1);
+                  setStep(step - 1);
                   window.scrollTo({ top: 0, behavior: 'instant' });
                 }}
                 className="qt-btn-secondary min-h-[40px]"
@@ -884,22 +879,50 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                 <ArrowLeft size={14} aria-hidden="true" /> Back
               </button>
             )}
-            <span className="qt-caption">
+            <span className="qt-caption hidden sm:block max-w-[40vw] truncate">
               <span className="text-white">{role || 'Role'}</span> · {lengthMinutes}m · {difficulty}{' '}
               · {focus.replace('_', ' ')}
             </span>
           </div>
           <button
             type="button"
-            disabled={step === 2 && (!canStartCheck || parsing)}
+            disabled={previewingVoice || (step === 3 && (!canStartCheck || parsing))}
             onClick={handleContinueBar}
-            className="qt-btn-primary min-h-[42px]"
+            className="qt-btn-primary min-h-[42px] flex-1 sm:flex-none"
           >
-            {step === 1 ? 'Next: Resume' : 'Continue to Device Check'}
+            {step === 1 ? 'Next: Voice' : step === 2 ? 'Next: Resume' : 'Device check'}
             <ArrowRight size={15} aria-hidden="true" />
           </button>
         </div>
       </div>
+      {rules && (
+        <Modal label="Interview rules" onClose={() => setRules(false)}>
+          <p className="qt-caption">Before device check</p>
+          <h2 className="qt-h2 mt-2">Interview rules</h2>
+          <ul className="my-5 space-y-3 text-sm leading-relaxed text-white/80">
+            <li>
+              Allow camera and microphone access on the next screen. Sit alone with your face lit
+              and visible.
+            </li>
+            <li>
+              Stay in fullscreen. The first exit pauses the call. A second exit or F11 can lock it.
+              Tab changes and paste attempts appear in the report.
+            </li>
+            <li>
+              When camera tracking is available, missing or extra faces and audio without visible
+              speech can trigger warnings. These events do not affect your score.
+            </li>
+            <li>
+              Choose recording on the next screen. Your browser keeps up to three videos. Voice and
+              transcription services may process text or audio online.
+            </li>
+            <li>Press Finish answer when ready. Feedback appears after the call.</li>
+          </ul>
+          <button className="qt-btn-primary w-full" onClick={acceptRules}>
+            Check camera and mic
+          </button>
+        </Modal>
+      )}
     </main>
   );
 }

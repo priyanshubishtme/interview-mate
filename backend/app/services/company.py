@@ -78,6 +78,133 @@ BANKS.update({
 })
 
 
+BANKS["TCS"].extend([
+    ("How do you count employees in departments with no staff?",
+     "Start from departments, LEFT JOIN employees and count employee IDs. COUNT(*) would incorrectly count the empty row.",
+     ["join", "count", "null", "department"]),
+    ("How would you rotate a list right by k positions?",
+     "Handle an empty list first. Reduce k modulo the length, then move the last k elements to the front. Trace k larger than the list.",
+     ["length", "modulo", "list", "rotate"]),
+    ("When can an index make an application slower?",
+     "Each insert must maintain the index. Compare write latency and query plans before keeping an index on a frequently updated column.",
+     ["index", "insert", "query", "latency"]),
+    ("Why does changing a Java object inside a method sometimes affect the caller?",
+     "Java copies the reference value. Mutating the shared object is visible, but assigning a new object to the parameter leaves the caller’s variable alone.",
+     ["reference", "value", "object", "parameter"]),
+    ("How would you find missing invoice numbers in a sorted file?",
+     "Compare adjacent distinct numbers. Emit gaps as ranges and check the expected first and last invoice separately.",
+     ["sorted", "gap", "range", "duplicate"]),
+    ("Tell me about a defect you discovered close to release.",
+     "Explain user impact, how you reproduced it, who helped decide whether to release, and the regression check you added.",
+     ["impact", "reproduce", "test", "release"]),
+])
+
+BANKS["Cognizant"].extend([
+    ("How do you find customers who never placed an order?",
+     "Use NOT EXISTS with orders filtered by customer ID. Test a customer with two orders and another with none.",
+     ["exists", "customer", "order", "id"]),
+    ("What happens when a Python function uses an empty list as a default argument?",
+     "The same list is reused across calls. Use None and allocate a fresh list inside. Demonstrate with two calls.",
+     ["list", "default", "none", "function"]),
+    ("How would you test a password reset form?",
+     "Check expired links, reuse, invalid input and the success path. Explain how you would verify account changes with test data.",
+     ["expired", "test", "input", "link"]),
+    ("How would you merge two sorted streams without loading all records?",
+     "Keep one current value from each stream, emit the smaller and advance its stream. Drain the remainder when one ends.",
+     ["stream", "sorted", "value", "memory"]),
+    ("How would you explain a failed overnight batch to a client?",
+     "State which reports are affected, what is safe to use, your recovery plan and the next update time.",
+     ["report", "recovery", "client", "update"]),
+    ("Tell me about learning a skill for a specific role.",
+     "Name one requirement, a task you practiced, feedback you received and a result that demonstrates readiness.",
+     ["skill", "feedback", "task", "result"]),
+])
+
+BANKS["Infosys"].extend([
+    ("Find the longest substring without repeated characters.",
+     "Track last indices and move the left boundary past a duplicate only if it is inside the current window. Trace abba.",
+     ["window", "index", "duplicate", "length"]),
+    ("How many paths cross an obstacle grid moving only down or right?",
+     "Set blocked cells to zero. Each free cell sums its upper and left neighbors. Initialize the start if free.",
+     ["grid", "sum", "path", "dynamic"]),
+    ("Find the first position of a target in a sorted array with duplicates.",
+     "Binary search for the first element at least as large as the target. Check bounds and equality before returning.",
+     ["binary", "search", "index", "target"]),
+    ("How can you tell if two strings are anagrams?",
+     "Agree on case and spaces. Count characters in the first and decrement for the second. Reject mismatched totals.",
+     ["count", "character", "string", "map"]),
+    ("How would you compute the minimum coins for a target amount?",
+     "Start at zero coins for zero. For each amount try every feasible last coin. Keep unreachable values marked and test an impossible total.",
+     ["coin", "minimum", "amount", "dynamic"]),
+    ("When does recursion become unsafe on a large tree?",
+     "A skewed tree can exhaust the call stack. Show an iterative traversal with an explicit stack and discuss depth.",
+     ["tree", "stack", "depth", "traversal"]),
+])
+
+BANKS["Accenture"].extend([
+    ("How would you roll out a new dashboard to a hesitant client?",
+     "Run a pilot with a small user group. Compare task completion times, collect feedback and agree on rollout criteria.",
+     ["pilot", "user", "feedback", "time"]),
+    ("How would you investigate missing records after a migration?",
+     "Compare counts by partition, find missing IDs, inspect transformation logs and rerun affected batches safely.",
+     ["count", "id", "migration", "log"]),
+    ("What would you do when two teams give conflicting estimates?",
+     "Check scope and dependencies with both teams. Present a range, assumptions and a date for revisiting uncertainty.",
+     ["scope", "estimate", "team", "risk"]),
+    ("How would you choose between a nightly batch and a live API?",
+     "Ask how fresh the data must be, compare costs and explain failure recovery for each option.",
+     ["batch", "api", "latency", "cost"]),
+    ("How would you make a status report useful to a busy stakeholder?",
+     "Open with the decision needed. State progress against the goal, the biggest risk and who owns the next action.",
+     ["risk", "decision", "progress", "action"]),
+    ("Tell me about a process you automated.",
+     "Describe the repetitive task, the rule you encoded, exception handling and time saved against a baseline.",
+     ["task", "time", "exception", "result"]),
+])
+
+BANKS["Amazon"].extend([
+    ("Design a queue for sending order notifications.",
+     "Persist events, retry transient failures with backoff and use an event ID to deduplicate deliveries. Monitor queue age.",
+     ["queue", "event", "retry", "id"]),
+    ("How would you handle a hot product key in a cache?",
+     "Measure traffic by key, replicate reads and spread expiry times. Explain how stale stock is checked at purchase.",
+     ["cache", "key", "read", "stock"]),
+    ("How would you estimate storage for purchase events?",
+     "Multiply daily orders by events per order and bytes per event. Include retention and replicas. State the units.",
+     ["storage", "event", "bytes", "replica"]),
+    ("Find a pair of product prices equal to a budget.",
+     "Scan once and look up the complement in a set before inserting the current price. Test two equal prices.",
+     ["set", "complement", "price", "linear"]),
+    ("Tell me about a decision you reversed after seeing customer data.",
+     "Name your assumption, the signal that contradicted it, what you changed and the customer outcome.",
+     ["customer", "data", "decision", "result"]),
+    ("How would you keep stock accurate during simultaneous checkouts?",
+     "Use an atomic conditional decrement when stock is sufficient. Check affected rows and handle duplicate requests.",
+     ["stock", "atomic", "request", "update"]),
+])
+
+BANKS["Microsoft"].extend([
+    ("How would you build keyboard navigation for search suggestions?",
+     "Keep focus on the input, expose the active option, support arrows, Enter and Escape, and test with a screen reader.",
+     ["focus", "keyboard", "option", "test"]),
+    ("How do you prevent stale search results replacing newer ones?",
+     "Assign a sequence ID to requests and render only the latest response. Cancel unnecessary work and test reversed responses.",
+     ["request", "response", "cancel", "test"]),
+    ("How would you merge calendar availability across time zones?",
+     "Normalize instants, sort intervals and merge overlaps. Convert back for display and test daylight saving transitions.",
+     ["interval", "sort", "time", "overlap"]),
+    ("How would you detect circular build dependencies?",
+     "Model dependencies as a graph. Remove nodes with zero incoming edges and check whether any nodes remain.",
+     ["graph", "edge", "cycle", "node"]),
+    ("How would you test a file sync feature on a slow connection?",
+     "Interrupt a transfer, retry it and compare file contents. Include concurrent edits, large files and low disk space.",
+     ["file", "retry", "test", "transfer"]),
+    ("Tell me about improving accessibility after user feedback.",
+     "Explain the barrier, the change you made, how you checked it with users and one remaining limitation.",
+     ["user", "feedback", "test", "accessibility"]),
+])
+
+
 def tailor(items, config, resume):
     # Preserve the opening and closing, even for short interviews.
     slots = list(range(1, len(items) - 1))
