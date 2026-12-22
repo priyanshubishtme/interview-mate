@@ -3,7 +3,7 @@
 Install Git, Python 3.12 and a current Node.js 22 release. In PowerShell, clone the project and open its root directory.
 
 ```powershell
-git clone https://github.com/priyanshubishtme/interview-mate.git
+git clone https://github.com/priyanshubishtme/interview-matee.git interview-mate
 cd interview-mate
 ```
 
