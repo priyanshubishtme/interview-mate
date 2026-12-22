@@ -1,3 +1,4 @@
+import { accountKey } from '../lib/account';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -43,7 +44,7 @@ function formatSignalsCompact(signals) {
     fidget_shifts: (v) => `${v} shifts`,
     answers_checked: (v) => `${v} checked`,
     keywords_matched: (v) => `${v} matched`,
-    correct_answers: (v) => `${v} correct`,
+    correct_answers: (v) => `${v} strong`,
     off_topic_or_wrong: (v) => `${v} off-topic`,
     concept_hit_pct: (v) => `${v}% hits`,
     total_words: (v) => `${v} words`,
@@ -82,7 +83,7 @@ export default function ReportPage({
     if (!activeReport) return;
     const dims = activeReport.dimensions || {};
     const lines = [
-      `# InterviewMate Report — ${activeReport.role} (${activeReport.difficulty})`,
+      `# Rehearslyft Report — ${activeReport.role} (${activeReport.difficulty})`,
       `Overall: **${activeReport.overall_score ?? 'Unmeasured'}/100** | Duration: ${formatDuration(activeReport.total_duration_sec)}`,
       '',
       activeReport.overall_summary || '',
@@ -355,14 +356,17 @@ export default function ReportPage({
 
           {showMethod && (
             <p className="qt-caption mt-3 border-l-2 border-[var(--data-secondary)] pl-3 text-[var(--text-secondary)]">
-              Zero-base grading starts every turn at 0/100. Weights: Technical Depth 35% · Relevance
-              30% · Confidence 20% · Body Language 15% (auto-reweighted across measured dimensions
-              only).
+              {activeReport.scoring_method === 'content_v2'
+                ? '55% technical depth and 45% relevance, normalized over measured dimensions. Speech and camera coaching never affect the total.'
+                : 'Earlier report using the original scoring method.'}
+              {activeReport.demo_mode
+                ? ' Local estimates measure word and concept coverage. They cannot verify factual correctness.'
+                : ' AI feedback can be wrong. Verify important claims.'}
             </p>
           )}
           {integrityEvents.length > 0 && (
             <ul className="mt-3 space-y-1 border-t border-[var(--border-subtle)] pt-2.5">
-              {integrityEvents.slice(0, 5).map((ev, i) => (
+              {integrityEvents.map((ev, i) => (
                 <li
                   key={i}
                   className="qt-caption flex justify-between gap-4 text-[var(--status-danger)]"
@@ -390,7 +394,7 @@ export default function ReportPage({
 
           <div className="qt-panel flex flex-col justify-between p-5 lg:col-span-7">
             <div className="mb-1 flex items-baseline justify-between gap-2">
-              <h2 className="text-[1rem] font-medium text-white">Turn-by-turn accuracy</h2>
+              <h2 className="text-[1rem] font-medium text-white">Turn scores</h2>
               <span className="qt-caption">
                 {reviews.length} evaluated turn{reviews.length === 1 ? '' : 's'}
               </span>
@@ -416,8 +420,8 @@ export default function ReportPage({
               min={0}
               max={12}
               idealMin={0}
-              idealMax={3}
-              hint="Target ≤ 3%"
+              idealMax={1.2}
+              hint="Target ≤ 1.2%"
             />
             <SignalGauge
               label="Camera Gaze"
@@ -425,9 +429,9 @@ export default function ReportPage({
               unit="%"
               min={0}
               max={100}
-              idealMin={60}
+              idealMin={75}
               idealMax={100}
-              hint="Target ≥ 60%"
+              hint="Target ≥ 75%"
             />
             <SignalGauge
               label="Posture Alignment"
@@ -435,13 +439,15 @@ export default function ReportPage({
               unit="%"
               min={0}
               max={100}
-              idealMin={70}
+              idealMin={80}
               idealMax={100}
-              hint="Target ≥ 70%"
+              hint="Target ≥ 80%"
             />
           </div>
         </section>
 
+        <TurnSignals reviews={reviews} />
+        <Reflection key={activeReport.session_id} report={activeReport} />
         {/* Compact 2x2 Rubric Cards (prose tucked inside expandable details!) */}
         <section aria-labelledby="score-breakdown-heading">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -701,6 +707,17 @@ export default function ReportPage({
                           <blockquote className="mt-3 border-l-2 border-[var(--border-strong)] pl-4 qt-body italic">
                             {q.answer_snippet || q.answer_excerpt || '(No spoken answer captured)'}
                           </blockquote>
+                          {q.speech?.measured && (
+                            <p className="qt-caption mt-3">
+                              {q.speech.wpm} words/min · {q.speech.filler_count} fillers ·{' '}
+                              {q.speech.long_pauses} long pauses.{' '}
+                              {q.speech.wpm > 160
+                                ? 'Pause after the main idea before giving an example.'
+                                : q.speech.filler_count
+                                  ? 'Replace one filler with a silent breath.'
+                                  : 'Replay the recording and check that the main point is clear on first listen.'}
+                            </p>
+                          )}
                         </div>
 
                         <div className="space-y-2.5 lg:border-l lg:border-[var(--border-subtle)] lg:pl-6">
@@ -750,5 +767,133 @@ export default function ReportPage({
         </section>
       </article>
     </main>
+  );
+}
+
+function Reflection({ report }) {
+  const key = accountKey('reflection_' + report.session_id);
+  const [values, setValues] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key)) || {};
+    } catch {
+      return {};
+    }
+  });
+  const [error, setError] = useState(false);
+  return (
+    <section className="qt-panel space-y-4 p-6">
+      <h2 className="qt-h2">Confidence and clarity check</h2>
+      <p className="qt-body">
+        Replay one answer in History. Can you hear the main point on the first listen? Mark words
+        you had to replay. Record the same answer again using shorter sentences and a pause before
+        the result.
+      </p>
+      <p className="qt-caption">
+        Your own ratings · 1 low to 5 high · excluded from the score. Pace and camera movement
+        cannot establish personality, confidence or pronunciation.
+      </p>
+      <div className="flex flex-wrap items-center gap-4">
+        {report.confidence_before && <span>Before practice · {report.confidence_before}/5</span>}
+        {['Confidence now', 'Speech clarity'].map((label) => (
+          <label key={label}>
+            {label}
+            <select
+              className="qt-input mt-2"
+              value={values[label] || ''}
+              onChange={(e) => {
+                const next = { ...values, [label]: e.target.value };
+                setValues(next);
+                try {
+                  localStorage.setItem(key, JSON.stringify(next));
+                } catch {
+                  setError(true);
+                }
+              }}
+            >
+              <option value="">Rate yourself</option>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      {error && <p>Storage unavailable. Your ratings will reset when you leave.</p>}
+    </section>
+  );
+}
+
+function TurnSignals({ reviews }) {
+  if (!reviews.length) return null;
+  const spoken = reviews.filter((q) => q.speech?.measured);
+  const weakest = reviews.reduce((low, q) => (q.score < low.score ? q : low));
+  const words = spoken.reduce((sum, q) => sum + q.speech.word_count, 0);
+  const seconds = spoken.reduce((sum, q) => sum + q.speech.duration_sec, 0);
+  const fillers = spoken.reduce((sum, q) => sum + q.speech.filler_count, 0);
+  const pauses = spoken.reduce((sum, q) => sum + q.speech.long_pauses, 0);
+  const max = Math.max(180, ...spoken.map((q) => q.speech.wpm || 0));
+  return (
+    <section className="qt-panel p-6 space-y-5">
+      <h2 className="qt-h2">What to practice next</h2>
+      <p className="qt-body">
+        Start with answer {reviews.indexOf(weakest) + 1} · {weakest.score}/100
+      </p>
+      <p>{weakest.question_text}</p>
+      <p className="qt-body">{weakest.evidence_note}</p>
+      <p className="text-[#e1f534]">{weakest.one_fix}</p>
+      <h3 className="font-medium">Concept coverage and pace by answer</h3>
+      <p className="qt-caption">
+        Lavender shows expected concepts mentioned. Green shows words per minute on a scale up to{' '}
+        {Math.ceil(max)}. A missing bar means no usable signal or zero matches. Mentioning a term
+        does not prove correctness.
+      </p>
+      {reviews.map((q, i) => {
+        const n = q.expected_keywords?.length || 0;
+        const hits =
+          q.matched_keywords?.filter((k) => q.expected_keywords?.includes(k)).length || 0;
+        const pace = q.speech?.measured ? q.speech.wpm : null;
+        return (
+          <div
+            className="grid grid-cols-[2rem_1fr] sm:grid-cols-[2rem_1fr_1fr] items-center gap-3 text-xs"
+            key={i}
+          >
+            <a href={'#question-review-' + q.question_id} className="underline">
+              Q{i + 1}
+            </a>
+            {[
+              [n ? hits / n : 0, n ? hits + '/' + n : '—', '#cba6e8'],
+              [pace / max, pace ? Math.round(pace) + ' wpm' : '—', '#5fd6a8'],
+            ].map(([fraction, label, color]) => (
+              <div key={color} className="col-start-2 flex gap-3 items-center sm:col-auto">
+                <div className="h-2 flex-1 rounded bg-white/10">
+                  <div
+                    className="h-2 rounded"
+                    style={{ width: Math.min(100, fraction * 100) + '%', backgroundColor: color }}
+                  />
+                </div>
+                <span className="w-16">{label}</span>
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      <p className="qt-body">
+        {words
+          ? words +
+            ' words in ' +
+            Math.round(seconds) +
+            ' seconds · ' +
+            fillers +
+            ' possible fillers · ' +
+            pauses +
+            ' pauses over 2.5 seconds. ' +
+            (fillers / words > 0.03
+              ? 'Try a silent breath in place of a filler.'
+              : (words * 60) / seconds > 160
+                ? 'Slow down before technical terms and numbers.'
+                : 'Listen for a clear ending to each sentence.')
+          : 'No measured speech yet. Give a longer spoken response with working captions to see delivery trends.'}
+      </p>
+    </section>
   );
 }

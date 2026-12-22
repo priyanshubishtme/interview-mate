@@ -1,3 +1,5 @@
+import { createSpeaker, unlockAudio } from '../lib/speech';
+import { loadSetupDraft, saveSetupDraft } from '../lib/storage';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
@@ -90,7 +92,7 @@ const SelfTypingInput = memo(function SelfTypingInput({ onNavigate }) {
       </span>
       <button
         type="button"
-        onClick={() => onNavigate('check')}
+        onClick={() => onNavigate('setup')}
         aria-label="Test microphone"
         className="flex h-7 w-7 items-center justify-center rounded-[8px] text-white/85 hover:bg-white/10"
       >
@@ -130,11 +132,56 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
   const scrollStateRef = useRef({ zoomProgress: 0, shiftX: 0, dissolve: 0, reform: 0 });
 
-  const [persona, setPersona] = useState('female');
+  const [persona, setPersona] = useState(() => loadSetupDraft()?.config?.persona || 'female');
+  const [talking, setTalking] = useState(false);
+  const speaker = useRef(null);
+  const mouth = useRef(0);
+  useEffect(() => {
+    onStatusChange('ready');
+    return () => speaker.current?.stop();
+  }, [onStatusChange]);
+  function choose(value) {
+    speaker.current?.stop();
+    setTalking(false);
+    setPersona(value);
+    const draft = loadSetupDraft() || {};
+    saveSetupDraft({
+      ...draft,
+      config: {
+        ...draft.config,
+        persona: value,
+        voice: value === 'female' ? 'en-US-AriaNeural' : 'en-US-GuyNeural',
+      },
+    });
+  }
+  async function preview() {
+    if (talking) {
+      speaker.current?.stop();
+      setTalking(false);
+      return;
+    }
+    unlockAudio();
+    const voice = createSpeaker();
+    speaker.current = voice;
+    setTalking(true);
+    try {
+      await voice.speak(
+        'Tell me about a project you built. What did you personally change, and how did you know it worked?',
+        {
+          voice: persona === 'female' ? 'en-US-AriaNeural' : 'en-US-GuyNeural',
+          onMouthUpdate: (value) => {
+            mouth.current = value;
+          },
+        },
+      );
+    } finally {
+      if (speaker.current === voice) setTalking(false);
+    }
+  }
   const [pulseCount, setPulseCount] = useState(0);
   const [timeframe, setTimeframe] = useState('Week');
   const [isMobile, setIsMobile] = useState(
-    typeof window !== 'undefined' ? window.innerWidth < 900 : false,
+    typeof window !== 'undefined' ? window.innerWidth < 900 || window.innerHeight < 610 : false,
   );
   const [prefersReduced, setPrefersReduced] = useState(false);
 
@@ -146,7 +193,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
     const onKey = (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
       if (e.key === 's' || e.key === 'S') onNavigate('setup');
-      if (e.key === 'c' || e.key === 'C') onNavigate('check');
+      if (e.key === 'c' || e.key === 'C') onNavigate('setup');
       if (e.key === 'r' || e.key === 'R') onNavigate('report');
     };
     window.addEventListener('keydown', onKey);
@@ -156,7 +203,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     setPrefersReduced(mq.matches);
-    const onResize = () => setIsMobile(window.innerWidth < 900);
+    const onResize = () => setIsMobile(window.innerWidth < 900 || window.innerHeight < 610);
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -173,7 +220,6 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
     let rafId = null;
     let smoothP = 0;
-    let lastTime = performance.now();
 
     const applyFrame = (p) => {
       // 5-chapter continuous choreography: Hero -> How It Works -> Showcase -> Resume AI -> Scoring
@@ -233,6 +279,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
       if (heroCopyRef.current) {
         heroCopyRef.current.style.opacity = heroFade.toFixed(3);
         heroCopyRef.current.style.transform = `translate3d(0, ${(1 - heroFade) * 24}px, 0)`;
+        heroCopyRef.current.inert = !(heroFade > 0.18);
         heroCopyRef.current.style.pointerEvents = heroFade > 0.18 ? 'auto' : 'none';
       }
       if (scrollHintRef.current) {
@@ -242,6 +289,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
       if (howItWorksRef.current) {
         howItWorksRef.current.style.opacity = howOp.toFixed(3);
         howItWorksRef.current.style.transform = `translate3d(-50%, calc(-50% + ${(1 - howEnter) * 28 - (1 - howExit) * 22}px), 0)`;
+        howItWorksRef.current.inert = !(howOp > 0.25);
         howItWorksRef.current.style.pointerEvents = howOp > 0.25 ? 'auto' : 'none';
       }
 
@@ -260,6 +308,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         const rot = rotYDeg * (0.45 + (1 - enter) * 0.55);
         el.style.opacity = op.toFixed(3);
         el.style.transform = `perspective(1100px) translate3d(${drift * txMul}px, ${(1 - enter) * 26 + drift * tyBase}px, ${(enter - 0.5) * 40}px) rotateY(${rot.toFixed(2)}deg)`;
+        el.inert = !(op > 0.25);
         el.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       };
 
@@ -273,6 +322,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
         const op = enter * outOp;
         floatInputRef.current.style.opacity = op.toFixed(3);
         floatInputRef.current.style.transform = `perspective(1100px) translate3d(-50%, ${(1 - enter) * 24 + drift * 0.7}px, ${(enter - 0.5) * 24}px) rotateX(${((1 - enter) * 8).toFixed(2)}deg)`;
+        floatInputRef.current.inert = !(op > 0.25);
         floatInputRef.current.style.pointerEvents = op > 0.25 ? 'auto' : 'none';
       }
 
@@ -288,6 +338,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
       if (featureARef.current) {
         featureARef.current.style.opacity = featAOp.toFixed(3);
         featureARef.current.style.transform = `translate3d(0, calc(-50% + ${(1 - featAOp) * 24}px), 0)`;
+        featureARef.current.inert = !(featAOp > 0.25);
         featureARef.current.style.pointerEvents = featAOp > 0.25 ? 'auto' : 'none';
       }
 
@@ -295,29 +346,34 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
       if (featureBRef.current) {
         featureBRef.current.style.opacity = featBOp.toFixed(3);
         featureBRef.current.style.transform = `translate3d(0, calc(-50% + ${(1 - featBOp) * 24}px), 0)`;
+        featureBRef.current.inert = !(featBOp > 0.25);
         featureBRef.current.style.pointerEvents = featBOp > 0.25 ? 'auto' : 'none';
       }
     };
 
-    const tick = (now) => {
-      const dt = Math.min(50, now - lastTime);
-      lastTime = now;
+    const tick = () => {
+      rafId = null;
       const el = trackRef.current;
       if (el) {
         const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
         const rect = el.getBoundingClientRect();
         const targetP = clamp(-rect.top / scrollable, 0, 1);
-        const weight = 1 - Math.pow(1 - 0.105, dt / 16.67);
-        smoothP += (targetP - smoothP) * weight;
-        if (Math.abs(targetP - smoothP) < 0.0001) smoothP = targetP;
-        applyFrame(smoothP);
+        if (targetP !== smoothP) {
+          smoothP = targetP;
+          applyFrame(targetP);
+        }
       }
-      rafId = requestAnimationFrame(tick);
     };
-
+    const wake = () => {
+      if (rafId === null) rafId = requestAnimationFrame(tick);
+    };
     applyFrame(0);
-    rafId = requestAnimationFrame(tick);
+    wake();
+    window.addEventListener('scroll', wake, { passive: true });
+    window.addEventListener('resize', wake);
     return () => {
+      window.removeEventListener('scroll', wake);
+      window.removeEventListener('resize', wake);
       if (rafId) cancelAnimationFrame(rafId);
     };
   }, [isMobile, prefersReduced]);
@@ -333,18 +389,37 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             <ParticleBust
               persona={persona}
               mode="interview"
-              state="ready"
+              state={talking ? 'speaking' : 'ready'}
+              mouthOpenRef={mouth}
               className="h-full w-full"
             />
           </div>
           <div className="space-y-3">
             <span className="inline-block rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium">
-              AI Video Mock · v1.0
+              Rehearslyft
             </span>
+            <div className="flex gap-3 items-center text-sm">
+              {['female', 'male'].map((value) => (
+                <button
+                  key={value}
+                  onClick={() => choose(value)}
+                  className="rounded-lg p-2 capitalize aria-pressed:bg-[#cba6e8] aria-pressed:text-black"
+                  aria-pressed={value === persona}
+                >
+                  {value}
+                </button>
+              ))}
+              <button onClick={preview}>{talking ? 'Stop' : 'Hear voice'}</button>
+            </div>
+            <button className="qt-btn-secondary" onClick={() => onNavigate('questions')}>
+              Prepare questions
+            </button>
             <p className="max-w-md text-[22px] leading-snug tracking-tight">
               <span className="block text-white">Speak aloud to an AI interviewer.</span>
-              <span className="block text-white">Questions grounded in your resume.</span>
-              <span className="block text-[#A8A4B3]">Private video & local recordings.</span>
+              <span className="block text-white">Practice with your resume and target role.</span>
+              <span className="block text-[#A8A4B3]">
+                Replay your answers and refine your delivery.
+              </span>
             </p>
             <button
               type="button"
@@ -356,7 +431,9 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
           </div>
         </section>
 
-        <HowItWorksCards onNavigate={onNavigate} />
+        <div id="showcase">
+          <HowItWorksCards onNavigate={onNavigate} />
+        </div>
         <PrivacyAndFaqSection onNavigate={onNavigate} />
         <SiteFooter onNavigate={onNavigate} />
       </main>
@@ -365,14 +442,13 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
 
   return (
     <div className="bg-black text-white">
-      <div ref={trackRef} className="relative" style={{ height: '480vh' }}>
+      <div ref={trackRef} className="relative" style={{ height: '425vh' }}>
+        <div id="showcase" className="absolute top-[47vh]" />
         <div
           ref={stageRef}
           className="stage-3d sticky top-0 h-screen w-full overflow-hidden transition-colors duration-300"
           style={{ backgroundColor: '#000000' }}
         >
-          <div id="showcase" className="pointer-events-none absolute top-[34%] h-px w-px" />
-
           <div
             className="pointer-events-none absolute inset-0"
             style={{
@@ -395,17 +471,18 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               ref={heroTitleRef}
               className="gpu-layer pointer-events-none absolute inset-x-0 top-[10%] flex justify-center overflow-hidden px-4"
             >
-              <h1 className="pixel-greeting select-none text-[clamp(80px,13.4vw,204px)] text-[#A8A4B3]/65">
+              <h1 className="pixel-greeting select-none text-[clamp(74px,12.7vw,204px)] text-[#A8A4B3]/65">
                 INTERVIEW
               </h1>
             </div>
 
             {/* Interactive 3D Depth-Grid Portrait Bust (click for pixel shockwave!) */}
-            <div ref={bustLayerRef} className="absolute inset-0 transition-opacity duration-200">
+            <div ref={bustLayerRef} className="absolute inset-0">
               <ParticleBust
                 persona={persona}
                 mode="landing"
-                state="ready"
+                state={talking ? 'speaking' : 'ready'}
+                mouthOpenRef={mouth}
                 scrollStateRef={scrollStateRef}
                 onCharacterClick={handleBustClick}
                 className="h-full w-full"
@@ -417,6 +494,12 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               className="gpu-layer absolute bottom-8 left-8 z-20 max-w-lg space-y-3.5 rounded-[22px] border border-white/10 bg-black/60 p-5 shadow-[0_24px_64px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:bottom-10 sm:left-10"
             >
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={preview}
+                  className="rounded-lg border border-white/20 px-3 py-1 text-xs"
+                >
+                  {talking ? 'Stop' : 'Hear voice'}
+                </button>
                 <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3A383F]/80 px-2.5 py-1 text-[11px] font-medium text-white">
                   <Sparkles size={12} className="text-[#E1F534]" />
                   {pulseCount > 0 ? `Pulse synced ×${pulseCount}` : 'Click character for pulse'}
@@ -424,7 +507,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                 <div className="flex rounded-[8px] bg-[#1b1a22] p-0.5 text-[11px]">
                   <button
                     type="button"
-                    onClick={() => setPersona('female')}
+                    onClick={() => choose('female')}
                     className={`rounded-[6px] px-2.5 py-0.5 transition ${
                       persona === 'female'
                         ? 'bg-[#CBA6E8] font-medium text-[#111114]'
@@ -435,7 +518,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPersona('male')}
+                    onClick={() => choose('male')}
                     className={`rounded-[6px] px-2.5 py-0.5 transition ${
                       persona === 'male'
                         ? 'bg-[#E1F534] font-medium text-[#111114]'
@@ -447,9 +530,11 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                 </div>
               </div>
               <p className="text-[22px] font-normal leading-[1.28] tracking-[-0.02em]">
-                <span className="block text-white">Speak aloud to a real AI interviewer.</span>
-                <span className="block text-white">Questions grounded in your resume.</span>
-                <span className="block text-[#A8A4B3]">Private video & local recordings.</span>
+                <span className="block text-white">Rehearse your interview out loud.</span>
+                <span className="block text-white">Practice with your resume and target role.</span>
+                <span className="block text-[#A8A4B3]">
+                  Replay your answers and refine your delivery.
+                </span>
               </p>
               <div className="flex items-center gap-3 pt-1">
                 <button
@@ -457,14 +542,14 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                   onClick={() => onNavigate('setup')}
                   className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[8px] bg-[#E1F534] px-4 py-2 text-[13px] font-medium text-[#111114] transition hover:brightness-95 active:scale-[0.98]"
                 >
-                  Start Mock Interview <ArrowUpRight size={15} />
+                  Start interview <ArrowUpRight size={15} />
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate('history')}
+                  onClick={() => onNavigate('questions')}
                   className="shrink-0 whitespace-nowrap rounded-[8px] bg-[#3A383F]/70 px-4 py-2 text-[13px] text-white transition hover:bg-[#3A383F]"
                 >
-                  Local Vault
+                  Prepare questions
                 </button>
                 <button
                   type="button"
@@ -526,7 +611,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                   [
                     '04',
                     'Scored Report & Vault',
-                    'Review decoded vocal/body telemetry, factual verdicts, and local IndexedDB video replay.',
+                    'Check each answer, compare speaking pace and replay your local recording.',
                   ],
                 ].map(([num, title, desc]) => (
                   <div
@@ -551,10 +636,10 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
               </span>
               <h2 className="text-[clamp(28px,3.1vw,42px)] font-normal leading-[1.1] tracking-[-0.03em]">
                 <span className="block text-white">Questions from your resume.</span>
-                <span className="block text-[#A8A4B3]">Never invented facts.</span>
+                <span className="block text-[#A8A4B3]">Connect them to the job.</span>
               </h2>
               <p className="text-[14px] leading-relaxed text-[#A8A4B3]">
-                Upload a PDF or DOCX. InterviewMate extracts your real projects and builds a natural
+                Upload a PDF or DOCX. Rehearslyft extracts your real projects and builds a natural
                 spoken arc with follow-ups — blocking missing resumes by default.
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -624,14 +709,14 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
                 <span className="block text-[#A8A4B3]">Honest when unmeasured.</span>
               </h2>
               <p className="text-[14px] leading-relaxed text-[#A8A4B3]">
-                Four rubric scores — Confidence, Technical Depth, Body Language, and Relevance —
-                each paired with quoted moments, one concrete fix, and local replay.
+                Review depth and relevance by answer. Replay the recording to work on pace, pauses
+                and camera framing.
               </p>
 
               <div className="dark-card p-4">
                 <div className="flex items-center justify-between text-[12px]">
                   <span className="text-white">Speaking pace & signals</span>
-                  <span className="tabular-nums text-[#5FD6A8]">142 WPM target</span>
+                  <span className="tabular-nums text-[#5FD6A8]">Sample · 142 WPM</span>
                 </div>
                 <div className="mt-3 flex h-20 items-end gap-1.5">
                   {[48, 62, 74, 88, 70, 92, 78, 84, 66, 80, 95, 76].map((h, i) => (
@@ -740,7 +825,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
           >
             {[
               ['S', 'Setup', () => onNavigate('setup')],
-              ['C', 'Check', () => onNavigate('check')],
+              ['C', 'Check', () => onNavigate('setup')],
               ['R', 'Report', () => onNavigate('report')],
             ].map(([key, label, fn]) => (
               <button
@@ -797,7 +882,7 @@ export default function LandingPage({ onNavigate, onStatusChange }) {
             style={{ opacity: 0, pointerEvents: 'none' }}
           >
             <CheckCircle2 size={15} className="text-[#5FD6A8]" />
-            <span>Resume verified · 0 invented facts</span>
+            <span>Example · Resume parsed</span>
           </div>
 
           <div
@@ -856,40 +941,40 @@ const PRIVACY_PILLARS = [
   },
   {
     icon: Server,
-    badge: 'Text-Only API Flow',
+    badge: 'Voice and text',
     accent: 'text-[#CBA6E8]',
-    title: 'Only Lightweight Text Crosses HTTPS',
-    body: 'Your FastAPI proxy sends only extracted resume text, job role, and spoken transcripts to the LLM. Microsoft Edge TTS receives only the spoken question sentence.',
+    title: 'What providers receive',
+    body: 'AI providers can receive resume details, job requirements and transcripts. Server transcription sends audio to Gemini or Groq. Edge voices receive the text they read.',
   },
   {
     icon: Lock,
     badge: 'Free-Tier First',
     accent: 'text-[#E1F534]',
     title: 'Zero Mandatory Keys or Login',
-    body: 'Run full offline practice with 0 keys, or add a free GEMINI_API_KEY right inside the Research page for adaptive follow-ups and server transcription.',
+    body: 'Practice with 0 keys, or add a free GEMINI_API_KEY right inside the Research page for adaptive follow-ups and server transcription.',
   },
 ];
 
 const FAQ_ITEMS = [
   {
     q: 'Is my webcam video or screen recording ever uploaded or stored on any server?',
-    a: 'No. Your webcam stream stays exclusively inside your browser tab. MediaPipe extracts numeric percentages (face visible %, gaze %, posture %, headroom %) on-device, and the recorded WebM video is saved solely in your own browser IndexedDB storage — up to 3 recent recordings, downloadable or deletable with one click.',
+    a: 'No. Camera video stays in your browser. Recent recordings are saved on this device and can be replayed or deleted from History.',
   },
   {
     q: 'How does the report verify whether my answers are factually right or nonsense?',
-    a: 'Technical Depth and Relevance evaluate your spoken transcript against both the exact question asked and your resume/role context. Each question receives an explicit verdict (Correct, Partially Correct, or Off-topic / Incorrect) along with cited answer evidence. Off-topic filler or unrelated answers are strictly graded down.',
+    a: 'Without a key, the report estimates concept coverage from your words. A live model can review reasoning but can make mistakes. Check technical claims against documentation and try a small test case.',
   },
   {
     q: 'How are Confidence and Body Language calculated so they do not feel vague?',
-    a: 'Confidence decodes measurable speech signals directly in the report card: Speaking Pace (WPM), Filler Word count & rate, Long Pauses (>2.5s), and Voice Steadiness CV. Body Language displays your exact Camera Eye Contact %, Posture Alignment %, Headroom Framing %, and Posture Shifts — labeled strictly as practice feedback, never psychological judgment.',
+    a: 'Reports review answer coverage. Pace and pause counts offer delivery practice, and face framing offers a camera check. They do not measure personality.',
   },
   {
     q: 'Which API keys do I need, and are there free-tier rate limits?',
-    a: 'Only one free Google Gemini API key (GEMINI_API_KEY) in backend/.env is needed for full AI question generation, live follow-ups, and coaching audits. Edge neural voices, PDF/DOCX parsing, MediaPipe tracking, and IndexedDB recording require zero keys. Free Gemini keys support generous per-minute requests, and InterviewMate falls back automatically to Groq, OpenRouter, or deterministic local mode if limits are hit.',
+    a: 'Practice works without an API key. On localhost, optional Gemini, Groq or OpenRouter keys enable model-generated questions and feedback. Providers have their own usage limits.',
   },
   {
     q: 'What happens if my browser blocks microphone SpeechRecognition or fullscreen exits?',
-    a: 'InterviewMate runs in pure voice-only mode using continuous Web Speech Recognition plus live voice transmit. If a browser blocks speech recognition, you get a one-click Retry Mic control — and with GEMINI_API_KEY or GROQ_API_KEY configured in backend/.env, your spoken audio transmits automatically to server transcription (/api/stt). Exiting fullscreen pauses cleanly with a one-click re-enter prompt.',
+    a: 'If dictation fails, try the mic again or type your answer. Fullscreen exits are logged where supported. You can always leave using browser controls.',
   },
 ];
 
@@ -938,7 +1023,7 @@ function HowItWorksCards({ onNavigate }) {
             [
               '04',
               'Report & Local Vault',
-              'Decoded vocal/body metrics, factual verdicts, and local WebM video replay.',
+              'Decoded vocal/body metrics, answer reviews, and local WebM video replay.',
             ],
           ].map(([num, title, desc]) => (
             <div key={num} className="rounded-[16px] border border-white/10 bg-[#121118] p-5">
@@ -957,8 +1042,8 @@ function PrivacyAndFaqSection({ onNavigate }) {
   const [openFaq, setOpenFaq] = useState(-1);
 
   return (
-    <section className="border-t border-white/10 bg-[#07060b] px-6 py-24 text-white">
-      <div className="mx-auto max-w-6xl space-y-20">
+    <section className="border-t border-white/10 bg-[#07060b] px-6 py-16 text-white">
+      <div className="mx-auto max-w-6xl space-y-14">
         {/* Visual Data-Flow Architecture Blueprint */}
         <div className="space-y-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -969,7 +1054,7 @@ function PrivacyAndFaqSection({ onNavigate }) {
               <h2 className="mt-3 text-[clamp(26px,3.4vw,40px)] font-normal leading-[1.1] tracking-[-0.03em]">
                 <span className="block text-white">Your video stays inside your browser.</span>
                 <span className="block text-[#A8A4B3]">
-                  Only plain text reaches the AI backend.
+                  Voice and transcription may use online services.
                 </span>
               </h2>
             </div>
@@ -981,8 +1066,6 @@ function PrivacyAndFaqSection({ onNavigate }) {
               <HardDrive size={14} className="text-[#5FD6A8]" /> Inspect Local Vault
             </button>
           </div>
-
-          <ArchitectureDiagram />
 
           <div className="grid gap-4 md:grid-cols-3">
             {PRIVACY_PILLARS.map((pillar) => {
@@ -1062,130 +1145,54 @@ function PrivacyAndFaqSection({ onNavigate }) {
 }
 
 function SiteFooter({ onNavigate }) {
+  const links = [
+    ['setup', 'Start practice'],
+    ['questions', 'Questions'],
+    ['history', 'History'],
+    ['research', 'Research'],
+    ['profile', 'Profile'],
+  ];
+
   return (
-    <footer className="relative overflow-hidden border-t border-white/10 bg-[#040406] px-6 pb-10 pt-16 text-white">
+    <footer className="relative overflow-hidden border-t border-white/10 bg-[#040406] px-6 pb-8 pt-10 text-white">
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-px"
         style={{ background: 'linear-gradient(90deg, transparent, #CBA6E8, #E1F534, transparent)' }}
       />
       <div className="mx-auto max-w-6xl">
-        <div className="grid gap-10 border-b border-white/10 pb-12 md:grid-cols-12">
-          <div className="md:col-span-5">
-            <Logo size={32} showText />
-            <p className="mt-4 max-w-sm text-[13px] leading-relaxed text-[#9CA3AF]">
-              Free-tier-first AI video interview simulator with local MediaPipe face/posture
-              telemetry, Edge neural voices, and browser-only WebM recording.
+        <div className="flex flex-wrap items-center justify-between gap-6 border-b border-white/10 pb-6">
+          <div className="max-w-sm">
+            <Logo size={30} showText />
+            <p className="mt-3 text-[13px] leading-relaxed text-[#9CA3AF]">
+              Resume grounded interview practice, with recordings kept in your browser.
             </p>
-            <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#5FD6A8]/25 bg-[#5FD6A8]/10 px-3 py-1.5 text-[11.5px] text-[#5FD6A8]">
-              <ShieldCheck size={14} /> Zero video uploaded · Local IndexedDB storage
-            </div>
           </div>
-
-          <div className="grid grid-cols-2 gap-8 text-[13px] sm:grid-cols-3 md:col-span-7">
-            <div>
-              <div className="text-[11px] uppercase tracking-[0.18em] text-[#9CA3AF]">Workflow</div>
-              <ul className="mt-3 space-y-2.5 text-[#D6D2E0]">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('setup')}
-                    className="hover:text-[#E1F534]"
-                  >
-                    Setup &amp; Resume
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('questions')}
-                    className="hover:text-[#E1F534]"
-                  >
-                    Question Prep Sheet
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('check')}
-                    className="hover:text-[#E1F534]"
-                  >
-                    Device Gate
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('report')}
-                    className="hover:text-[#E1F534]"
-                  >
-                    Coaching Report
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('research')}
-                    className="hover:text-[#E1F534]"
-                  >
-                    Research &amp; API Keys
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('profile')}
-                    className="hover:text-[#E1F534]"
-                  >
-                    Candidate Profile
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <div className="text-[11px] uppercase tracking-[0.18em] text-[#9CA3AF]">Storage</div>
-              <ul className="mt-3 space-y-2.5 text-[#D6D2E0]">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('history')}
-                    className="hover:text-[#E1F534]"
-                  >
-                    Local Recording Vault
-                  </button>
-                </li>
-                <li>
-                  <span className="text-[#9CA3AF]">Up to 3 local videos</span>
-                </li>
-                <li>
-                  <span className="text-[#9CA3AF]">JSON & Print PDF export</span>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <div className="text-[11px] uppercase tracking-[0.18em] text-[#9CA3AF]">
-                Free Stack
-              </div>
-              <ul className="mt-3 space-y-2.5 text-[#9CA3AF]">
-                <li>1 optional Gemini key</li>
-                <li>0 keys for Edge TTS</li>
-                <li>0 keys for MediaPipe</li>
-              </ul>
-            </div>
-          </div>
+          <nav
+            aria-label="Footer"
+            className="flex flex-wrap gap-x-5 gap-y-3 text-sm text-[#D6D2E0]"
+          >
+            {links.map(([route, label]) => (
+              <button
+                key={route}
+                type="button"
+                onClick={() => onNavigate(route)}
+                className="transition-colors hover:text-[#E1F534]"
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
         </div>
 
-        {/* Restrained Architectural Wordmark */}
-        <div className="select-none overflow-hidden py-8 text-center">
+        <div className="select-none overflow-hidden py-5 text-center">
           <p className="pixel-greeting text-[clamp(34px,9vw,120px)] tracking-[-0.04em] text-white/[0.045]">
-            INTERVIEWMATE
+            REHEARSLYFT
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 text-[11px] text-[#9CA3AF]">
-          <span>© {new Date().getFullYear()} InterviewMate · Private by architecture</span>
-          <span>Keyboard shortcuts: S Setup · C Device Check · R Report</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#9CA3AF]">
+          <span>© {new Date().getFullYear()} Rehearslyft · Private by architecture</span>
+          <span>Recordings stay in this browser</span>
         </div>
       </div>
     </footer>

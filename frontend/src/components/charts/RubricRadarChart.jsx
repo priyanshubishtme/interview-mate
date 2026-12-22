@@ -4,7 +4,7 @@ const DEFAULT_AXES = [
   { key: 'technical_depth', label: 'Technical', angleDeg: -90 },
   { key: 'relevance', label: 'Relevance', angleDeg: 0 },
   { key: 'body_language', label: 'Body Lang', angleDeg: 90 },
-  { key: 'confidence', label: 'Confidence', angleDeg: 180 },
+  { key: 'confidence', label: 'Delivery', angleDeg: 180 },
 ];
 
 /** Animated 4-axis SVG spider/radar chart comparing the four interview rubric dimensions. */
@@ -76,7 +76,7 @@ export default function RubricRadarChart({ dimensions = {} }) {
         viewBox="0 0 340 256"
         className="h-[240px] w-full max-w-[340px]"
         role="img"
-        aria-label="Four-axis interview rubric radar chart comparing Technical Depth, Relevance, Confidence, and Body Language"
+        aria-label="Four-axis interview rubric radar chart comparing Technical Depth, Relevance, Delivery, and Body Language"
       >
         <defs>
           <radialGradient id="radarFill" cx="50%" cy="50%" r="55%">

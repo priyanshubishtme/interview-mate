@@ -21,6 +21,7 @@ class ResumeProfile(BaseModel):
 
 class InterviewConfig(BaseModel):
     role: str
+    company: Literal["", "TCS", "Cognizant", "Infosys", "Accenture", "Amazon", "Microsoft"] = ""
     job_description: str = ""
     length_minutes: Literal[5, 10, 20] = 10
     difficulty: Literal["junior", "mid", "senior"] = "mid"
@@ -126,6 +127,7 @@ class NextTurnRequest(BaseModel):
 
 
 class NextTurnResponse(BaseModel):
+    coaching: Optional[dict[str, Any]] = None
     action: Literal["followup", "next_question", "finish"]
     question_id: Optional[str] = None
     question_index: int
@@ -160,6 +162,7 @@ class QuestionReview(BaseModel):
     question_id: str
     question_text: str
     timestamp_sec: float
+    speech: Optional[SpeechMetrics] = None
     answer_snippet: str
     score: int = 0
     correctness_verdict: str = "Reviewed"
@@ -190,6 +193,7 @@ class InterviewReport(BaseModel):
     difficulty: str
     length_minutes: int
     total_duration_sec: float
+    scoring_method: str = "content_v2"
     overall_score: Optional[int] = None
     overall_summary: str
     dimensions: dict[str, DimensionScore]

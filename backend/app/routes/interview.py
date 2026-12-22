@@ -82,9 +82,17 @@ async def start_interview(req: StartInterviewRequest) -> StartInterviewResponse:
 
 @router.post("/turn", response_model=NextTurnResponse)
 async def next_turn(req: NextTurnRequest) -> NextTurnResponse:
+    # Keep turn routing focused on choosing a follow-up or the next question.
+    # Full answer evaluation runs once in /finish and appears in the final report.
     return await decide_next_turn(req)
 
 
 @router.post("/finish", response_model=InterviewReport)
 async def finish_interview(req: FinishInterviewRequest) -> InterviewReport:
     return await build_report(req)
+
+
+@router.get("/banks")
+async def practice_banks():
+    from app.services.company import BANKS
+    return BANKS

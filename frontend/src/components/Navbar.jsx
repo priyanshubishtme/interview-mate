@@ -1,3 +1,4 @@
+import { currentAccount } from '../lib/account';
 import React, { useEffect, useState } from 'react';
 import { LayoutGrid, X } from 'lucide-react';
 import Logo from './Logo';
@@ -15,26 +16,12 @@ export default function Navbar({
   status = 'ready',
   interviewMeta = null, // { questionLabel, elapsedLabel, onEnd }
 }) {
-  const [clock, setClock] = useState(() => new Date());
   const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const id = setInterval(() => setClock(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  const hh = String(clock.getHours()).padStart(2, '0');
-  const mm = String(clock.getMinutes()).padStart(2, '0');
-  const ss = String(clock.getSeconds()).padStart(2, '0');
   const meta = STATUS_META[status] || STATUS_META.ready;
-
   const jumpToShowcase = () => {
     setMenuOpen(false);
     if (route !== 'landing') {
-      onNavigate('landing');
-      setTimeout(() => {
-        document.getElementById('showcase')?.scrollIntoView({ behavior: 'smooth' });
-      }, 120);
+      onNavigate('landing', 'showcase');
     } else {
       document.getElementById('showcase')?.scrollIntoView({ behavior: 'smooth' });
     }
@@ -45,7 +32,7 @@ export default function Navbar({
     return (
       <header className="pointer-events-none fixed left-0 right-0 top-4 z-50 flex justify-center px-3">
         <div className="glass-pill pointer-events-auto flex items-center gap-3.5 rounded-[10px] px-3 py-1.5 text-[12px] text-white">
-          <Logo size={20} />
+          <Logo size={20} showText />
           <span className="h-3.5 w-px bg-white/15" />
           <span className="font-medium tabular-nums text-[#E1F534]">
             {interviewMeta.questionLabel}
@@ -69,7 +56,7 @@ export default function Navbar({
     <header className="pointer-events-none fixed left-0 right-0 top-4 z-50 flex justify-center px-3">
       <nav
         aria-label="Primary navigation"
-        className="glass-pill pointer-events-auto flex items-center gap-3 rounded-[10px] px-2.5 py-1.5 text-[12px] text-white sm:gap-4"
+        className="glass-pill pointer-events-auto flex max-w-full items-center gap-1 sm:gap-3 rounded-[10px] px-2.5 py-1.5 text-[12px] text-white sm:gap-4"
       >
         {/* Logo + quick nav */}
         <button
@@ -78,36 +65,22 @@ export default function Navbar({
             if (route === 'landing') window.scrollTo({ top: 0, behavior: 'smooth' });
             else onNavigate('landing');
           }}
-          aria-label="InterviewMate Home"
+          aria-label="Rehearslyft Home"
           className="flex items-center gap-2 rounded-[6px] px-1 py-0.5 transition hover:bg-white/10"
         >
-          <Logo size={20} />
+          <Logo size={20} showText />
         </button>
 
-        {/* Live clock (seconds dimmer) */}
-        <span className="hidden font-medium tracking-tight text-white/90 tabular-nums sm:inline">
-          {hh}:{mm}
-          <span className="text-[#A8A4B3]">:{ss}</span>
-        </span>
-
-        <span className="hidden h-3.5 w-px bg-white/15 sm:block" />
-
-        {/* Mint status dot + Ready */}
-        <div className="flex items-center gap-1.5 whitespace-nowrap">
-          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.color }} />
-          <span className="text-[12px] text-white/90">{meta.label}</span>
-        </div>
-
         {/* Clean nav links: Showcase · Questions · Report · History · Research */}
-        <div className="hidden items-center gap-1 md:flex">
+        <div className="hidden items-center gap-1 lg:flex">
           <span className="mr-2 h-3.5 w-px bg-white/15" />
           {[
-            ['showcase', 'Showcase', jumpToShowcase],
+            ['showcase', 'Tour', jumpToShowcase],
             ['questions', 'Questions', () => onNavigate('questions')],
             ['report', 'Report', () => onNavigate('report')],
             ['history', 'History', () => onNavigate('history')],
             ['research', 'Research', () => onNavigate('research')],
-            ['profile', 'Profile', () => onNavigate('profile')],
+            ['profile', currentAccount() ? 'Profile' : 'Sign in', () => onNavigate('profile')],
           ].map(([key, label, fn]) => {
             const active = key === 'showcase' ? route === 'landing' : route === key;
             return (
@@ -115,7 +88,7 @@ export default function Navbar({
                 key={key}
                 type="button"
                 onClick={fn}
-                className={`rounded-[7px] px-2.5 py-1 text-[12px] transition ${
+                className={`rounded-[7px] px-2.5 py-1.5 text-[13px] transition ${
                   active
                     ? 'bg-white/12 font-medium text-white'
                     : 'text-[#C8C5D4] hover:bg-white/[0.06] hover:text-white'
@@ -132,7 +105,7 @@ export default function Navbar({
           type="button"
           onClick={() => setMenuOpen((v) => !v)}
           aria-label="Navigation menu"
-          className="flex h-7 w-7 items-center justify-center rounded-[6px] text-white/90 hover:bg-white/10 md:hidden"
+          className="flex h-7 w-7 items-center justify-center rounded-[6px] text-white/90 hover:bg-white/10 lg:hidden"
         >
           {menuOpen ? <X size={15} /> : <LayoutGrid size={15} />}
         </button>
@@ -142,7 +115,7 @@ export default function Navbar({
           <button
             type="button"
             onClick={() => onNavigate('setup')}
-            className={`hidden rounded-[7px] px-2.5 py-1 text-[12px] transition hover:bg-white/10 hover:text-white sm:inline-block ${
+            className={`hidden rounded-[7px] px-2.5 py-1.5 text-[13px] transition hover:bg-white/10 hover:text-white sm:inline-block ${
               route === 'setup' ? 'bg-white/12 font-medium text-white' : 'text-[#C8C5D4]'
             }`}
           >
@@ -153,21 +126,22 @@ export default function Navbar({
             onClick={() => onNavigate('setup')}
             className="whitespace-nowrap rounded-[8px] bg-[#E1F534] px-3 py-1.5 font-medium text-[#111114] transition hover:brightness-95 active:scale-[0.97]"
           >
-            Start Interview
+            <span className="sm:hidden">Start</span>
+            <span className="hidden sm:inline">Start Interview</span>
           </button>
         </div>
       </nav>
 
       {menuOpen && (
-        <div className="glass-pill pointer-events-auto absolute top-14 flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] md:hidden">
+        <div className="glass-pill pointer-events-auto absolute top-14 max-h-[75dvh] overflow-y-auto flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] lg:hidden">
           {[
-            ['landing', 'Showcase'],
+            ['landing', 'Home'],
             ['questions', 'Question Prep Sheet'],
             ['setup', 'Live Interview Setup'],
             ['report', 'Report'],
             ['history', 'History Vault'],
             ['research', 'Research & API Keys'],
-            ['profile', 'Candidate Profile'],
+            ['profile', currentAccount() ? 'Profile' : 'Sign in or sign up'],
           ].map(([key, label]) => (
             <button
               key={key}

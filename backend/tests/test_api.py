@@ -19,7 +19,7 @@ from app.main import app  # noqa: E402
 
 class InterviewMateApiTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.client = TestClient(app)
+        self.client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 51000))
 
     def test_health_and_security_headers(self) -> None:
         res = self.client.get("/api/health")
@@ -167,6 +167,77 @@ class InterviewMateApiTests(unittest.TestCase):
         self.assertIn("overall_score", report)
         self.assertIn("technical_depth", report["dimensions"])
         self.assertIn("integrity_summary", report)
+
+    def test_personal_keys_only_on_local_requests(self):
+        headers = {"X-Gemini-Api-Key": "LOCAL_ONLY_EXAMPLE"}
+        endpoint = "/api/settings/keys"
+        self.assertEqual(self.client.get(endpoint, headers={**headers, "Origin": "https://example.org"}).status_code, 403)
+        remote = TestClient(app, base_url="http://localhost", client=("192.0.2.1", 50000))
+        self.assertEqual(remote.get(endpoint, headers=headers).status_code, 403)
+        self.assertEqual(self.client.post(endpoint, json={}).status_code, 405)
+
+    def test_bank_mode_disables_configured_keys(self):
+        from unittest.mock import patch
+        from app.config import settings
+        with patch.object(settings, "GEMINI_API_KEY", "SERVER_EXAMPLE"):
+            result = self.client.get("/api/health", headers={"X-Practice-Mode": "bank"})
+            self.assertEqual(result.json()["llm_providers"], [])
+            self.assertFalse(result.json()["stt_fallback_enabled"])
+            self.assertIn("gemini", self.client.get("/api/health").json()["llm_providers"])
+
+    def test_bank_and_job_appear_in_both_plans(self):
+        for company in ("TCS", "Cognizant"):
+            data = {
+                "config": {"role": "Engineer", "company": company, "length_minutes": 5,
+                           "job_description": "Maintain SQL reports for retail clients"},
+                "resume": {"raw_text": "Built a SQL reporting system with scheduled exports for the retail analytics team." * 2,
+                           "skills": ["SQL"]},
+            }
+            for endpoint in ("preview", "start"):
+                result = self.client.post("/api/interview/" + endpoint, json=data)
+                self.assertEqual(result.status_code, 200, result.text)
+                items = result.json()["questions"]
+                self.assertEqual(len(items), 4)
+                self.assertIn("retail clients", items[1]["text"])
+                self.assertIn(company, items[2]["source_evidence"])
+
+    def test_turn_routing_defers_feedback_to_final_report(self):
+        question = {"id": "q1", "category": "technical", "order": 1,
+                    "text": "Explain a SQL join", "source_evidence": "job", "expected_keywords": ["join", "sql"]}
+        turn = {"question_id": "q1", "turn_id": "t1", "question_text": question["text"],
+                "expected_keywords": ["join", "sql"], "answer_text": "I use a SQL inner join because it returns matching rows from both tables."}
+        base = {"session_id": "session", "config": {"role": "Engineer"}, "resume": {}}
+        decision = self.client.post("/api/interview/turn", json={
+            **base, "plan": [question], "current_question_index": 0,
+            "history": [turn], "latest_answer": turn["answer_text"]})
+        self.assertIsNone(decision.json().get("coaching"))
+        self.assertEqual(decision.json()["action"], "finish")
+        followup = {**turn, "turn_id": "t2", "is_followup": True, "answer_text": ""}
+        payload = {**base, "turns": [turn, followup]}
+        report = self.client.post("/api/interview/finish", json=payload).json()
+        self.assertGreater(report["question_reviews"][0]["score"], report["question_reviews"][1]["score"])
+        turn["speech_metrics"] = {"duration_sec": 60, "measured": True, "word_count": 160, "wpm": 160}
+        turn["vision_metrics"] = {"measured": True, "eye_contact_ratio": 0.1, "face_detected_ratio": 0.9}
+        payload["integrity_events"] = [{"type": "multiple_faces", "detail": "review"}]
+        other = self.client.post("/api/interview/finish", json=payload).json()
+        self.assertEqual(report["overall_score"], other["overall_score"])
+        self.assertEqual(other["integrity_summary"]["total_violations"], 1)
+
+    def test_provider_review_preserves_followups_and_recovers_from_invalid_data(self):
+        from unittest.mock import AsyncMock, patch
+        turns = [{"turn_id": f"t{i}", "question_id": "q1", "question_text": "Explain a join",
+                  "answer_text": "An inner join selects matching rows from two tables.", "is_followup": i == 2}
+                 for i in (1, 2)]
+        payload = {"session_id": "s", "config": {"role": "Engineer"}, "resume": {}, "turns": turns}
+        data = {"technical_depth": {"score": 80}, "relevance": {"score": 60},
+                "question_reviews": [{"question_id": "t2", "score": 63}, {"question_id": "t1", "score": 82}]}
+        with patch("app.services.scorer.generate_json", new=AsyncMock(return_value=(data, "mock", None))):
+            report = self.client.post("/api/interview/finish", json=payload).json()
+            self.assertFalse(report["demo_mode"])
+            self.assertEqual(report["overall_score"], 71)
+            self.assertEqual([r["score"] for r in report["question_reviews"]], [82, 63])
+            data["technical_depth"]["score"] = "bad"
+            self.assertTrue(self.client.post("/api/interview/finish", json=payload).json()["demo_mode"])
 
     def test_llm_cooldown_fast_fallback(self) -> None:
         import asyncio

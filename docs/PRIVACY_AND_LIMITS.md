@@ -1,32 +1,16 @@
 # Privacy, External Data Flow & Free-Tier Limits
 
-## 1. Exact Data Boundary
+## Practice data
 
-| Data Type | Leaves Your Device? | Destination | Stored? |
-|---|---|---|---|
-| **Webcam frames & face landmarks** | **No** | MediaPipe WASM in browser RAM | Never uploaded or saved remotely |
-| **Local `.webm` video recordings (AI voice + mic)** | **No** | Browser `IndexedDB` vault (max 3 recent videos) | View, download, or delete anytime in **History** |
-| **Candidate Profile (name, role, goal, watchlist)** | **No** | Browser `localStorage` | Edit or reset anytime in **Profile** |
-| **Live speech captions** | Browser vendor cloud (Chrome/Edge Web Speech API) | Transcript text only sent to backend | Stored locally in report JSON |
-| **Fallback voice clip (`/api/stt`)** | Only when browser STT fails AND a key is set | FastAPI → Gemini / Groq Whisper | Not persisted by backend |
-| **Resume text (PDF/DOCX)** | **Yes (text only)** | FastAPI → configured LLM provider | Parsed in memory; never saved to disk |
-| **Interviewer question text** | **Yes (text only)** | Microsoft Edge neural TTS (`edge-tts`) | Returned as MP3 + word timestamps |
+The configured backend receives uploaded resume files or pasted text, job requirements, interview transcripts, selected coaching memory, event logs and aggregate delivery and camera metrics. Parsed resumes and reports can remain in browser storage. When enabled, LLM providers receive prompt data including resume details. Gemini or Groq may receive answer audio if dictation fails. Browser speech recognition and Edge TTS may use network services even with no key.
 
-> **Free-tier reminder:** On Google AI Studio's free tier, avoid pasting confidential company secrets or personal IDs into resumes.
+Video and face landmarks stay on device. Up to three recent videos are kept in IndexedDB when recording succeeds. Vision runtime files ship with the frontend. Face and pose models load from Google storage. Blocked downloads or poor lighting can leave metrics unavailable.
 
----
+Fullscreen is voluntary and browser-controlled. Events flag focus changes, missing or extra faces and sustained audio without visible mouth opening. They can reflect background noise or tracking errors. The app cannot identify a second speaker, prove cheating, or prevent operating-system navigation. Events do not change the grade.
 
-## 2. In-App API Key Security Model
+For key handling and local account limitations see [storage](API_KEYS_AND_STORAGE.md).
 
-Keys can be pasted or imported from a `.env` file directly inside **Research → API Keys**:
-- Keys are sent strictly to your backend (`POST /api/settings/keys`) — **never** stored in `localStorage`, frontend JS bundles, or Git.
-- `GET /api/settings/keys` returns **masked suffix hints only** (`••••abcd`).
-- On public hosts, `POST /api/settings/keys` returns `403 Forbidden` unless `ALLOW_REMOTE_KEY_UPDATES=true` is explicitly enabled. Set secrets via Render / host dashboard environment variables in production.
-- `backend/.env` is excluded by `.gitignore`.
-
----
-
-## 3. Free-Tier Limits & Automatic Fallbacks
+## Free-Tier Limits & Automatic Fallbacks
 
 | Service | Free Tier Limit | Fallback Behavior |
 |---|---|---|

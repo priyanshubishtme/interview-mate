@@ -1,3 +1,4 @@
+import { accountKey } from './account';
 /**
  * 100% local IndexedDB vault for interview recordings, transcripts, detection logs & reports.
  * Nothing in this module ever leaves the user's browser.
@@ -9,7 +10,7 @@ const STORE_NAME = 'sessions';
 
 function openDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    const req = indexedDB.open(accountKey(DB_NAME), DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {

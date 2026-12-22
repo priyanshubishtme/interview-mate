@@ -125,6 +125,7 @@ function ProgressAreaChart({ points }) {
 }
 
 export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }) {
+  const [query, setQuery] = useState('');
   const [sessions, setSessions] = useState([]);
   const [selected, setSelected] = useState(null);
   const [videoUrl, setVideoUrl] = useState(null);
@@ -219,7 +220,7 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
   const dimAverages = [
     ['technical_depth', 'Technical Depth', '#CBA6E8'],
     ['relevance', 'Role Relevance', '#E1F534'],
-    ['confidence', 'Vocal Confidence', '#5FD6A8'],
+    ['confidence', 'Speech delivery', '#5FD6A8'],
     ['body_language', 'Body Language', '#F5B942'],
   ].map(([key, label, color]) => {
     const vals = sessions
@@ -233,6 +234,17 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
     quota && quota.quota && quota.usage !== undefined
       ? formatBytes(Math.max(0, quota.quota - quota.usage))
       : 'Browser-managed';
+  const results = sessions.filter((s) =>
+    [
+      s.role,
+      s.company,
+      s.created_at,
+      ...(s.turns || []).flatMap((t) => [t.question_text, t.answer_text]),
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.toLowerCase().trim()),
+  );
   const selectedDims = Object.entries(selected?.report?.dimensions || {});
   const confSignals = selected?.report?.dimensions?.confidence?.signals || {};
   const bodySignals = selected?.report?.dimensions?.body_language?.signals || {};
@@ -380,9 +392,23 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
           </section>
         ) : (
           <div className="grid items-start gap-6 lg:grid-cols-[300px_1fr]">
-            <aside aria-label="Saved sessions list" className="space-y-3 lg:sticky lg:top-24">
+            <aside
+              aria-label="Saved sessions list"
+              className="space-y-3 lg:max-h-[78vh] lg:overflow-y-auto lg:sticky lg:top-24"
+            >
               <p className="qt-caption">Saved sessions (max 3 videos)</p>
-              {sessions.map((s) => {
+              <input
+                type="search"
+                aria-label="Search saved interviews"
+                className="qt-input"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Role, company or transcript"
+              />
+              <p role="status" className="qt-caption">
+                {results.length} matches
+              </p>
+              {results.map((s) => {
                 const active = selected?.session_id === s.session_id;
                 return (
                   <div
@@ -477,7 +503,7 @@ export default function HistoryPage({ onOpenReport, onStartNew, onStatusChange }
                         onClick={() =>
                           downloadBlob(
                             selected.video_blob,
-                            `interviewmate-${selected.session_id.slice(0, 8)}.webm`,
+                            `interviewmate-${selected.session_id.slice(0, 8)}.${selected.video_blob.type.includes('mp4') ? 'mp4' : 'webm'}`,
                           )
                         }
                         className="qt-btn-secondary min-h-[40px]"

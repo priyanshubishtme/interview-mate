@@ -301,9 +301,9 @@ export default function ResearchFigure({ articleId }) {
         >
           {[
             ['Start: 0 / 100', 'No politeness bonus', 18, '#FF8A9B'],
-            ['Check Facts', 'Keywords + reasoning', 178, '#CBA6E8'],
-            ['Add Delivery', 'WPM, fillers, gaze %', 338, '#5FD6A8'],
-            ['Honest Cap', 'Off-topic stays low', 498, '#E1F534'],
+            ['Check coverage', 'Keywords + reasoning', 178, '#CBA6E8'],
+            ['Coach separately', 'WPM, fillers, gaze %', 338, '#5FD6A8'],
+            ['Content score', 'Depth + relevance', 498, '#E1F534'],
           ].map(([t, sub, x, c], i) => (
             <g key={t}>
               <rect
@@ -338,7 +338,7 @@ export default function ResearchFigure({ articleId }) {
             </g>
           ))}
           <text x="320" y="144" textAnchor="middle" fontSize="10.5" fill="#9A97A6">
-            Weighted total: Technical 35% · Relevance 30% · Confidence 20% · Body Language 15%
+            Technical depth 55% · Relevance 45% · Delivery and camera feedback are separate
           </text>
         </svg>
       )}

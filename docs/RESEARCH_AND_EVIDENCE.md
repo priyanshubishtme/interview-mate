@@ -1,6 +1,6 @@
-# Research & Evidence Behind InterviewMate
+# Research & Evidence Behind Rehearslyft
 
-This document summarizes the peer-reviewed research supporting InterviewMate's design choices, how local personal AI training memory works, and the exact role of API keys.
+This document summarizes the peer-reviewed research supporting Rehearslyft's design choices, how local personal AI training memory works, and the exact role of API keys.
 
 ---
 

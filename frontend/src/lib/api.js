@@ -4,126 +4,53 @@ const API_BASE =
     ? `https://${_RAW_API_BASE}`
     : _RAW_API_BASE;
 const TIMEOUT_MS = 22000;
-const BYOK_STORAGE_KEY = 'interviewmate_byok_session_v1';
-const BYOK_LOCAL_KEY = 'interviewmate_byok_device_v1';
-
-function _safeParse(raw) {
-  try {
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
+// Legacy storage is deliberately retired. Never rehydrate an old secret.
+try {
+  localStorage.removeItem('interviewmate_byok_device_v1');
+  sessionStorage.removeItem('interviewmate_byok_session_v1');
+} catch {
+  /* storage blocked */
+}
+let keys = {};
+let bankOnly = false;
+let revision = 0;
+export function getPracticeRevision() {
+  return revision;
+}
+export function isBankOnly() {
+  return bankOnly;
+}
+export function setBankOnly(value) {
+  bankOnly = value;
+  revision++;
 }
 
-/** Reads the user's own API keys (session tab overrides device-remembered keys). */
-export function readSessionByokKeys() {
-  try {
-    const remembered = _safeParse(localStorage.getItem(BYOK_LOCAL_KEY));
-    const tabOnly = _safeParse(sessionStorage.getItem(BYOK_STORAGE_KEY));
-    return { ...remembered, ...tabOnly };
-  } catch {
-    return {};
-  }
+export function localKeysAllowed() {
+  return (
+    isLocalHost() &&
+    (!API_BASE || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(API_BASE))
+  );
 }
-
-export function hasRememberedByokKeys() {
-  try {
-    const raw = _safeParse(localStorage.getItem(BYOK_LOCAL_KEY));
-    return Object.keys(raw).length > 0;
-  } catch {
-    return false;
+export function saveSessionByokKeys(values) {
+  if (!localKeysAllowed()) throw new Error('Personal keys require a local app and local API.');
+  const next = {};
+  for (const name of ['gemini', 'groq', 'openrouter']) {
+    const value = values[name]?.trim();
+    if (value && !/^[!-~]{8,300}$/.test(value)) throw new Error('Check the key format.');
+    if (value) next[name] = value;
   }
+  keys = next;
+  setBankOnly(false);
 }
-
-/**
- * Saves the current user's personal API keys strictly in their own browser.
- * When `persistInBrowser` is true, remembers keys in localStorage for future visits;
- * otherwise stores them in sessionStorage (cleared automatically on tab close).
- */
-export function saveSessionByokKeys(partial, persistInBrowser = false) {
-  const cur = readSessionByokKeys();
-  const next = { ...cur };
-  for (const k of ['gemini', 'groq', 'openrouter']) {
-    if (partial[k] === null || partial[k] === '') delete next[k];
-    else if (typeof partial[k] === 'string' && partial[k].trim()) next[k] = partial[k].trim();
-  }
-  try {
-    if (Object.keys(next).length === 0) {
-      sessionStorage.removeItem(BYOK_STORAGE_KEY);
-      localStorage.removeItem(BYOK_LOCAL_KEY);
-    } else if (persistInBrowser) {
-      localStorage.setItem(BYOK_LOCAL_KEY, JSON.stringify(next));
-      sessionStorage.removeItem(BYOK_STORAGE_KEY);
-    } else {
-      sessionStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(next));
-      localStorage.removeItem(BYOK_LOCAL_KEY);
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return next;
-}
-
 export function clearSessionByokKeys() {
-  try {
-    sessionStorage.removeItem(BYOK_STORAGE_KEY);
-    localStorage.removeItem(BYOK_LOCAL_KEY);
-  } catch {
-    // ignore
-  }
+  keys = {};
+  revision++;
 }
-
-export function getApiBaseUrl() {
-  if (API_BASE) return API_BASE;
-  return isLocalHost() ? 'http://127.0.0.1:8000 (via Vite /api proxy)' : '(VITE_API_URL not set)';
+function readSessionByokKeys() {
+  return !bankOnly && localKeysAllowed() ? { ...keys } : {};
 }
-
-/** Returns exact masked local browser BYOK status without needing the backend to respond. */
-export function getLocalByokSnapshot() {
-  const result = {
-    gemini: { configured: false, hint: null, storage: null },
-    groq: { configured: false, hint: null, storage: null },
-    openrouter: { configured: false, hint: null, storage: null },
-  };
-  const mask = (v) => {
-    const c = (v || '').trim();
-    if (!c) return null;
-    return c.length <= 6 ? '••••' : `••••${c.slice(-4)}`;
-  };
-  try {
-    const local = _safeParse(localStorage.getItem(BYOK_LOCAL_KEY));
-    const tab = _safeParse(sessionStorage.getItem(BYOK_STORAGE_KEY));
-    for (const k of ['gemini', 'groq', 'openrouter']) {
-      if (tab[k]) {
-        result[k] = { configured: true, hint: mask(tab[k]), storage: 'sessionStorage' };
-      } else if (local[k]) {
-        result[k] = { configured: true, hint: mask(local[k]), storage: 'localStorage' };
-      }
-    }
-  } catch {
-    // ignore storage access issues
-  }
-  return result;
-}
-
-export function setByokPersistence(persistInBrowser) {
-  const cur = readSessionByokKeys();
-  if (Object.keys(cur).length === 0) return false;
-  try {
-    if (persistInBrowser) {
-      localStorage.setItem(BYOK_LOCAL_KEY, JSON.stringify(cur));
-      sessionStorage.removeItem(BYOK_STORAGE_KEY);
-    } else {
-      sessionStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(cur));
-      localStorage.removeItem(BYOK_LOCAL_KEY);
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function buildByokHeaders() {
+  if (bankOnly) return { 'X-Practice-Mode': 'bank' };
   const keys = readSessionByokKeys();
   const headers = {};
   if (keys.gemini) headers['X-Gemini-Api-Key'] = keys.gemini;
@@ -134,7 +61,7 @@ export function buildByokHeaders() {
 
 export function isLocalHost() {
   if (typeof window === 'undefined') return false;
-  return ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+  return ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 }
 
 async function fetchJson(url, options = {}) {
@@ -143,8 +70,11 @@ async function fetchJson(url, options = {}) {
   try {
     const res = await fetch(`${API_BASE}${url}`, {
       ...options,
+      redirect: 'error',
       headers: {
-        ...buildByokHeaders(),
+        ...(/^\/api\/(interview\/|settings\/keys|health$|stt$)/.test(url)
+          ? buildByokHeaders()
+          : {}),
         ...(options.headers || {}),
       },
       signal: controller.signal,
@@ -279,18 +209,11 @@ export async function getApiKeyStatus() {
   return fetchJson('/api/settings/keys', { timeoutMs: 35000 });
 }
 
-export async function saveApiKeys(payload) {
-  return fetchJson('/api/settings/keys', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    timeoutMs: 25000,
-  });
-}
-
 export async function testApiKeys() {
   return fetchJson('/api/settings/keys/test', {
     method: 'POST',
     timeoutMs: 35000,
   });
 }
+
+export const getBanks = () => fetchJson('/api/interview/banks');

@@ -9,7 +9,7 @@ from app.config import request_byok_keys, settings
 from app.routes import health, interview, resume, settings as settings_route, speech
 
 app = FastAPI(
-    title="InterviewMate API",
+    title="Rehearslyft API",
     description="Stateless FastAPI proxy for resume parsing, grounded questions, neural TTS, and zero-base scoring.",
     version="1.5.0",
 )
@@ -59,6 +59,15 @@ async def security_and_byok_middleware(request: Request, call_next):
         }.items()
         if v
     }
+    if byok:
+        local_hosts = {"localhost", "127.0.0.1", "::1"}
+        origin = request.headers.get("origin")
+        if (not request.client or request.client.host not in local_hosts
+                or request.url.hostname not in local_hosts
+                or (origin and origin not in {f"http://{host}:{port}" for host in ("localhost", "127.0.0.1", "[::1]") for port in (5173, 4173, 8000)})):
+            return JSONResponse(status_code=403, content={"detail": "Personal keys require localhost."})
+    if request.headers.get("X-Practice-Mode") == "bank":
+        byok = {"bank_only": "true"}
     token = request_byok_keys.set(byok)
     try:
         response = await call_next(request)
@@ -93,4 +102,4 @@ app.include_router(settings_route.router)
 
 @app.get("/")
 async def root() -> dict:
-    return {"app": "InterviewMate API", "version": "1.5.0", "docs": "/docs", "health": "/api/health"}
+    return {"app": "Rehearslyft API", "version": "1.5.0", "docs": "/docs", "health": "/api/health"}

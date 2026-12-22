@@ -59,7 +59,7 @@ html {
   background-color: #000000;
   color: var(--text-primary);
   font-family:
-    'Inter',
+    'Inter Variable',
     'Segoe UI Variable',
     system-ui,
     -apple-system,
@@ -249,7 +249,7 @@ body {
 
 /* Landing & Studio existing styles */
 .pixel-greeting {
-  font-family: 'Silkscreen', 'Inter', monospace;
+  font-family: 'Silkscreen', 'Inter Variable', monospace;
   letter-spacing: -0.05em;
   line-height: 0.9;
   text-rendering: geometricPrecision;
@@ -476,5 +476,32 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+.print-sheet {
+  display: none;
+}
+@media print {
+  body:has(> .print-sheet) > #root {
+    display: none;
+  }
+  .print-sheet {
+    display: block;
+    background: white;
+    color: black;
+    font: 11pt/1.5 sans-serif;
+  }
+  .print-sheet h1 {
+    font-size: 19pt;
+  }
+  .print-sheet h2 {
+    font-size: 15pt;
+    margin-top: 1em;
+  }
+  .print-sheet h3 {
+    font-weight: bold;
+    margin-top: 0.8em;
+    break-after: avoid;
   }
 }

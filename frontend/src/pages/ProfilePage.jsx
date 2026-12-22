@@ -1,3 +1,5 @@
+import Account from '../components/Account';
+import { accountKey } from '../lib/account';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Download, Trash2, TrendingUp, Upload } from 'lucide-react';
 import {
@@ -25,7 +27,7 @@ function initialsOf(name) {
  * Local-First Candidate Account, Goals, Backup/Restore & Session History.
  * Intentionally separated from API key management (which lives inside Research).
  */
-export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }) {
+export default function ProfilePage({ onAccountChange, onNavigate, onOpenReport, onStatusChange }) {
   const [profile, setProfile] = useState(() => loadProfile());
   const [reports, setReports] = useState(() => loadReports());
   const [nameDraft, setNameDraft] = useState(() => loadProfile().display_name || '');
@@ -87,7 +89,7 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
       }
       if (Array.isArray(parsed.reports)) {
         localStorage.setItem(
-          'interviewmate_reports_v1',
+          accountKey('interviewmate_reports_v1'),
           JSON.stringify(parsed.reports.slice(0, 15)),
         );
         setReports(loadReports());
@@ -122,7 +124,7 @@ export default function ProfilePage({ onNavigate, onOpenReport, onStatusChange }
     <main className="qt-page overflow-x-clip px-5 pb-24 pt-28">
       <div className="film-grain pointer-events-none fixed inset-0" />
       <div className="relative z-10 mx-auto max-w-5xl space-y-8">
-        {/* Account Header */}
+        <Account onChange={onAccountChange} />
         <header className="flex flex-wrap items-center justify-between gap-5">
           <div className="flex items-center gap-4">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[#CBA6E8]/35 bg-[#CBA6E8]/15 text-[1.35rem] font-semibold text-white">

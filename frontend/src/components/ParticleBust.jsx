@@ -299,16 +299,20 @@ export default function ParticleBust({
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: false,
         alpha: true,
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: mode !== 'landing',
         powerPreference: 'high-performance',
       });
     } catch {
-      return undefined;
+      el.style.background =
+        'center / contain no-repeat url(/models/interviewer-bust-' + persona + '.jpg)';
+      return () => {
+        el.style.background = '';
+      };
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isLowPower ? 1.5 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isLowPower ? 1 : 1.35));
     renderer.setSize(el.clientWidth || 1, el.clientHeight || 1);
     renderer.setClearColor(0x000000, 0);
     el.appendChild(renderer.domElement);
@@ -437,7 +441,24 @@ export default function ParticleBust({
     let smoothRoll = 0;
     let nextBlinkAt = 2.4;
 
+    let visible = true;
+    const observer =
+      typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver((entries) => {
+            visible = entries[0].isIntersecting;
+            resume();
+          })
+        : null;
+    observer?.observe(el);
+    const frameDelay = prefersReduced ? 125 : isLowPower ? 50 : 32;
     const animate = (now) => {
+      rafId = null;
+      if (disposed || document.hidden || !visible) return;
+      if (now - last < frameDelay) {
+        rafId = requestAnimationFrame(animate);
+        return;
+      }
+
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       uniforms.uTime.value += dt;
@@ -558,11 +579,18 @@ export default function ParticleBust({
       rafId = requestAnimationFrame(animate);
     };
 
-    rafId = requestAnimationFrame(animate);
+    function resume() {
+      if (!disposed && visible && !document.hidden && !rafId)
+        rafId = requestAnimationFrame(animate);
+    }
+    document.addEventListener('visibilitychange', resume);
+    resume();
 
     return () => {
+      document.removeEventListener('visibilitychange', resume);
       disposed = true;
       if (rafId) cancelAnimationFrame(rafId);
+      observer?.disconnect();
       resizeObserver.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
       el.removeEventListener('pointerleave', onPointerLeave);

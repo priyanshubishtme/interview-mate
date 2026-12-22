@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import Navbar from './components/Navbar';
-import LandingPage from './pages/LandingPage';
-import SetupPage from './pages/SetupPage';
-import DeviceCheckPage from './pages/DeviceCheckPage';
-import InterviewRoomPage from './pages/InterviewRoomPage';
-import ReportPage from './pages/ReportPage';
-import HistoryPage from './pages/HistoryPage';
-import ResearchPage from './pages/ResearchPage';
-import QuestionsPage from './pages/QuestionsPage';
-import ProfilePage from './pages/ProfilePage';
+const LandingPage = React.lazy(() => import('./pages/LandingPage'));
+const SetupPage = React.lazy(() => import('./pages/SetupPage'));
+const DeviceCheckPage = React.lazy(() => import('./pages/DeviceCheckPage'));
+const InterviewRoomPage = React.lazy(() => import('./pages/InterviewRoomPage'));
+const ReportPage = React.lazy(() => import('./pages/ReportPage'));
+const HistoryPage = React.lazy(() => import('./pages/HistoryPage'));
+const ResearchPage = React.lazy(() => import('./pages/ResearchPage'));
+const QuestionsPage = React.lazy(() => import('./pages/QuestionsPage'));
+const ProfilePage = React.lazy(() => import('./pages/ProfilePage'));
 import { recordSessionMemory } from './lib/profile';
 import { loadSetupDraft } from './lib/storage';
 
@@ -21,7 +21,19 @@ function getInitialRoute() {
 }
 
 export default function App() {
-  const [route, setRoute] = useState(getInitialRoute);
+  const [revision, setRevision] = useState(0);
+  return (
+    <React.Suspense fallback={<p className="p-12 text-white">Loading studio…</p>}>
+      <Studio
+        key={revision}
+        signedIn={revision > 0}
+        onAccountChange={() => setRevision((v) => v + 1)}
+      />
+    </React.Suspense>
+  );
+}
+function Studio({ signedIn, onAccountChange }) {
+  const [route, setRoute] = useState(signedIn ? 'profile' : getInitialRoute);
   const [status, setStatus] = useState('ready');
   const [interviewMeta, setInterviewMeta] = useState(null);
   const [recordingMode, setRecordingMode] = useState('screen');
@@ -60,6 +72,8 @@ export default function App() {
       liveMediaStream.getTracks().forEach((t) => t.stop());
       setLiveMediaStream(null);
     }
+    if (route === 'interview' && nextRoute !== 'interview' && document.fullscreenElement)
+      document.exitFullscreen?.().catch(() => {});
     setRoute(nextRoute);
     if (nextRoute !== 'interview') setInterviewMeta(null);
     if (nextRoute !== 'report') setJustFinished(false);
@@ -116,6 +130,7 @@ export default function App() {
           onMetaChange={setInterviewMeta}
           onExit={() => navigate('setup')}
           onFinished={(report, hasVideo) => {
+            liveMediaStream?.getTracks().forEach((track) => track.stop());
             setLiveMediaStream(null);
             recordSessionMemory(report);
             setActiveReport(report);
@@ -158,6 +173,7 @@ export default function App() {
 
       {route === 'profile' && (
         <ProfilePage
+          onAccountChange={onAccountChange}
           onNavigate={navigate}
           onOpenReport={(r) => {
             setJustFinished(false);

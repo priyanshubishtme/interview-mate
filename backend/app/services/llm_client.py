@@ -59,11 +59,10 @@ def _extract_json(text: str) -> Any:
 
 def _format_http_error(exc: Exception) -> str:
     if isinstance(exc, httpx.HTTPStatusError):
-        detail = exc.response.text[:220].replace("\n", " ").strip()
-        return f"HTTP {exc.response.status_code}: {detail}"
+        return f"HTTP {exc.response.status_code}"
     if isinstance(exc, (asyncio.TimeoutError, httpx.TimeoutException)):
         return "Timed out waiting for provider response"
-    return f"{type(exc).__name__}: {str(exc)[:180]}"
+    return type(exc).__name__
 
 
 async def _call_gemini(system_prompt: str, user_prompt: str, timeout_sec: float) -> str:
@@ -89,7 +88,7 @@ async def _call_gemini(system_prompt: str, user_prompt: str, timeout_sec: float)
                 f"{model_name}:generateContent"
             )
             resp = await client.post(
-                url, params={"key": settings.effective_gemini_key}, json=payload
+                url, headers={"x-goog-api-key": settings.effective_gemini_key}, json=payload
             )
             if resp.status_code == 404 and model_name != models_to_try[-1]:
                 last_exc = httpx.HTTPStatusError(

@@ -1,6 +1,6 @@
 # Testable Question Bank & Scoring Verification Guide
 
-Use these ready-made sample resumes, role question banks, and good/bad answer scripts to verify **question generation**, **resume grounding**, **voice turn-taking**, and **zero-base scoring (`0–100`)** inside InterviewMate.
+Use these ready-made sample resumes, role question banks, and good/bad answer scripts to verify **question generation**, **resume grounding**, **voice turn-taking**, and **zero-base scoring (`0–100`)** inside Rehearslyft.
 
 ---
 
@@ -9,7 +9,7 @@ Use these ready-made sample resumes, role question banks, and good/bad answer sc
 1. **`POST /api/interview/preview`** (called in Setup Step 3 — *Question Test List*):
    - Combines `config.role`, `config.difficulty`, `config.focus` (`balanced` | `project_deep_dive` | `technical` | `behavioral`), `config.length_minutes` (`5m` → 4 Qs, `10m` → 6 Qs, `20m` → 9 Qs), and your parsed `ResumeProfile`.
    - When `GEMINI_API_KEY` (or backup Groq/OpenRouter) is set, the LLM writes role+resume grounded questions with `expected_keywords` and `ideal_answer_hint`.
-   - Without an API key (`offline_fallback`), InterviewMate uses **7 dedicated role banks** (`frontend`, `backend`, `fullstack`, `data`, `ml`, `devops`, `pm`) matched tightly to `config.focus` — never fabricating fake resume projects.
+   - Without an API key (`offline_fallback`), Rehearslyft uses **7 dedicated role banks** (`frontend`, `backend`, `fullstack`, `data`, `ml`, `devops`, `pm`) matched tightly to `config.focus` — never fabricating fake resume projects.
 2. **Inline Editing & Approval:** On Setup Step 3 you can edit wording, delete questions, add custom questions with custom `expected_keywords`, preview spoken Edge TTS audio, copy Markdown, or export JSON.
 3. **`POST /api/interview/start`** locks your `custom_questions` directly into the live Interview Room so the AI asks **the exact questions you approved**.
 

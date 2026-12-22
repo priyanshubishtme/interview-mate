@@ -2,6 +2,8 @@ import re
 from app.models import InterviewConfig, QuestionPlanItem, ResumeProfile
 from app.services.llm_client import generate_json
 
+from app.services.company import tailor
+
 QUESTION_COUNT_BY_LENGTH = {5: 4, 10: 6, 20: 9}
 
 SYSTEM_PROMPT = """You are a senior, warm, realistic human interviewer preparing a mock video interview.
@@ -298,7 +300,7 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile) -> tuple
             id="q1",
             order=1,
             category="intro",
-            text=f"Thanks for joining today. To start, could you walk me through your background and what draws you to the {config.role} role?",
+            text=f"Which experience best prepared you for this {config.role} role?",
             source_evidence=f"Target role: {config.role} ({config.difficulty})",
             max_followups=0,
             expected_keywords=_clean_kw(["background", "experience", "built", "impact", *top_skills[:2], *role_words[:2]]),
@@ -483,14 +485,16 @@ async def create_question_plan(
     )
 
     parsed, provider, error = await generate_json(SYSTEM_PROMPT, user_prompt)
-    if parsed and isinstance(parsed, dict) and parsed.get("questions"):
+    if parsed and isinstance(parsed, dict) and isinstance(parsed.get("questions"), list):
         questions: list[QuestionPlanItem] = []
         valid_cats = {"intro", "resume_project", "technical", "behavioral", "closing"}
         for i, q in enumerate(parsed["questions"][:target], start=1):
-            cat = q.get("category", "technical")
+            if not isinstance(q, dict) or not isinstance(q.get("text"), str) or not q["text"].strip():
+                continue
+            cat = str(q.get("category", "technical"))
             if cat not in valid_cats:
                 cat = "technical"
-            exp_kw = _clean_kw(q.get("expected_keywords", []))
+            exp_kw = _clean_kw(q["expected_keywords"]) if isinstance(q.get("expected_keywords"), list) else []
             if not exp_kw:
                 exp_kw = _clean_kw(re.findall(r"[a-zA-Z0-9\+\.#]{4,}", str(q.get("text", ""))))[:6]
             questions.append(
@@ -500,14 +504,14 @@ async def create_question_plan(
                     category=cat,
                     text=str(q.get("text", "")).strip(),
                     source_evidence=str(q.get("source_evidence", "Role requirement"))[:200],
-                    max_followups=int(q.get("max_followups", 1 if cat in {"resume_project", "technical"} else 0)),
+                    max_followups=int(cat in {"resume_project", "technical"} and q.get("max_followups", 1) != 0),
                     expected_keywords=exp_kw,
                     ideal_answer_hint=str(q.get("ideal_answer_hint", "")).strip()[:360],
                 )
             )
         opening = str(parsed.get("opening_message", f"Welcome! Let's begin your {config.role} mock interview.")).strip()
-        if questions:
-            return questions, opening, provider, False, None
+        if len(questions) == target:
+            return tailor(questions, config, resume), opening, provider, False, None
 
     fallback, bank_key = _fallback_questions(config, resume)
     mem = config.coaching_memory or {}
@@ -520,4 +524,4 @@ async def create_question_plan(
     else:
         opening = f"Hi, glad you could join your {config.role} interview."
     notice = error or f"Using role-specific ({bank_key}) offline question plan because no live LLM responded."
-    return fallback, opening, "offline_fallback", True, notice
+    return tailor(fallback, config, resume), opening, "offline_fallback", True, notice

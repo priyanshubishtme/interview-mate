@@ -90,7 +90,7 @@ export function prefetchTTS(text, voice) {
   if (!text || !text.trim()) return Promise.resolve(null);
   const key = cacheKey(text, voice);
   if (ttsCache.has(key)) return Promise.resolve(ttsCache.get(key));
-  if (inFlight.has(key)) return inFlight.get(key);
+  if (inFlight.has(key)) return inFlight.get(key).catch(() => null);
   return fetchTTSCached(text, voice).catch(() => null);
 }
 
@@ -209,8 +209,13 @@ export function createSpeaker() {
     }
 
     return await new Promise((resolve) => {
-      activeResolve = resolve;
+      const outer = activeResolve;
+      activeResolve = (result) => {
+        outer?.(result);
+        resolve(result);
+      };
       const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = voice?.slice(0, 5) || 'en-US';
       utter.rate = 1.0;
       utter.pitch = 1.0;
 
@@ -220,7 +225,7 @@ export function createSpeaker() {
         const match = voices.find((v) =>
           wantFemale
             ? /female|aria|zira|samantha|sonia|neerja|google us english/i.test(v.name)
-            : /male|andrew|guy|david|ryan|daniel/i.test(v.name),
+            : /\bmale\b|andrew|guy|david|ryan|daniel/i.test(v.name),
         );
         if (match) utter.voice = match;
       }

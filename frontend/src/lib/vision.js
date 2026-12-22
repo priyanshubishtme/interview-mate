@@ -6,7 +6,7 @@
 let faceLandmarkerPromise = null;
 let poseLandmarkerPromise = null;
 
-const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm';
+const WASM_URL = '/vision-runtime';
 const FACE_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const POSE_MODEL_URL =
@@ -22,14 +22,14 @@ export async function loadVisionModels() {
       return FaceLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: 'GPU' },
         runningMode: 'VIDEO',
-        numFaces: 1,
-        outputFaceBlendshapes: true,
+        numFaces: 2,
+        outputFaceBlendshapes: false,
         outputFacialTransformationMatrixes: false,
       }).catch(() =>
         FaceLandmarker.createFromOptions(fileset, {
           baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: 'CPU' },
           runningMode: 'VIDEO',
-          numFaces: 1,
+          numFaces: 2,
           outputFaceBlendshapes: false,
         }),
       );
@@ -98,9 +98,12 @@ export function analyzeFrame(videoEl, models, brightCanvas, timestampMs) {
   if (models?.faceLandmarker) {
     try {
       const fRes = models.faceLandmarker.detectForVideo(videoEl, timestampMs);
+      result.faceCount = fRes.faceLandmarks?.length || 0;
       const lm = fRes?.faceLandmarks?.[0];
       if (lm && lm.length >= 468) {
         result.faceDetected = true;
+        result.lipGap =
+          Math.abs(lm[13].y - lm[14].y) / Math.max(0.01, Math.abs(lm[152].y - lm[10].y));
         const nose = lm[1];
         const leftCheek = lm[234];
         const rightCheek = lm[454];
@@ -252,6 +255,8 @@ export function createVisionTurnAggregator() {
       if (avgBrightness !== null && avgBrightness < 40) {
         reasons.push('Lighting was too dim for reliable face/gaze tracking.');
       }
+      if (avgBrightness !== null && avgBrightness < 40)
+        return { measured: false, unmeasured_reasons: reasons, avg_brightness: avgBrightness };
       if (faceRatio < 0.2) {
         reasons.push('Face was out of frame for most of this answer.');
         return {

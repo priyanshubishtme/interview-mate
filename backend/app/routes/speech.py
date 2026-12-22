@@ -77,7 +77,7 @@ async def stt_fallback(file: UploadFile = File(...)) -> dict:
                 "generationConfig": {"temperature": 0.0},
             }
             async with httpx.AsyncClient(timeout=22.0) as client:
-                resp = await client.post(url, params={"key": gemini_key}, json=payload)
+                resp = await client.post(url, headers={"x-goog-api-key": gemini_key}, json=payload)
                 resp.raise_for_status()
                 text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
                 return {"text": text, "provider": "gemini_audio"}

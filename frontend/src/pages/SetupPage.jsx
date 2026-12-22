@@ -79,11 +79,14 @@ Experience:
 Software Engineering Intern at CampusLabs — built automated Pytest suites, refactored SQL queries, and partnered with designers to ship responsive UI components.`;
 
 export default function SetupPage({ initialState, onComplete, onNavigate, onStatusChange }) {
-  const saved = useRef(initialState || loadSetupDraft());
+  const saved = useRef(loadSetupDraft() || initialState);
   const fileInputRef = useRef(null);
 
+  const [confidenceBefore, setConfidenceBefore] = useState('');
+  const [recognitionLanguage, setRecognitionLanguage] = useState('en-IN');
   const [step, setStep] = useState(1);
   const [role, setRole] = useState(saved.current?.config?.role || 'Full-Stack Engineer');
+  const [company, setCompany] = useState(saved.current?.config?.company || '');
   const [jobDescription, setJobDescription] = useState(
     saved.current?.config?.job_description || '',
   );
@@ -126,6 +129,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
 
   const currentConfig = {
     role: role.trim(),
+    company,
     job_description: jobDescription.trim(),
     length_minutes: Number(lengthMinutes),
     difficulty,
@@ -142,7 +146,18 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
 
   useEffect(() => {
     saveSetupDraft({ config: currentConfig, resume });
-  }, [role, jobDescription, lengthMinutes, difficulty, focus, persona, voice, resumeOnly, resume]);
+  }, [
+    role,
+    company,
+    jobDescription,
+    lengthMinutes,
+    difficulty,
+    focus,
+    persona,
+    voice,
+    resumeOnly,
+    resume,
+  ]);
 
   const switchPersona = (nextPersona) => {
     setPersona(nextPersona);
@@ -208,6 +223,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
       }
       setParseError('');
       setStep(2);
+      window.scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
     if (!canStartCheck) {
@@ -219,6 +235,8 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
     onComplete({
       config: currentConfig,
       resume,
+      confidenceBefore,
+      recognitionLanguage,
       approvedQuestions: null,
     });
   };
@@ -441,6 +459,30 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
               </div>
 
               <div>
+                <fieldset className="mb-5">
+                  <legend className="qt-caption mb-2">Practice bank</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {['', 'TCS', 'Cognizant', 'Infosys', 'Accenture', 'Amazon', 'Microsoft'].map(
+                      (c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          aria-pressed={company === c}
+                          className={company === c ? 'qt-btn-primary' : 'qt-btn-secondary'}
+                          onClick={() => setCompany(c)}
+                        >
+                          {c || 'General'}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                  {company && (
+                    <p className="qt-caption mt-2">
+                      Includes original {company} drills alongside your resume questions. See
+                      Research for practice resources.
+                    </p>
+                  )}
+                </fieldset>
                 <label htmlFor="jd-input" className="qt-caption block uppercase tracking-[0.1em]">
                   Job Description{' '}
                   <span className="normal-case">(optional — sharpens relevance grading)</span>
@@ -534,9 +576,39 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                 </div>
               </div>
 
-              <button type="button" onClick={handleContinueBar} className="qt-btn-primary w-full">
-                Next: Resume &amp; Grounding <ArrowRight size={16} aria-hidden="true" />
-              </button>
+              <div className="space-y-4">
+                <label className="block text-sm">
+                  My speaking language
+                  <select
+                    className="qt-input mt-2"
+                    value={recognitionLanguage}
+                    onChange={(e) => setRecognitionLanguage(e.target.value)}
+                  >
+                    <option value="en-IN">English (India)</option>
+                    <option value="en-US">English (US)</option>
+                    <option value="en-GB">English (UK)</option>
+                  </select>
+                </label>
+                <p className="qt-caption">
+                  With live captions, say “repeat question” before answering or “finish answer” as a
+                  separate phrase after a pause.
+                </p>
+                <label className="block text-sm">
+                  How confident do you feel right now?
+                  <select
+                    className="qt-input mt-2"
+                    value={confidenceBefore}
+                    onChange={(e) => setConfidenceBefore(e.target.value)}
+                  >
+                    <option value="">Optional self-rating</option>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>
+                        {n} / 5
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             </section>
           </div>
         )}
@@ -676,13 +748,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                 <span className="qt-caption">Want to study practice questions first?</span>
                 <button
                   type="button"
-                  onClick={() =>
-                    window.open(
-                      `${window.location.pathname}?view=questions`,
-                      '_blank',
-                      'noopener,noreferrer',
-                    )
-                  }
+                  onClick={() => onNavigate('questions')}
                   className="qt-btn-secondary min-h-[38px] text-[0.8rem]"
                 >
                   Open Question Prep <ExternalLink size={13} aria-hidden="true" />
@@ -797,15 +863,6 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
                   </div>
                 )}
               </div>
-
-              <button
-                type="button"
-                disabled={!canStartCheck}
-                onClick={handleContinueBar}
-                className="qt-btn-primary w-full"
-              >
-                Continue to Device Check <ArrowRight size={16} aria-hidden="true" />
-              </button>
             </section>
           </div>
         )}
@@ -818,7 +875,10 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
             {step > 1 && (
               <button
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => {
+                  setStep(1);
+                  window.scrollTo({ top: 0, behavior: 'instant' });
+                }}
                 className="qt-btn-secondary min-h-[40px]"
               >
                 <ArrowLeft size={14} aria-hidden="true" /> Back
@@ -831,7 +891,7 @@ export default function SetupPage({ initialState, onComplete, onNavigate, onStat
           </div>
           <button
             type="button"
-            disabled={step === 2 && !canStartCheck}
+            disabled={step === 2 && (!canStartCheck || parsing)}
             onClick={handleContinueBar}
             className="qt-btn-primary min-h-[42px]"
           >

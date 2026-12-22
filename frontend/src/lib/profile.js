@@ -1,8 +1,9 @@
+import { accountKey } from './account';
 /**
  * Local Personal Coaching Profile & Adaptive AI Memory.
  * Stored 100% in browser localStorage — no cloud account or password needed.
  * Remembers your starting vs. latest scores, recurring missed keywords, and personal goals
- * so InterviewMate adapts future mock questions and follow-ups specifically to you.
+ * so Rehearslyft adapts future mock questions and follow-ups specifically to you.
  */
 
 const PROFILE_KEY = 'interviewmate_profile_v1';
@@ -20,7 +21,7 @@ const DEFAULT_PROFILE = {
 
 export function loadProfile() {
   try {
-    const raw = localStorage.getItem(PROFILE_KEY);
+    const raw = localStorage.getItem(accountKey(PROFILE_KEY));
     if (!raw) return { ...DEFAULT_PROFILE };
     const parsed = JSON.parse(raw);
     return {
@@ -45,7 +46,7 @@ export function saveProfile(partial) {
     updated_at: new Date().toISOString(),
   };
   try {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
+    localStorage.setItem(accountKey(PROFILE_KEY), JSON.stringify(next));
   } catch {
     // ignore storage quota issues
   }
@@ -86,7 +87,7 @@ export function recordSessionMemory(report) {
   const rankedDims = [
     ['Technical Depth', point.technical],
     ['Relevance', point.relevance],
-    ['Confidence', point.confidence],
+    ['Speech delivery', point.confidence],
     ['Body Language', point.body_language],
   ]
     .filter(([, v]) => typeof v === 'number')
@@ -146,7 +147,7 @@ export function getProgressSummary(profile = null) {
   const dimAvgs = [
     ['Technical Depth', avgOf('technical')],
     ['Relevance', avgOf('relevance')],
-    ['Confidence', avgOf('confidence')],
+    ['Speech delivery', avgOf('confidence')],
     ['Body Language', avgOf('body_language')],
   ]
     .filter(([, v]) => v !== null)
@@ -182,7 +183,7 @@ export function getCoachingMemoryPayload() {
 
 export function clearProfileMemory() {
   try {
-    localStorage.removeItem(PROFILE_KEY);
+    localStorage.removeItem(accountKey(PROFILE_KEY));
   } catch {
     // ignore
   }

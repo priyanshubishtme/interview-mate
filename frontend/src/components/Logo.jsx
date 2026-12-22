@@ -27,7 +27,7 @@ export default function Logo({ size = 22, showText = false }) {
       </svg>
       {showText && (
         <span className="text-[14px] font-medium tracking-[-0.02em] text-white">
-          Interview<span className="text-[#E1F534]">Mate</span>
+          Rehears<span className="text-[#E1F534]">lyft</span>
         </span>
       )}
     </span>

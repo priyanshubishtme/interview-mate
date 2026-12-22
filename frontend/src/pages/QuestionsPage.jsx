@@ -1,3 +1,6 @@
+import { printSheet } from '../lib/printSheet';
+import Guide from '../components/Guide';
+import Aptitude from '../components/Aptitude';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -24,8 +27,8 @@ import {
   previewQuestions as apiPreviewQuestions,
 } from '../lib/api';
 import { getCoachingMemoryPayload } from '../lib/profile';
-import { playVoicePreview } from '../lib/speech';
-import { downloadJson, loadSetupDraft } from '../lib/storage';
+import { createSpeaker, unlockAudio } from '../lib/speech';
+import { downloadJson, loadSetupDraft, saveSetupDraft } from '../lib/storage';
 
 const ROLE_PRESETS = [
   'Frontend Developer',
@@ -59,7 +62,30 @@ function QuestionsSkeleton() {
   );
 }
 
+function speakingExample(q) {
+  if (/second highest distinct/i.test(q.text))
+    return 'I would find the maximum salary below the overall maximum. That excludes all ties at the top. With ninety, ninety and eighty, the answer is eighty.';
+  if (/inner join/i.test(q.text))
+    return 'I would join on customer ID. An inner join returns only matches. If every customer must appear, I would switch to a left join and test a customer with no orders.';
+  if (/chunks of size/i.test(q.text))
+    return 'First I would check that the chunk size is positive. Then I would step through the array by that size. For five items in pairs, the final chunk contains just one item.';
+  return (
+    {
+      intro:
+        'I enjoy building tools that solve everyday problems. My most relevant project was a booking app. I owned the database design, which is why this role caught my attention.',
+      resume_project:
+        'We were seeing duplicate bookings. I added a database constraint because checking in the interface alone left a race condition. I tested the fix by sending two requests at once.',
+      behavioral:
+        'Our team had two days left when the requirements changed. I proposed a smaller release and agreed on priorities with the team. We delivered the core flow and scheduled the rest.',
+      closing:
+        'What would success look like in my first three months, and how would I get feedback from the team?',
+    }[q.category] ||
+    'I would start by clarifying the input and the expected output. Then I would walk through a small example, explain the trade-off, and test one edge case.'
+  );
+}
+
 export default function QuestionsPage({ onStartMock, onStatusChange }) {
+  const [tab, setTab] = useState('Resume & job');
   const draft = useRef(loadSetupDraft());
   const fileInputRef = useRef(null);
 
@@ -67,6 +93,7 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
   const [difficulty, setDifficulty] = useState(draft.current?.config?.difficulty || 'mid');
   const [lengthMinutes, setLengthMinutes] = useState(draft.current?.config?.length_minutes || 10);
   const [focus, setFocus] = useState(draft.current?.config?.focus || 'balanced');
+  const [company, setCompany] = useState(draft.current?.config?.company || '');
   const [jobDescription, setJobDescription] = useState(
     draft.current?.config?.job_description || '',
   );
@@ -104,10 +131,6 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
   const [speakingId, setSpeakingId] = useState(null);
   const [lastDeleted, setLastDeleted] = useState(null);
 
-  const isStandalone =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('view') === 'questions';
-
   useEffect(() => {
     onStatusChange?.('ready');
   }, [onStatusChange]);
@@ -124,6 +147,7 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
     try {
       const config = {
         role: role.trim() || 'Full-Stack Engineer',
+        company,
         job_description: jobDescription.trim(),
         length_minutes: Number(lengthMinutes),
         difficulty,
@@ -134,6 +158,7 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
         coaching_memory: getCoachingMemoryPayload(),
       };
       const res = await apiPreviewQuestions(config, targetResume);
+      saveSetupDraft({ config, resume: targetResume });
       setQuestions(res.questions || []);
       setMeta({
         roleBank: res.role_bank_used,
@@ -270,10 +295,14 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const speaker = useRef(null);
+  useEffect(() => () => speaker.current?.stop(), []);
   const handleHear = async (text, id) => {
     setSpeakingId(id);
     try {
-      await playVoicePreview(voice, text);
+      unlockAudio();
+      speaker.current = createSpeaker();
+      await speaker.current.speak(text, { voice });
     } catch {
       // silent
     } finally {
@@ -290,553 +319,617 @@ export default function QuestionsPage({ onStartMock, onStatusChange }) {
           <div>
             <span className="qt-chip">
               <Sparkles size={12} className="text-[var(--data-secondary)]" aria-hidden="true" />
-              Standalone Question Prep
+              Question Prep
             </span>
             <h1 className="qt-display mt-3">
-              <span className="text-white">Prepare from your resume.</span>{' '}
-              <span className="text-[#A8A4B3]">Unspoiled live calls.</span>
+              <span className="text-white">Prepare for your interview.</span>{' '}
+              <span className="text-[#A8A4B3]">One skill at a time.</span>
             </h1>
             <p className="qt-body mt-3 max-w-[62ch]">
-              Build a study sheet of tailored questions, concepts, and outlines here — separate from
-              live mock interviews so real sessions stay authentic.
+              Create a study sheet, explore company guides or test your aptitude. Your live
+              interview uses your resume and job settings.
             </p>
           </div>
-          {!isStandalone && (
-            <button
-              type="button"
-              onClick={() =>
-                window.open(
-                  `${window.location.pathname}?view=questions`,
-                  '_blank',
-                  'noopener,noreferrer',
-                )
-              }
-              className="qt-btn-secondary shrink-0 self-start lg:self-auto"
-            >
-              Open in new window <ExternalLink size={15} aria-hidden="true" />
-            </button>
-          )}
         </header>
 
-        {/* Golden-Ratio Asymmetric 2-Column Studio Layout */}
-        <div className="grid items-start gap-8 lg:grid-cols-[0.78fr_1.22fr]">
-          {/* Left Sticky Input Workbench */}
-          <section
-            className="qt-panel space-y-5 p-6 lg:sticky lg:top-24"
-            aria-labelledby="prep-form-heading"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <h2 id="prep-form-heading" className="qt-h2">
-                Your resume &amp; role
-              </h2>
+        <nav aria-label="Practice type" className="flex flex-wrap gap-3 mb-7">
+          {['Resume & job', 'Companies', 'Aptitude'].map((name) => (
+            <button
+              key={name}
+              aria-pressed={tab === name}
+              className={tab === name ? 'qt-btn-primary' : 'qt-btn-secondary'}
+              onClick={() => {
+                speaker.current?.stop();
+                setTab(name);
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </nav>
+        <div hidden={tab !== 'Companies'}>{tab === 'Companies' && <Guide open />}</div>
+        <div hidden={tab !== 'Aptitude'}>
+          <Aptitude />
+        </div>
+        <div hidden={tab !== 'Resume & job'}>
+          {/* Golden-Ratio Asymmetric 2-Column Studio Layout */}
+          <div className="grid items-start gap-8 lg:grid-cols-[0.78fr_1.22fr]">
+            {/* Left Sticky Input Workbench */}
+            <section className="qt-panel space-y-5 p-6 " aria-labelledby="prep-form-heading">
+              <div className="flex items-start justify-between gap-2">
+                <h2 id="prep-form-heading" className="qt-h2">
+                  Your resume &amp; role
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInputMode('paste');
+                    setPasteText(SAMPLE_RESUME);
+                    handleParseAndGenerate(SAMPLE_RESUME);
+                  }}
+                  className="qt-caption shrink-0 underline underline-offset-4 hover:text-white"
+                >
+                  Use sample
+                </button>
+              </div>
+
+              <div>
+                <label htmlFor="prep-role" className="qt-caption block">
+                  Target job role
+                </label>
+                <input
+                  id="prep-role"
+                  type="text"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="qt-input mt-1.5"
+                  placeholder="e.g. Frontend Developer"
+                />
+                <div
+                  className="mt-2.5 flex flex-wrap gap-1.5"
+                  role="group"
+                  aria-label="Role presets"
+                >
+                  {ROLE_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setRole(preset)}
+                      className={`rounded-md border px-2 py-1 text-[0.75rem] transition ${
+                        role === preset
+                          ? 'border-[var(--interactive)] bg-[var(--interactive)]/10 text-white'
+                          : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-white'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3.5">
+                <div>
+                  <label htmlFor="prep-diff" className="qt-caption block">
+                    Level
+                  </label>
+                  <select
+                    id="prep-diff"
+                    value={difficulty}
+                    onChange={(e) => setDifficulty(e.target.value)}
+                    className="qt-input mt-1.5"
+                  >
+                    <option value="junior">Junior</option>
+                    <option value="mid">Mid</option>
+                    <option value="senior">Senior</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="prep-len" className="qt-caption block">
+                    Count
+                  </label>
+                  <select
+                    id="prep-len"
+                    value={lengthMinutes}
+                    onChange={(e) => setLengthMinutes(Number(e.target.value))}
+                    className="qt-input mt-1.5"
+                  >
+                    <option value={5}>4 questions</option>
+                    <option value={10}>6 questions</option>
+                    <option value={20}>9 questions</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="prep-focus" className="qt-caption block">
+                    Focus
+                  </label>
+                  <select
+                    id="prep-focus"
+                    value={focus}
+                    onChange={(e) => setFocus(e.target.value)}
+                    className="qt-input mt-1.5"
+                  >
+                    <option value="balanced">Balanced</option>
+                    <option value="project_deep_dive">Projects</option>
+                    <option value="technical">Technical</option>
+                    <option value="behavioral">Behavioral</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="prep-voice" className="qt-caption block">
+                    Voice preview
+                  </label>
+                  <select
+                    id="prep-voice"
+                    value={voice}
+                    onChange={(e) => setVoice(e.target.value)}
+                    className="qt-input mt-1.5"
+                  >
+                    <option value="en-US-AriaNeural">Aria (US F)</option>
+                    <option value="en-GB-SoniaNeural">Sonia (UK F)</option>
+                    <option value="en-IN-NeerjaNeural">Neerja (IN F)</option>
+                    <option value="en-US-AndrewNeural">Andrew (US M)</option>
+                    <option value="en-US-GuyNeural">Guy (US M)</option>
+                    <option value="en-GB-RyanNeural">Ryan (UK M)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div
+                  role="tablist"
+                  aria-label="Resume input method"
+                  className="flex gap-5 border-b border-[var(--border-subtle)]"
+                >
+                  {[
+                    ['paste', 'Paste text'],
+                    ['file', 'Upload PDF / DOCX'],
+                  ].map(([id, label]) => (
+                    <button
+                      key={id}
+                      role="tab"
+                      type="button"
+                      aria-selected={inputMode === id}
+                      onClick={() => setInputMode(id)}
+                      className={`min-h-[44px] border-b-2 text-[0.95rem] transition ${
+                        inputMode === id
+                          ? 'border-[var(--interactive)] text-white'
+                          : 'border-transparent text-[var(--text-muted)] hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {inputMode === 'paste' ? (
+                  <textarea
+                    rows={5}
+                    aria-label="Full resume text"
+                    value={pasteText}
+                    onChange={(e) => setPasteText(e.target.value)}
+                    placeholder="Paste your skills, projects, and experience..."
+                    className="qt-input mt-3 resize-y"
+                  />
+                ) : (
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => fileInputRef.current?.click()}
+                    onKeyDown={(e) =>
+                      (e.key === 'Enter' || e.key === ' ') && fileInputRef.current?.click()
+                    }
+                    className="mt-3 flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-black/30 px-4 py-6 text-center transition hover:border-white/40"
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.docx,.txt"
+                      className="hidden"
+                      onChange={(e) => handleFile(e.target.files?.[0])}
+                    />
+                    <Upload size={20} className="text-[var(--text-muted)]" aria-hidden="true" />
+                    <p className="qt-body mt-2 text-white">
+                      {resume.filename || 'Drop or choose PDF, DOCX, TXT'}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <fieldset className="mb-5">
+                  <legend className="qt-caption mb-2">Practice bank</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {['', 'TCS', 'Cognizant', 'Infosys', 'Accenture', 'Amazon', 'Microsoft'].map(
+                      (c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          aria-pressed={company === c}
+                          className={company === c ? 'qt-btn-primary' : 'qt-btn-secondary'}
+                          onClick={() => setCompany(c)}
+                        >
+                          {c || 'General'}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                  {company && (
+                    <p className="qt-caption mt-2">
+                      Includes original {company} drills alongside your resume questions. See
+                      Research for practice resources.
+                    </p>
+                  )}
+                </fieldset>
+                <label htmlFor="prep-jd" className="qt-caption block">
+                  Optional job description
+                </label>
+                <input
+                  id="prep-jd"
+                  type="text"
+                  value={jobDescription}
+                  onChange={(e) => setJobDescription(e.target.value)}
+                  placeholder="Paste target responsibilities or tools..."
+                  className="qt-input mt-1.5"
+                />
+              </div>
+
+              <p className="qt-caption flex items-start gap-1.5">
+                <Info size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>
+                  Processed by your local FastAPI backend solely to extract facts and build this
+                  sheet.
+                </span>
+              </p>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="flex items-center gap-2 text-[0.95rem] text-[var(--status-danger)]"
+                >
+                  <AlertTriangle size={15} aria-hidden="true" />
+                  <span>{error}</span>
+                </p>
+              )}
+
               <button
                 type="button"
-                onClick={() => {
-                  setInputMode('paste');
-                  setPasteText(SAMPLE_RESUME);
-                  handleParseAndGenerate(SAMPLE_RESUME);
-                }}
-                className="qt-caption shrink-0 underline underline-offset-4 hover:text-white"
+                disabled={busy}
+                onClick={() => (inputMode === 'paste' ? handleParseAndGenerate() : runGenerate())}
+                className="qt-btn-primary w-full"
               >
-                Use sample
+                {busy
+                  ? busyStage || 'Working...'
+                  : questions.length > 0
+                    ? 'Regenerate Questions'
+                    : 'Generate Questions'}
               </button>
-            </div>
+            </section>
 
-            <div>
-              <label htmlFor="prep-role" className="qt-caption block">
-                Target job role
-              </label>
-              <input
-                id="prep-role"
-                type="text"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="qt-input mt-1.5"
-                placeholder="e.g. Frontend Developer"
-              />
-              <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Role presets">
-                {ROLE_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setRole(preset)}
-                    className={`rounded-md border px-2 py-1 text-[0.75rem] transition ${
-                      role === preset
-                        ? 'border-[var(--interactive)] bg-[var(--interactive)]/10 text-white'
-                        : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-white'
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3.5">
-              <div>
-                <label htmlFor="prep-diff" className="qt-caption block">
-                  Level
-                </label>
-                <select
-                  id="prep-diff"
-                  value={difficulty}
-                  onChange={(e) => setDifficulty(e.target.value)}
-                  className="qt-input mt-1.5"
-                >
-                  <option value="junior">Junior</option>
-                  <option value="mid">Mid</option>
-                  <option value="senior">Senior</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="prep-len" className="qt-caption block">
-                  Count
-                </label>
-                <select
-                  id="prep-len"
-                  value={lengthMinutes}
-                  onChange={(e) => setLengthMinutes(Number(e.target.value))}
-                  className="qt-input mt-1.5"
-                >
-                  <option value={5}>4 questions</option>
-                  <option value={10}>6 questions</option>
-                  <option value={20}>9 questions</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="prep-focus" className="qt-caption block">
-                  Focus
-                </label>
-                <select
-                  id="prep-focus"
-                  value={focus}
-                  onChange={(e) => setFocus(e.target.value)}
-                  className="qt-input mt-1.5"
-                >
-                  <option value="balanced">Balanced</option>
-                  <option value="project_deep_dive">Projects</option>
-                  <option value="technical">Technical</option>
-                  <option value="behavioral">Behavioral</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="prep-voice" className="qt-caption block">
-                  Voice preview
-                </label>
-                <select
-                  id="prep-voice"
-                  value={voice}
-                  onChange={(e) => setVoice(e.target.value)}
-                  className="qt-input mt-1.5"
-                >
-                  <option value="en-US-AriaNeural">Aria (US F)</option>
-                  <option value="en-GB-SoniaNeural">Sonia (UK F)</option>
-                  <option value="en-IN-NeerjaNeural">Neerja (IN F)</option>
-                  <option value="en-US-AndrewNeural">Andrew (US M)</option>
-                  <option value="en-US-GuyNeural">Guy (US M)</option>
-                  <option value="en-GB-RyanNeural">Ryan (UK M)</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <div
-                role="tablist"
-                aria-label="Resume input method"
-                className="flex gap-5 border-b border-[var(--border-subtle)]"
-              >
-                {[
-                  ['paste', 'Paste text'],
-                  ['file', 'Upload PDF / DOCX'],
-                ].map(([id, label]) => (
-                  <button
-                    key={id}
-                    role="tab"
-                    type="button"
-                    aria-selected={inputMode === id}
-                    onClick={() => setInputMode(id)}
-                    className={`min-h-[44px] border-b-2 text-[0.95rem] transition ${
-                      inputMode === id
-                        ? 'border-[var(--interactive)] text-white'
-                        : 'border-transparent text-[var(--text-muted)] hover:text-white'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              {inputMode === 'paste' ? (
-                <textarea
-                  rows={5}
-                  aria-label="Full resume text"
-                  value={pasteText}
-                  onChange={(e) => setPasteText(e.target.value)}
-                  placeholder="Paste your skills, projects, and experience..."
-                  className="qt-input mt-3 resize-y"
-                />
-              ) : (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => fileInputRef.current?.click()}
-                  onKeyDown={(e) =>
-                    (e.key === 'Enter' || e.key === ' ') && fileInputRef.current?.click()
-                  }
-                  className="mt-3 flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-black/30 px-4 py-6 text-center transition hover:border-white/40"
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".pdf,.docx,.txt"
-                    className="hidden"
-                    onChange={(e) => handleFile(e.target.files?.[0])}
-                  />
-                  <Upload size={20} className="text-[var(--text-muted)]" aria-hidden="true" />
-                  <p className="qt-body mt-2 text-white">
-                    {resume.filename || 'Drop or choose PDF, DOCX, TXT'}
+            {/* Right Live Question Sheet Workspace */}
+            <section aria-labelledby="prep-output-heading" className="space-y-5">
+              {resume.char_count >= 80 && (
+                <div className="qt-panel flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                  <p className="qt-caption flex items-center gap-2 text-[var(--status-success)]">
+                    <CheckCircle2 size={14} aria-hidden="true" />
+                    Grounded in{' '}
+                    <span className="text-white">
+                      {resume.candidate_name || resume.filename || 'pasted resume'}
+                    </span>
+                  </p>
+                  <p className="qt-caption">
+                    {resume.projects?.length || 0} project(s) · {resume.skills?.length || 0}{' '}
+                    skill(s)
                   </p>
                 </div>
               )}
-            </div>
 
-            <div>
-              <label htmlFor="prep-jd" className="qt-caption block">
-                Optional job description
-              </label>
-              <input
-                id="prep-jd"
-                type="text"
-                value={jobDescription}
-                onChange={(e) => setJobDescription(e.target.value)}
-                placeholder="Paste target responsibilities or tools..."
-                className="qt-input mt-1.5"
-              />
-            </div>
+              {busy && <QuestionsSkeleton />}
 
-            <p className="qt-caption flex items-start gap-1.5">
-              <Info size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span>
-                Processed by your local FastAPI backend solely to extract facts and build this
-                sheet.
-              </span>
-            </p>
-
-            {error && (
-              <p
-                role="alert"
-                className="flex items-center gap-2 text-[0.95rem] text-[var(--status-danger)]"
-              >
-                <AlertTriangle size={15} aria-hidden="true" />
-                <span>{error}</span>
-              </p>
-            )}
-
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => (inputMode === 'paste' ? handleParseAndGenerate() : runGenerate())}
-              className="qt-btn-primary w-full"
-            >
-              {busy
-                ? busyStage || 'Working...'
-                : questions.length > 0
-                  ? 'Regenerate Questions'
-                  : 'Generate Questions'}
-            </button>
-          </section>
-
-          {/* Right Live Question Sheet Workspace */}
-          <section aria-labelledby="prep-output-heading" className="space-y-5">
-            {resume.char_count >= 80 && (
-              <div className="qt-panel flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-                <p className="qt-caption flex items-center gap-2 text-[var(--status-success)]">
-                  <CheckCircle2 size={14} aria-hidden="true" />
-                  Grounded in{' '}
-                  <span className="text-white">
-                    {resume.candidate_name || resume.filename || 'pasted resume'}
-                  </span>
-                </p>
-                <p className="qt-caption">
-                  {resume.projects?.length || 0} project(s) · {resume.skills?.length || 0} skill(s)
-                </p>
-              </div>
-            )}
-
-            {busy && <QuestionsSkeleton />}
-
-            {lastDeleted && (
-              <div className="qt-panel flex items-center justify-between gap-4 px-5 py-3">
-                <p className="qt-body">Removed a question from your sheet.</p>
-                <button
-                  type="button"
-                  onClick={handleUndoDelete}
-                  className="qt-btn-secondary min-h-[38px]"
-                >
-                  Undo
-                </button>
-              </div>
-            )}
-
-            {!busy && questions.length === 0 && (
-              <div className="qt-panel flex min-h-[420px] flex-col items-center justify-center p-10 text-center">
-                <Sparkles size={26} className="text-[var(--data-secondary)]" aria-hidden="true" />
-                <h2 id="prep-output-heading" className="qt-h2 mt-4">
-                  Your tailored question sheet appears here
-                </h2>
-                <p className="qt-body mt-2 max-w-[46ch]">
-                  Paste or upload your resume on the left — or select{' '}
-                  <span className="text-white">Use sample</span> to preview how grounded study
-                  questions, outlines, and key concepts render.
-                </p>
-              </div>
-            )}
-
-            {!busy && questions.length > 0 && (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 id="prep-output-heading" className="qt-h2">
-                      {questions.length} suggested questions to study
-                    </h2>
-                    <p className="qt-caption mt-0.5">
-                      Review before using · Bank: {meta?.roleBank || role} · Focus:{' '}
-                      {meta?.focus || focus} · {meta?.provider || 'offline'}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setAdding((v) => !v)}
-                      className="qt-btn-secondary min-h-[40px]"
-                    >
-                      <Plus size={15} aria-hidden="true" /> Add
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCopyMarkdown}
-                      className="qt-btn-secondary min-h-[40px]"
-                    >
-                      {copied ? (
-                        <ClipboardCheck
-                          size={15}
-                          className="text-[var(--status-success)]"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Copy size={15} aria-hidden="true" />
-                      )}
-                      {copied ? 'Copied' : 'Markdown'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        downloadJson(
-                          { role, difficulty, focus, questions },
-                          `interview-prep-${role.toLowerCase().replace(/\s+/g, '-')}.json`,
-                        )
-                      }
-                      className="qt-btn-secondary min-h-[40px]"
-                    >
-                      <Download size={15} aria-hidden="true" /> JSON
-                    </button>
-                  </div>
+              {lastDeleted && (
+                <div className="qt-panel flex items-center justify-between gap-4 px-5 py-3">
+                  <p className="qt-body">Removed a question from your sheet.</p>
+                  <button
+                    type="button"
+                    onClick={handleUndoDelete}
+                    className="qt-btn-secondary min-h-[38px]"
+                  >
+                    Undo
+                  </button>
                 </div>
+              )}
 
-                {adding && (
-                  <div className="qt-panel space-y-4 p-5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="qt-h2">Add custom question</h3>
+              {!busy && questions.length === 0 && (
+                <div className="qt-panel flex min-h-[420px] flex-col items-center justify-center p-10 text-center">
+                  <Sparkles size={26} className="text-[var(--data-secondary)]" aria-hidden="true" />
+                  <h2 id="prep-output-heading" className="qt-h2 mt-4">
+                    Your tailored question sheet appears here
+                  </h2>
+                  <p className="qt-body mt-2 max-w-[46ch]">
+                    Paste or upload your resume on the left — or select{' '}
+                    <span className="text-white">Use sample</span> to preview how grounded study
+                    questions, outlines, and key concepts render.
+                  </p>
+                </div>
+              )}
+
+              {!busy && questions.length > 0 && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 id="prep-output-heading" className="qt-h2">
+                        {questions.length} suggested questions to study
+                      </h2>
+                      <p className="qt-caption mt-0.5">
+                        Review before using · Bank: {meta?.roleBank || role} · Focus:{' '}
+                        {meta?.focus || focus} · {meta?.provider || 'offline'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        className="qt-btn-secondary"
+                        onClick={() =>
+                          printSheet('Interview preparation', [
+                            [role, questions.map((q) => [q.text, q.ideal_answer_hint])],
+                          ])
+                        }
+                      >
+                        Print / Save PDF
+                      </button>
                       <button
                         type="button"
-                        onClick={() => setAdding(false)}
-                        aria-label="Close form"
-                        className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-lg hover:bg-white/10"
+                        onClick={() => setAdding((v) => !v)}
+                        className="qt-btn-secondary min-h-[40px]"
                       >
-                        <X size={17} />
+                        <Plus size={15} aria-hidden="true" /> Add
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCopyMarkdown}
+                        className="qt-btn-secondary min-h-[40px]"
+                      >
+                        {copied ? (
+                          <ClipboardCheck
+                            size={15}
+                            className="text-[var(--status-success)]"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Copy size={15} aria-hidden="true" />
+                        )}
+                        {copied ? 'Copied' : 'Markdown'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadJson(
+                            { role, difficulty, focus, questions },
+                            `interview-prep-${role.toLowerCase().replace(/\s+/g, '-')}.json`,
+                          )
+                        }
+                        className="qt-btn-secondary min-h-[40px]"
+                      >
+                        <Download size={15} aria-hidden="true" /> JSON
                       </button>
                     </div>
-                    <textarea
-                      rows={2}
-                      value={newText}
-                      onChange={(e) => setNewText(e.target.value)}
-                      placeholder="Type your question..."
-                      className="qt-input"
-                    />
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <select
-                        value={newCategory}
-                        onChange={(e) => setNewCategory(e.target.value)}
-                        className="qt-input"
-                      >
-                        <option value="intro">Introduction</option>
-                        <option value="resume_project">Resume project</option>
-                        <option value="technical">Technical</option>
-                        <option value="behavioral">Behavioral</option>
-                        <option value="closing">Closing</option>
-                      </select>
-                      <input
-                        type="text"
-                        value={newKeywords}
-                        onChange={(e) => setNewKeywords(e.target.value)}
-                        placeholder="Key concepts (comma-separated)"
-                        className="qt-input sm:col-span-2"
-                      />
-                    </div>
-                    <button type="button" onClick={handleAdd} className="qt-btn-primary">
-                      Add to sheet
-                    </button>
                   </div>
-                )}
 
-                <ol className="space-y-4">
-                  {questions.map((q, idx) => {
-                    const isEditing = editingId === q.id;
-                    return (
-                      <li key={q.id} className="qt-panel p-6">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-[0.75rem] text-[var(--data-secondary)]">
-                              {String(idx + 1).padStart(2, '0')}
-                            </span>
-                            <span className="qt-chip capitalize">
-                              {String(q.category || '').replace('_', ' ')}
-                            </span>
-                            <span className="qt-caption">{q.source_evidence}</span>
-                          </div>
-                          <div
-                            className="flex items-center gap-1"
-                            role="group"
-                            aria-label={`Actions for question ${idx + 1}`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleHear(q.text, q.id)}
-                              disabled={Boolean(speakingId)}
-                              className="inline-flex min-h-[38px] items-center gap-1 rounded-lg px-2.5 text-[0.75rem] text-[var(--text-secondary)] hover:bg-white/10 hover:text-white disabled:opacity-40"
-                            >
-                              <Volume2 size={14} aria-hidden="true" />
-                              {speakingId === q.id ? 'Playing' : 'Listen'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => handleMove(idx, -1)}
-                              aria-label="Move up"
-                              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-white/10 hover:text-white disabled:opacity-25"
-                            >
-                              <ArrowUp size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === questions.length - 1}
-                              onClick={() => handleMove(idx, 1)}
-                              aria-label="Move down"
-                              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-white/10 hover:text-white disabled:opacity-25"
-                            >
-                              <ArrowDown size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingId(q.id);
-                                setEditText(q.text);
-                                setEditKeywords((q.expected_keywords || []).join(', '));
-                              }}
-                              aria-label="Edit question"
-                              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-white/10 hover:text-white"
-                            >
-                              <Pencil size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={questions.length <= 1}
-                              onClick={() => handleDelete(q, idx)}
-                              aria-label="Remove question"
-                              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-white/10 hover:text-[var(--status-danger)] disabled:opacity-25"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </div>
+                  {adding && (
+                    <div className="qt-panel space-y-4 p-5">
+                      <div className="flex items-center justify-between">
+                        <h3 className="qt-h2">Add custom question</h3>
+                        <button
+                          type="button"
+                          onClick={() => setAdding(false)}
+                          aria-label="Close form"
+                          className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-lg hover:bg-white/10"
+                        >
+                          <X size={17} />
+                        </button>
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={newText}
+                        onChange={(e) => setNewText(e.target.value)}
+                        placeholder="Type your question..."
+                        className="qt-input"
+                      />
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <select
+                          value={newCategory}
+                          onChange={(e) => setNewCategory(e.target.value)}
+                          className="qt-input"
+                        >
+                          <option value="intro">Introduction</option>
+                          <option value="resume_project">Resume project</option>
+                          <option value="technical">Technical</option>
+                          <option value="behavioral">Behavioral</option>
+                          <option value="closing">Closing</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={newKeywords}
+                          onChange={(e) => setNewKeywords(e.target.value)}
+                          placeholder="Key concepts (comma-separated)"
+                          className="qt-input sm:col-span-2"
+                        />
+                      </div>
+                      <button type="button" onClick={handleAdd} className="qt-btn-primary">
+                        Add to sheet
+                      </button>
+                    </div>
+                  )}
 
-                        {isEditing ? (
-                          <div className="mt-4 space-y-3">
-                            <textarea
-                              rows={2}
-                              value={editText}
-                              onChange={(e) => setEditText(e.target.value)}
-                              className="qt-input"
-                            />
-                            <input
-                              type="text"
-                              value={editKeywords}
-                              onChange={(e) => setEditKeywords(e.target.value)}
-                              placeholder="Expected concepts (comma-separated)"
-                              className="qt-input"
-                            />
-                            <div className="flex gap-2.5">
+                  <ol className="space-y-4">
+                    {questions.map((q, idx) => {
+                      const isEditing = editingId === q.id;
+                      return (
+                        <li key={q.id} className="qt-panel p-6">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-[0.75rem] text-[var(--data-secondary)]">
+                                {String(idx + 1).padStart(2, '0')}
+                              </span>
+                              <span className="qt-chip capitalize">
+                                {String(q.category || '').replace('_', ' ')}
+                              </span>
+                              <span className="qt-caption">{q.source_evidence}</span>
+                            </div>
+                            <div
+                              className="flex items-center gap-1"
+                              role="group"
+                              aria-label={`Actions for question ${idx + 1}`}
+                            >
                               <button
                                 type="button"
-                                onClick={() => handleSaveEdit(q.id)}
-                                className="qt-btn-primary"
+                                onClick={() => handleHear(q.text, q.id)}
+                                disabled={Boolean(speakingId)}
+                                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg px-2.5 text-[0.75rem] text-[var(--text-secondary)] hover:bg-white/10 hover:text-white disabled:opacity-40"
                               >
-                                <Check size={15} aria-hidden="true" /> Save
+                                <Volume2 size={14} aria-hidden="true" />
+                                {speakingId === q.id ? 'Playing' : 'Listen'}
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setEditingId(null)}
-                                className="qt-btn-secondary"
+                                disabled={idx === 0}
+                                onClick={() => handleMove(idx, -1)}
+                                aria-label="Move up"
+                                className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-white/10 hover:text-white disabled:opacity-25"
                               >
-                                Cancel
+                                <ArrowUp size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === questions.length - 1}
+                                onClick={() => handleMove(idx, 1)}
+                                aria-label="Move down"
+                                className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-white/10 hover:text-white disabled:opacity-25"
+                              >
+                                <ArrowDown size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingId(q.id);
+                                  setEditText(q.text);
+                                  setEditKeywords((q.expected_keywords || []).join(', '));
+                                }}
+                                aria-label="Edit question"
+                                className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-white/10 hover:text-white"
+                              >
+                                <Pencil size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={questions.length <= 1}
+                                onClick={() => handleDelete(q, idx)}
+                                aria-label="Remove question"
+                                className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-white/10 hover:text-[var(--status-danger)] disabled:opacity-25"
+                              >
+                                <Trash2 size={14} />
                               </button>
                             </div>
                           </div>
-                        ) : (
-                          <h3 className="mt-3 max-w-[65ch] text-[1.125rem] font-medium leading-[1.42] text-white">
-                            {q.text}
-                          </h3>
-                        )}
 
-                        <div className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3.5">
-                          {q.ideal_answer_hint && (
-                            <p className="qt-body max-w-[65ch]">
-                              <span className="text-white">Outline: </span>
-                              {q.ideal_answer_hint}
-                            </p>
+                          {isEditing ? (
+                            <div className="mt-4 space-y-3">
+                              <textarea
+                                rows={2}
+                                value={editText}
+                                onChange={(e) => setEditText(e.target.value)}
+                                className="qt-input"
+                              />
+                              <input
+                                type="text"
+                                value={editKeywords}
+                                onChange={(e) => setEditKeywords(e.target.value)}
+                                placeholder="Expected concepts (comma-separated)"
+                                className="qt-input"
+                              />
+                              <div className="flex gap-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveEdit(q.id)}
+                                  className="qt-btn-primary"
+                                >
+                                  <Check size={15} aria-hidden="true" /> Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingId(null)}
+                                  className="qt-btn-secondary"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <h3 className="mt-3 max-w-[65ch] text-[1.125rem] font-medium leading-[1.42] text-white">
+                              {q.text}
+                            </h3>
                           )}
-                          {(q.expected_keywords || []).length > 0 && (
-                            <p className="qt-caption">
-                              Key concepts:{' '}
-                              <span className="text-[var(--status-success)]">
-                                {q.expected_keywords.join(' · ')}
-                              </span>
-                            </p>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
 
-                {!isStandalone && onStartMock && (
-                  <div className="qt-panel flex flex-wrap items-center justify-between gap-4 p-5">
-                    <p className="qt-body max-w-[54ch]">
-                      Ready to practice aloud? Launch a live mock interview separately — it keeps
-                      questions unspoiled.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={onStartMock}
-                      className="qt-btn-secondary shrink-0"
-                    >
-                      Live interview setup
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </section>
+                          <div className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3.5">
+                            <details className="rounded-xl bg-white/5 p-3">
+                              <summary className="cursor-pointer text-sm text-[#cba6e8]">
+                                Hear an example of how to speak
+                              </summary>
+                              <p className="qt-caption mt-3">
+                                Delivery example for this question type. Use your own facts and
+                                adapt the reasoning to the actual prompt.
+                              </p>
+                              <p className="qt-body my-3">{speakingExample(q)}</p>
+                              <button
+                                type="button"
+                                className="qt-btn-secondary"
+                                disabled={speakingId && speakingId !== 'demo-' + q.id}
+                                onClick={() =>
+                                  speakingId
+                                    ? speaker.current?.stop()
+                                    : handleHear(speakingExample(q), 'demo-' + q.id)
+                                }
+                              >
+                                {speakingId === 'demo-' + q.id ? 'Stop' : 'Play example'}
+                              </button>
+                            </details>
+                            {q.ideal_answer_hint && (
+                              <p className="qt-body max-w-[65ch]">
+                                <span className="text-white">Outline: </span>
+                                {q.ideal_answer_hint}
+                              </p>
+                            )}
+                            {(q.expected_keywords || []).length > 0 && (
+                              <p className="qt-caption">
+                                Key concepts:{' '}
+                                <span className="text-[var(--status-success)]">
+                                  {q.expected_keywords.join(' · ')}
+                                </span>
+                              </p>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+
+                  {onStartMock && (
+                    <div className="qt-panel flex flex-wrap items-center justify-between gap-4 p-5">
+                      <p className="qt-body max-w-[54ch]">
+                        Ready to practice aloud? Launch a live mock interview separately — it keeps
+                        questions unspoiled.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={onStartMock}
+                        className="qt-btn-secondary shrink-0"
+                      >
+                        Live interview setup
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          </div>
         </div>
       </div>
     </main>

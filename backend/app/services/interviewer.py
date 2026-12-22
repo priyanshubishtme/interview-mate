@@ -22,7 +22,9 @@ def _fallback_next_turn(req: NextTurnRequest) -> NextTurnResponse:
     ans_low = ans.lower()
     answer_words = len(ans.split())
 
+    stuck = bool(re.search(r"\b(skip|pass this|don.t know|not sure|no idea|move on)\b", ans_low))
     should_followup = (
+        not stuck and
         current is not None
         and req.followups_used_on_current < current.max_followups
         and 6 <= answer_words <= 65
@@ -34,6 +36,8 @@ def _fallback_next_turn(req: NextTurnRequest) -> NextTurnResponse:
         missing = [k for k in expected if k not in mentioned]
         has_metric = bool(re.search(r"\b\d+\s*(%|percent|ms|s|sec|x|users|req|k|m)\b", ans_low))
 
+        if not missing and (has_metric or any(marker in ans_low for marker in ("because", "therefore", "trade-off", "for example"))):
+            return _fallback_next_turn(req.model_copy(update={"followups_used_on_current": current.max_followups}))
         if has_metric and missing:
             spoken = (
                 f"Nice — I noticed you shared a measurable result there. "
@@ -103,6 +107,8 @@ async def decide_next_turn(req: NextTurnRequest) -> NextTurnResponse:
     next_q = req.plan[idx + 1] if (idx + 1) < len(req.plan) else None
     can_followup = bool(current and req.followups_used_on_current < current.max_followups)
 
+    if re.search(r"\b(skip|pass this|don.t know|no idea|move on)\b", req.latest_answer.lower()) or len(req.latest_answer.split()) < 4:
+        return _fallback_next_turn(req)
     recent_history = [
         {"q": t.question_text, "a": t.answer_text[:500]}
         for t in req.history[-4:]
@@ -125,6 +131,8 @@ async def decide_next_turn(req: NextTurnRequest) -> NextTurnResponse:
     parsed, provider, _ = await generate_json(SYSTEM_PROMPT, user_prompt)
     if parsed and isinstance(parsed, dict) and parsed.get("spoken_text"):
         action = parsed.get("action", "next_question")
+        if action not in ("next_question", "followup", "finish") or (action == "finish" and next_q):
+            return _fallback_next_turn(req)
         if action == "followup" and not can_followup:
             action = "next_question" if next_q else "finish"
         if action == "next_question" and not next_q:
@@ -146,7 +154,7 @@ async def decide_next_turn(req: NextTurnRequest) -> NextTurnResponse:
                 question_id=next_q.id,
                 question_index=idx + 1,
                 category=next_q.category,
-                spoken_text=str(parsed["spoken_text"]).strip(),
+                spoken_text=next_q.text,
                 is_followup=False,
                 provider=provider,
             )

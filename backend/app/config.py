@@ -11,10 +11,6 @@ load_dotenv(ENV_PATH)
 request_byok_keys: ContextVar[dict[str, str]] = ContextVar("request_byok_keys", default={})
 
 
-def _as_bool(value: str) -> bool:
-    return value.strip().lower() in {"1", "true", "yes", "on"}
-
-
 def _parse_origins(raw: str) -> list[str]:
     result: list[str] = []
     for item in raw.replace(";", ",").split(","):
@@ -37,9 +33,6 @@ class Settings:
 
     EDGE_TTS_VOICE: str = os.getenv("EDGE_TTS_VOICE", "en-US-AriaNeural").strip()
 
-    # Safety guard: only loopback clients may update backend/.env unless explicitly opted in
-    ALLOW_REMOTE_KEY_UPDATES: bool = _as_bool(os.getenv("ALLOW_REMOTE_KEY_UPDATES", "false"))
-
     CORS_ORIGINS: list[str] = _parse_origins(
         os.getenv(
             "CORS_ORIGINS",
@@ -55,15 +48,18 @@ class Settings:
 
     @property
     def effective_gemini_key(self) -> str:
-        return (request_byok_keys.get().get("gemini") or self.GEMINI_API_KEY).strip()
+        keys = request_byok_keys.get()
+        return keys.get("gemini", "") if keys else self.GEMINI_API_KEY
 
     @property
     def effective_groq_key(self) -> str:
-        return (request_byok_keys.get().get("groq") or self.GROQ_API_KEY).strip()
+        keys = request_byok_keys.get()
+        return keys.get("groq", "") if keys else self.GROQ_API_KEY
 
     @property
     def effective_openrouter_key(self) -> str:
-        return (request_byok_keys.get().get("openrouter") or self.OPENROUTER_API_KEY).strip()
+        keys = request_byok_keys.get()
+        return keys.get("openrouter", "") if keys else self.OPENROUTER_API_KEY
 
     @property
     def configured_llm_providers(self) -> list[str]:

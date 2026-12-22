@@ -80,6 +80,8 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
     };
   }, [onStatusChange]);
 
+  const deviceRequest = useRef(0);
+  const micTestRef = useRef(null);
   const handedOffRef = useRef(false);
 
   const stopStream = () => {
@@ -91,6 +93,9 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   };
 
   const requestDevices = async () => {
+    const id = ++deviceRequest.current;
+    setCameraOk(false);
+    setMicOk(false);
     setPermissionError('');
     micStatsRef.current = {
       peak: 0,
@@ -108,6 +113,10 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
         video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
+      if (id !== deviceRequest.current || handedOffRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
 
       const hasVideo = stream.getVideoTracks().length > 0;
@@ -120,6 +129,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
         await videoRef.current.play().catch(() => {});
       }
 
+      if (id !== deviceRequest.current || handedOffRef.current) return;
       // Live real-time mic time-domain waveform & RMS quality analysis
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const src = audioCtx.createMediaStreamSource(stream);
@@ -130,7 +140,7 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
 
       let active = true;
       const renderWave = (now) => {
-        if (!active || !streamRef.current) {
+        if (!active || streamRef.current !== stream) {
           audioCtx.close().catch(() => {});
           return;
         }
@@ -213,6 +223,8 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
         active = false;
       };
     } catch (err) {
+      if (id !== deviceRequest.current) return;
+      stopStream();
       setCameraOk(false);
       setMicOk(false);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
@@ -231,19 +243,28 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
   useEffect(() => {
     let cleanupMic = null;
     let alive = true;
-    requestDevices().then((fn) => {
-      cleanupMic = fn;
-      if (alive) {
-        loadVisionModels()
-          .then((models) => {
-            if (alive) modelsRef.current = models;
-          })
-          .catch(() => {
-            if (alive)
-              setFaceState({ ok: false, label: 'Tracker unavailable (lighting check active)' });
-          });
-      }
-    });
+    Promise.resolve()
+      .then(() => (alive ? requestDevices() : null))
+      .then((fn) => {
+        cleanupMic = fn;
+        if (alive) {
+          loadVisionModels()
+            .then((models) => {
+              if (alive) {
+                modelsRef.current = models;
+                if (!models.faceLandmarker)
+                  setFaceState({
+                    ok: false,
+                    label: 'Tracking unavailable. Check model downloads.',
+                  });
+              }
+            })
+            .catch(() => {
+              if (alive)
+                setFaceState({ ok: false, label: 'Tracker unavailable (lighting check active)' });
+            });
+        }
+      });
 
     checkHealth()
       .then((res) => {
@@ -271,6 +292,14 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
 
     return () => {
       alive = false;
+      deviceRequest.current++;
+      if (micTestRef.current) {
+        const test = micTestRef.current;
+        test.onstop = null;
+        if (test.state !== 'inactive') test.stop();
+        test.stream.getTracks().forEach((t) => t.stop());
+        micTestRef.current = null;
+      }
       if (cleanupMic) cleanupMic();
       stopStream();
     };
@@ -301,11 +330,14 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
           brightCanvasRef.current,
           performance.now(),
         );
-        const nextFace = !res?.faceDetected
-          ? { ok: false, label: 'Center your face in the oval' }
-          : !res.framingOk
-            ? { ok: false, label: 'Adjust distance inside oval' }
-            : { ok: true, label: 'Centered & clearly visible' };
+        const nextFace =
+          res?.faceCount > 1
+            ? { ok: false, label: 'Multiple faces visible. Find a private space.' }
+            : !res?.faceDetected
+              ? { ok: false, label: 'Center your face in the oval' }
+              : !res.framingOk
+                ? { ok: false, label: 'Adjust distance inside oval' }
+                : { ok: true, label: 'Centered & clearly visible' };
         setFaceState((prev) =>
           prev.ok === nextFace.ok && prev.label === nextFace.label ? prev : nextFace,
         );
@@ -320,11 +352,13 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
     try {
       const audioStream = new MediaStream(streamRef.current.getAudioTracks().map((t) => t.clone()));
       const rec = new MediaRecorder(audioStream);
+      micTestRef.current = rec;
       const chunks = [];
       rec.ondataavailable = (ev) => {
         if (ev.data.size > 0) chunks.push(ev.data);
       };
       rec.onstop = () => {
+        micTestRef.current = null;
         audioStream.getTracks().forEach((t) => t.stop());
         setTestingMicClip(false);
         if (chunks.length > 0) {
@@ -427,6 +461,11 @@ export default function DeviceCheckPage({ setupData, onBack, onStartRoom, onStat
               <span className="text-[#A8A4B3]">Cam & mic must pass to start.</span>
             </h1>
           </div>
+          <p className="qt-caption max-w-3xl">
+            The room logs focus changes, fullscreen exits and possible extra faces. Background sound
+            can trigger a warning. These events never affect your score. Voice transcription may use
+            online services. Camera video stays in this browser.
+          </p>
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"

@@ -1,6 +1,6 @@
 # System Architecture & Scalability Principles
 
-InterviewMate uses a **local-first, stateless-backend** design so it stays easy for beginners to run while scaling cleanly to new roles, rubrics, charts, and LLM providers.
+Rehearslyft uses a **local-first, stateless-backend** design so it stays easy for beginners to run while scaling cleanly to new roles, rubrics, charts, and LLM providers.
 
 ---
 
@@ -67,7 +67,7 @@ interview-mate/
 │       │   ├── resume.py         # POST /api/resume/parse, /parse-text
 │       │   ├── interview.py      # POST /api/interview/preview, /start, /turn, /finish
 │       │   ├── speech.py         # POST /api/tts, /api/stt
-│       │   └── settings.py       # GET/POST /api/settings/keys, POST /api/settings/keys/test
+│       │   └── settings.py       # GET /api/settings/keys, POST /api/settings/keys/test
 │       └── services/
 │           ├── llm_client.py     # Pluggable JSON client (Gemini → Groq → OpenRouter)
 │           ├── resume_parser.py  # In-memory PDF/DOCX extraction
@@ -124,10 +124,9 @@ interview-mate/
    - Live speaker playback uses a pre-unlocked reusable `HTMLAudioElement` (`audioMode` race guard prevents silent failures across autoplay policies).
    - Recording simultaneously decodes MP3 bytes inside a **separate silent `AudioContext`** feeding `MediaStreamDestination`, so saved `.webm` files capture **both AI voice + candidate mic** without audio routing conflicts.
 4. **Provider-Agnostic AI Adapter**
-   - `llm_client.py` reads live `settings.*` dynamically on every call, allowing `/api/settings/keys` to activate keys immediately without server restarts and allowing zero-downtime fallback (`Gemini → Groq → OpenRouter → offline_fallback`).
+   - `llm_client.py` reads live `settings.*` dynamically on every call, using per-request local keys or server credentials for zero-downtime fallback (`Gemini → Groq → OpenRouter → offline_fallback`).
 5. **Security by Default for Key Management**
    - `GET /api/settings/keys` returns **masked hints only** (`••••abcd`).
-   - `POST /api/settings/keys` permits updates from loopback clients (`127.0.0.1`, `::1`, `localhost`) only, unless `ALLOW_REMOTE_KEY_UPDATES=true` is explicitly set in a private deployment.
 6. **Zero-Base Honesty Contract**
    - Missing signals return `measured: false` with an `unmeasured_reason` rather than guessed numbers.
 
@@ -139,7 +138,6 @@ interview-mate/
 |---|---|---|
 | `GET` | `/api/health` | Latency check, active LLM providers, TTS voice, STT fallback flag |
 | `GET` | `/api/settings/keys` | Masked provider key status + env writability |
-| `POST` | `/api/settings/keys` | Save/clear keys in memory & `backend/.env` (loopback-guarded) |
 | `POST` | `/api/settings/keys/test` | Real minimal JSON ping to verify configured LLM key & latency |
 | `POST` | `/api/resume/parse` | Parse uploaded PDF/DOCX in memory |
 | `POST` | `/api/resume/parse-text` | Parse pasted resume text |

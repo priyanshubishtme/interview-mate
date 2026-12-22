@@ -1,4 +1,4 @@
-import { startInterview } from './api';
+import { getPracticeRevision, startInterview } from './api';
 import { prefetchTTS } from './speech';
 
 // Keeps ONE active background pre-warm job while the user checks their camera/mic.
@@ -6,18 +6,7 @@ import { prefetchTTS } from './speech';
 let activeJob = null; // { key, promise, result, status }
 
 function buildJobKey(setupData) {
-  const cfg = setupData?.config || {};
-  const raw = setupData?.resume?.raw_text || '';
-  return [
-    cfg.role || '',
-    cfg.difficulty || '',
-    cfg.length_minutes || 10,
-    cfg.focus || 'balanced',
-    cfg.voice || 'en-US-AriaNeural',
-    raw.length,
-    raw.slice(0, 60),
-    Array.isArray(setupData?.approvedQuestions) ? setupData.approvedQuestions.length : 0,
-  ].join('::');
+  return JSON.stringify([getPracticeRevision(), setupData]);
 }
 
 export function startPrewarm(setupData, onProgress = null) {
@@ -71,19 +60,24 @@ export function startPrewarm(setupData, onProgress = null) {
       });
 
       // Pre-warm Q1/Q2/Q3 MP3 audio + lip-sync timestamps in background WITHOUT blocking start!
-      let done = 0;
+      let done = 0,
+        cached = 0;
       ttsQueue.forEach((line) => {
-        prefetchTTS(line, voice).finally(() => {
+        prefetchTTS(line, voice).then((audio) => {
+          if (audio?.audio_base64) cached++;
           done += 1;
           const allDone = done >= totalVoices;
           emit({
             stage: allDone ? 'ready' : 'voice',
-            label: allDone
-              ? `Ready for instant start (${qs.length} Qs · ${totalVoices} voices cached)`
-              : `Pre-warming AI voice (${done}/${totalVoices})...`,
+            label:
+              allDone && cached < done
+                ? 'Questions ready. Browser voice fallback may be needed.'
+                : allDone
+                  ? `Ready for instant start (${qs.length} Qs · ${totalVoices} voices cached)`
+                  : `Pre-warming AI voice (${done}/${totalVoices})...`,
             provider: session.provider || 'offline_fallback',
             questionCount: qs.length,
-            voicesReady: done,
+            voicesReady: cached,
             voicesTotal: totalVoices,
             ready: allDone,
             error: null,

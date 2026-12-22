@@ -1,6 +1,6 @@
 # Deployment Guide (Free-Tier Ready)
 
-InterviewMate splits cleanly into two stateless services:
+Rehearslyft splits cleanly into two stateless services:
 - **Frontend (`frontend/`)** — Static React + Vite + Three.js + MediaPipe app (**Vercel** free tier). Zero video leaves the browser; recordings stay inside IndexedDB.
 - **Backend (`backend/`)** — FastAPI Docker proxy (**Render** free tier). Keeps API keys strictly server-side.
 
@@ -21,7 +21,6 @@ InterviewMate splits cleanly into two stateless services:
    - `GEMINI_MODEL=gemini-3.5-flash-lite`
    - `CORS_ORIGINS=https://<your-vercel-domain>.vercel.app,http://localhost:5173`
    - *(Optional backups)* `GROQ_API_KEY`, `OPENROUTER_API_KEY`
-   - Leave `ALLOW_REMOTE_KEY_UPDATES=false` (default) on public multi-user hosts so strangers cannot overwrite your backend keys.
 3. Verify `https://<your-api>.onrender.com/api/health` returns `{"status": "ok", ...}`.
 
 > Render's free web service sleeps after ~15 minutes of inactivity; the first wake-up takes ~20–40 seconds.
@@ -46,6 +45,5 @@ InterviewMate splits cleanly into two stateless services:
 | Backend | `GROQ_API_KEY` | Optional | Backup LLM (`openai/gpt-oss-120b`) + Whisper audio STT fallback |
 | Backend | `OPENROUTER_API_KEY` | Optional | Tertiary free-model backup LLM |
 | Backend | `EDGE_TTS_VOICE` | `en-US-AriaNeural` | Default neural voice |
-| Backend | `ALLOW_REMOTE_KEY_UPDATES` | `false` | Safety guard for `POST /api/settings/keys` on public hosts |
 | Backend | `CORS_ORIGINS` | **Required in prod** | Comma-separated allowed frontend origins |
 | Frontend | `VITE_API_URL` | **Required in prod** | Backend base URL (blank locally for Vite proxy) |

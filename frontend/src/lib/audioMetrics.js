@@ -1,7 +1,7 @@
 const FILLER_REGEXES = [
   { key: 'um', re: /\b(um+|umm+)\b/gi },
   { key: 'uh', re: /\b(uh+|uhh+|er+)\b/gi },
-  { key: 'like', re: /\blike\b/gi },
+  { key: 'like', re: /(?:^|,)\s*like\s*,/gi },
   { key: 'you know', re: /\byou know\b/gi },
   { key: 'basically', re: /\bbasically\b/gi },
   { key: 'actually', re: /\bactually\b/gi },
