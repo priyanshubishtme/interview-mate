@@ -34,15 +34,6 @@ export default function Navbar({
     };
   }, [menuOpen]);
   const meta = STATUS_META[status] || STATUS_META.ready;
-  const jumpToShowcase = () => {
-    setMenuOpen(false);
-    if (route !== 'landing') {
-      onNavigate('landing', 'showcase');
-    } else {
-      document.getElementById('showcase')?.scrollIntoView({ block: 'start' });
-    }
-  };
-
   // Strict minimal distraction-free bar INSIDE the Interview Room (no Landing/Setup/Report links!)
   if (interviewMeta) {
     return (
@@ -93,12 +84,13 @@ export default function Navbar({
           <span className="mr-2 h-3.5 w-px bg-white/15" />
           {[
             ['preview', 'How it works', () => document.getElementById('preview')?.scrollIntoView()],
-            ['showcase', 'Practice', jumpToShowcase],
+            ['assessments', 'Assessments', () => onNavigate('assessments')],
             ['questions', 'Question prep', () => onNavigate('questions')],
             ['report', 'Report', () => onNavigate('report')],
             ['history', 'History', () => onNavigate('history')],
             ['research', 'Research', () => onNavigate('research')],
             ['profile', currentAccount() ? 'Profile' : 'Sign in', () => onNavigate('profile')],
+            ...(!currentAccount() ? [['signup', 'Sign up', () => onNavigate('signup')]] : []),
           ].map(([key, label, fn]) => {
             const active = route === key;
             return (
@@ -106,7 +98,7 @@ export default function Navbar({
                 key={key}
                 type="button"
                 onClick={fn}
-                className={`rounded-[7px] px-2.5 py-1.5 text-[13px] transition ${
+                className={`rounded-[7px] px-2 py-1.5 text-[13px] transition ${
                   active
                     ? 'bg-white/10 font-medium text-[#e1f534]'
                     : 'text-[#C8C5D4] hover:bg-white/[0.06] hover:text-white'
@@ -152,11 +144,12 @@ export default function Navbar({
             ['landing', 'Home'],
             ['preview', 'How it works'],
             ['questions', 'Question Prep Sheet'],
-            ['showcase', 'Practice'],
+            ['assessments', 'Assessments'],
             ['report', 'Report'],
             ['history', 'History Vault'],
             ['research', 'Research & API Keys'],
-            ['profile', currentAccount() ? 'Profile' : 'Sign in or sign up'],
+            ['profile', currentAccount() ? 'Profile' : 'Sign in'],
+            ...(!currentAccount() ? [['signup', 'Sign up']] : []),
           ].map(([key, label]) => (
             <button
               key={key}
@@ -164,7 +157,6 @@ export default function Navbar({
               onClick={() => {
                 setMenuOpen(false);
                 if (key === 'preview') document.getElementById('preview')?.scrollIntoView();
-                else if (key === 'showcase') jumpToShowcase();
                 else onNavigate(key);
               }}
               className={`rounded-[8px] min-h-11 px-3 py-2 text-left transition hover:bg-white/10 ${

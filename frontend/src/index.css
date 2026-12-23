@@ -615,18 +615,9 @@ body {
   overflow-wrap: anywhere;
 }
 .qt-page > .mx-auto,
-.inner-back,
 .setup-shell > div > .mx-auto {
   width: 100%;
   max-width: var(--page-width);
-}
-.inner-back {
-  width: min(var(--page-width), calc(100% - 2 * var(--gutter)));
-  margin: auto;
-  padding-top: 1.25rem;
-}
-.inner-back button {
-  font-size: 0.9rem;
 }
 .qt-page :is(.grid, .flex) > * {
   min-width: 0;
@@ -681,7 +672,7 @@ body {
 .qt-page figure {
   overflow-x: auto;
 }
-.qt-page figure svg {
+.qt-page figure svg[role='img'] {
   min-width: 32rem;
 }
 .qt-page article > header + figure {
@@ -811,19 +802,16 @@ body {
   }
 }
 
-.inner-back:has(+ .research-detail) {
-  display: none;
+.studio-nav + main {
+  scroll-margin-top: 5rem;
+}
+.studio-nav + main :is(button, input, textarea, select, summary) {
+  scroll-margin-top: 5rem;
 }
 
 .prep-grid [aria-label='Full resume text'] {
   min-height: 12rem;
 }
-.inner-back button {
-  border: 0;
-  padding: 0;
-  color: var(--text-secondary);
-}
-
 @media print {
   .print-sheet h2:not(:first-of-type) {
     break-before: page;
@@ -835,4 +823,45 @@ body {
   .print-sheet h3 {
     break-inside: avoid;
   }
+}
+
+/* Editor layers share metrics to keep the caret aligned. */
+.code-layer {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 22px;
+  tab-size: 2;
+  white-space: pre;
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+}
+.code-input {
+  caret-color: #e1f534;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  resize: none;
+  outline: none;
+}
+.code-input::selection {
+  background: rgb(31 220 138 / 0.25);
+  -webkit-text-fill-color: transparent;
+}
+.tok-kw {
+  color: #d6aafd;
+}
+.tok-str {
+  color: #6ee3bc;
+}
+.tok-num {
+  color: #facc79;
+}
+.tok-fn {
+  color: #91ccff;
+}
+.tok-com {
+  color: #a39fb4;
+  font-style: italic;
+}
+.tok-punc {
+  color: #9fb1ad;
 }

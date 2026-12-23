@@ -6,11 +6,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import request_byok_keys, settings
-from app.routes import health, interview, resume, settings as settings_route, speech
+from app.routes import assessments, health, interview, resume, settings as settings_route, speech
 
 app = FastAPI(
     title="Rehearse Lift API",
-    description="Stateless FastAPI proxy for resume parsing, grounded questions, neural TTS, and zero-base scoring.",
+    description="Interview preparation, speech, scoring and shared practice assessments.",
     version="1.5.0",
 )
 
@@ -68,7 +68,7 @@ async def security_and_byok_middleware(request: Request, call_next):
         origin = request.headers.get("origin")
         if (not request.client or request.client.host not in local_hosts
                 or request.url.hostname not in local_hosts
-                or (origin and origin not in {f"http://{host}:{port}" for host in ("localhost", "127.0.0.1", "[::1]") for port in (5173, 4173, 8000)})):
+                or (origin and origin not in {f"http://{host}:{port}" for host in ("localhost", "127.0.0.1", "[::1]") for port in (5173, 5196, 4173, 8000)})):
             return JSONResponse(status_code=403, content={"detail": "Personal keys require localhost."})
     if request.headers.get("X-Practice-Mode") == "bank":
         byok = {"bank_only": "true"}
@@ -100,6 +100,7 @@ app.add_middleware(
 )
 
 app.include_router(health.router)
+app.include_router(assessments.router)
 app.include_router(resume.router)
 app.include_router(interview.router)
 app.include_router(speech.router)

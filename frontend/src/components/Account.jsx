@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { unlock, currentAccount } from '../lib/account';
-export default function Account({ onChange }) {
-  const [create, setCreate] = useState(false);
+export default function Account({ onChange, initialCreate = false }) {
+  const [create, setCreate] = useState(initialCreate);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const email = currentAccount();
@@ -15,9 +15,8 @@ export default function Account({ onChange }) {
       ) : (
         <>
           <p className="qt-caption">
-            Reports and recordings stay in this browser. Refreshing signs you out. Guest sessions
-            stay separate. Use a trusted device. Local files are unencrypted and passwords cannot be
-            reset.
+            Your profile and interview history stay in this browser. Sign in on the same device to
+            reopen them. Shared assessments use the server.
           </p>
           <form
             className="grid gap-5"

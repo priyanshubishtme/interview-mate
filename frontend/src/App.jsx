@@ -3,6 +3,7 @@ import Account from './components/Account';
 import { currentAccount } from './lib/account';
 import React, { useState } from 'react';
 import Navbar from './components/Navbar';
+const AssessmentsPage = React.lazy(() => import('./pages/AssessmentsPage'));
 const LandingPage = React.lazy(() => import('./pages/LandingPage'));
 const SetupPage = React.lazy(() => import('./pages/SetupPage'));
 const DeviceCheckPage = React.lazy(() => import('./pages/DeviceCheckPage'));
@@ -19,7 +20,9 @@ function getInitialRoute() {
   if (typeof window === 'undefined') return 'landing';
   const view = new URLSearchParams(window.location.search).get('view');
   if (view === 'profile' && !currentAccount()) return 'landing';
-  if (['questions', 'research', 'history', 'report', 'setup', 'profile'].includes(view))
+  if (
+    ['assessments', 'questions', 'research', 'history', 'report', 'setup', 'profile'].includes(view)
+  )
     return view;
   return 'landing';
 }
@@ -101,8 +104,8 @@ function Studio({ signedIn, onAccountChange }) {
     }
     if (route === 'interview' && nextRoute !== 'interview' && document.fullscreenElement)
       document.exitFullscreen?.().catch(() => {});
-    if (nextRoute === 'profile' && !currentAccount()) {
-      setLogin(true);
+    if (nextRoute === 'signup' || (nextRoute === 'profile' && !currentAccount())) {
+      setLogin(nextRoute);
       return;
     }
     if (nextRoute !== 'interview' && nextRoute !== 'check') {
@@ -120,26 +123,93 @@ function Studio({ signedIn, onAccountChange }) {
     }
   };
 
+  const assessmentTest = route === 'assessments' && section?.startsWith('take-');
   return (
     <div className="min-h-screen bg-black text-white">
       {login && (
         <Modal label="Account" onClose={() => setLogin(false)}>
-          <Account onChange={onAccountChange} />
+          <Account initialCreate={login === 'signup'} onChange={onAccountChange} />
         </Modal>
       )}
       {!['landing', 'interview', 'check', 'setup'].includes(route) && (
-        <div className="inner-back print:hidden">
-          <button
-            type="button"
-            className="qt-btn-secondary"
-            onClick={() => {
-              if (history.state?.studio) history.back();
-              else navigate(section ? route : 'landing');
-            }}
+        <header className="studio-nav sticky top-0 z-40 border-b border-white/10 bg-[#0c0b11] print:hidden">
+          <nav
+            aria-label="Workspace navigation"
+            className="mx-auto max-w-6xl flex items-center gap-3 px-4 py-3"
           >
-            ← Back
-          </button>
-        </div>
+            <button
+              className="rounded-lg px-3 py-2 bg-white/10 text-sm shrink-0"
+              onClick={() => {
+                if (history.state?.studio) history.back();
+                else if (route === 'assessments' && section) navigate('assessments');
+                else if (route === 'research' && section) navigate('research');
+                else navigate('landing');
+              }}
+            >
+              ← Back
+            </button>
+            <button className="text-sm font-semibold shrink-0" onClick={() => navigate('landing')}>
+              Home
+            </button>
+            {!assessmentTest && (
+              <>
+                <div className="hidden lg:flex gap-1">
+                  {[
+                    ['questions', 'Practice'],
+                    ['assessments', 'Assessments'],
+                    ['report', 'Report'],
+                    ['history', 'History'],
+                    ['research', 'Research & keys'],
+                  ].map(([key, name]) => (
+                    <button
+                      key={key}
+                      aria-current={route === key ? 'page' : undefined}
+                      onClick={() => navigate(key)}
+                      className="rounded-lg text-sm px-3 py-2 text-white/70 aria-[current=page]:text-[#e1f534] aria-[current=page]:bg-white/5"
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  aria-label="Go to section"
+                  className="min-w-0 flex-1 lg:hidden bg-[#17151c] rounded-lg p-2 text-sm"
+                  value={route}
+                  onChange={(e) => navigate(e.target.value)}
+                >
+                  {Object.entries({
+                    questions: 'Practice',
+                    assessments: 'Assessments',
+                    report: 'Report',
+                    history: 'History',
+                    research: 'Research & keys',
+                    profile: currentAccount() ? 'Profile' : 'Sign in',
+                    setup: 'Start interview',
+                  }).map(([value, label]) => (
+                    <option value={value} key={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="ml-auto text-sm hidden lg:block"
+                  onClick={() => navigate('profile')}
+                >
+                  {currentAccount() ? 'Profile' : 'Sign in'}
+                </button>
+                <button
+                  className="rounded-lg bg-[#e1f534] text-black font-medium text-sm px-3 py-2 hidden sm:block"
+                  onClick={() => navigate('setup')}
+                >
+                  Start interview
+                </button>
+              </>
+            )}
+          </nav>
+        </header>
+      )}
+      {route === 'assessments' && (
+        <AssessmentsPage section={section} onPage={(page) => navigate('assessments', page)} />
       )}
       {route === 'landing' && (
         <Navbar route={route} onNavigate={navigate} status={status} interviewMeta={null} />
@@ -230,12 +300,7 @@ function Studio({ signedIn, onAccountChange }) {
       )}
 
       {route === 'research' && (
-        <ResearchPage
-          key={section}
-          initialSection={section}
-          onNavigate={navigate}
-          onStatusChange={setStatus}
-        />
+        <ResearchPage initialSection={section} onNavigate={navigate} onStatusChange={setStatus} />
       )}
 
       {route === 'profile' && (
@@ -255,6 +320,7 @@ function Studio({ signedIn, onAccountChange }) {
         <QuestionsPage
           section={section}
           onPage={(name) => navigate('questions', name)}
+          onAssessments={() => navigate('assessments')}
           onStartMock={() => navigate('setup')}
           onStatusChange={setStatus}
         />

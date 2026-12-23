@@ -152,7 +152,12 @@ export default function LandingPage({ section, onNavigate, onStatusChange }) {
       </section>
       <Walkthrough persona={persona} />
       <section id="showcase" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-14">
-        <h2 className="mb-6 text-3xl tracking-tight">Choose a practice session</h2>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-3xl tracking-tight">Choose a practice session</h2>
+          <button className="qt-btn-primary" onClick={() => onNavigate('assessments')}>
+            Build a multi-question test →
+          </button>
+        </div>
         <div className="grid gap-3 md:grid-cols-2">
           {[
             [
@@ -160,7 +165,11 @@ export default function LandingPage({ section, onNavigate, onStatusChange }) {
               '100 prompts with answer outlines and sample papers.',
               'companies',
             ],
-            ['Code Trial', '18 timed JavaScript challenges with hints and test cases.', 'trial'],
+            [
+              'Code Trial',
+              'Build a timed assessment, share its link and review candidates.',
+              'assessments',
+            ],
             [
               'Aptitude practice',
               '120 questions across aptitude, DSA and language fundamentals.',
@@ -175,7 +184,9 @@ export default function LandingPage({ section, onNavigate, onStatusChange }) {
             <button
               key={id}
               className="qt-panel group p-6 text-left hover:border-[#cba6e8]"
-              onClick={() => onNavigate('questions', id)}
+              onClick={() =>
+                id === 'assessments' ? onNavigate('assessments') : onNavigate('questions', id)
+              }
             >
               <ArrowUpRight className="float-right text-[#cba6e8]" size={18} />
               <h3 className="text-lg">{title}</h3>
@@ -423,7 +434,8 @@ function SiteFooter({ onNavigate }) {
         ['Resume & job', 'questions'],
         ['Companies', 'questions', 'companies'],
         ['Aptitude', 'questions', 'aptitude'],
-        ['Code Trial', 'questions', 'trial'],
+        ['Assessments', 'assessments'],
+        ['Solo coding drills', 'questions', 'trial'],
       ],
     ],
     [

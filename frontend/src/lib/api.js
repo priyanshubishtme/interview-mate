@@ -79,7 +79,7 @@ export function isLocalHost() {
   return ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 }
 
-async function fetchJson(url, options = {}) {
+export async function fetchJson(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs || TIMEOUT_MS);
   try {

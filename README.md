@@ -8,6 +8,7 @@ Rehearse Lift helps you practise a job interview aloud with a pixel interviewer.
 
 | Area | What you can do |
 | --- | --- |
+| Assessments | Choose up to 25 questions from the 238-item library. Set one timer, reorder questions, enable guided hints and share a candidate link. Review code runs, written answers and activity in Candidates. |
 | Resume and job | Upload a PDF or DOCX, paste text or try the sample. Add the job description and generate an editable question sheet. |
 | Company interviews | Select from 100 original practice prompts across TCS, Cognizant, Infosys, Accenture, Amazon and Microsoft. Filter by company and topic, review answer outlines and export selected questions. |
 | Aptitude | Solve 120 multiple-choice questions across general aptitude (80), DSA (20) and language fundamentals (20). Search by topic, check worked answers or export a filtered PDF. Practice, Question list and Cheat sheet each have their own URL. |
@@ -51,7 +52,7 @@ Open the app, select **Prepare questions**, then **Aptitude → Question list** 
 | Voice and video | Browser media capture, MediaRecorder, Web Audio, browser speech APIs, Edge TTS and MediaPipe Tasks Vision |
 | Interview API | Python, FastAPI, Uvicorn and Pydantic. The parser uses pypdf and python-docx. |
 | Question generation | Built-in role and company banks, with optional Gemini, Groq or OpenRouter requests |
-| Persistence | IndexedDB for session records and recording blobs. Browser local storage for profiles, setup drafts and recent reports. |
+| Persistence | IndexedDB for interview recordings and sessions, browser storage for profiles and drafts, and SQLite on the API server for shared assessments and candidate submissions. |
 
 A local sign-in groups practice history in the same browser. A different browser, device or site origin has separate storage. Bank-only mode bypasses model generation and server transcription. Voice services and vision-model downloads can still require network access. [Architecture and database design](docs/ARCHITECTURE.md) · [API keys and local accounts](docs/API_KEYS_AND_STORAGE.md)
 
@@ -80,6 +81,6 @@ The frontend command runs lint, formatting checks, the aptitude and studio tests
 
 ## Credits
 
-The coding challenges and browser test runner are adapted from [Code Trial](https://github.com/priyanshubishtme/x/tree/08204f064d38cd1bca99477dbc8b2617e4569dd5).
+The original three coding challenges, highlighted editor, tokenizer and browser test runner are adapted from [Code Trial](https://github.com/priyanshubishtme/x/tree/08204f064d38cd1bca99477dbc8b2617e4569dd5).
 
 Created by **Priyanshu Bisht**. [GitHub profile](https://github.com/priyanshubishtme)

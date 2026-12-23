@@ -4,6 +4,8 @@ The repository provides two deployment configurations. The React build runs as a
 
 ## 1. Deploy the API on Render
 
+Shared assessments use SQLite. The API creates the file at `~/.rehearse-lift/assessments.sqlite3` by default. Set `ASSESSMENT_DB` to a writable file on persistent storage for links and candidate records to survive service replacement. Use a single API instance for this file. The included free-service configuration uses an ephemeral filesystem.
+
 1. Create a Blueprint from the repository. The root configuration selects the `backend` directory, its Dockerfile and the health path `/api/health`. The image uses Python 3.12 and starts Uvicorn on the port supplied by the host.
 2. Set `CORS_ORIGINS` to the exact frontend origin, including HTTPS. Replace the template domain once your frontend address is known.
 3. For provider-backed interviews, configure the desired server credentials in the service environment. Supported variables include `GEMINI_API_KEY`, `GROQ_API_KEY` and `OPENROUTER_API_KEY`. Bank-only interviews require no provider credential.

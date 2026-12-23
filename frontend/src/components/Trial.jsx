@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Clock, Play, CheckCircle } from 'lucide-react';
+import { CodeEditor } from './CodeEditor';
 import TrialCamera from './TrialCamera';
 import { accountKey } from '../lib/account';
 import ChallengeLibrary from './ChallengeLibrary';
@@ -411,19 +412,14 @@ export default function Trial({
             )}
           </article>
           <div className="min-w-0 space-y-3">
-            <textarea
-              aria-label="JavaScript solution"
-              spellCheck={false}
-              className="w-full bg-[#101019] border border-white/20 rounded-xl p-5 font-mono text-sm text-[#90efd0] min-h-[360px]"
+            <CodeEditor
               value={draft.code}
-              disabled={busy}
-              onChange={(e) => {
-                save({ ...draft, code: e.target.value });
+              readOnly={busy}
+              onChange={(code) => {
+                save({ ...draft, code });
                 setOutput(null);
               }}
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') run(false);
-              }}
+              onRun={() => run(false)}
             />
             <button className="qt-btn-secondary" disabled={busy} onClick={() => run(false)}>
               <Play size={16} /> Run examples

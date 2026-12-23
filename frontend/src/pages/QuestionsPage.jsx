@@ -95,7 +95,13 @@ function readSheet() {
   }
   return null;
 }
-export default function QuestionsPage({ section, onPage, onStartMock, onStatusChange }) {
+export default function QuestionsPage({
+  section,
+  onPage,
+  onStartMock,
+  onStatusChange,
+  onAssessments,
+}) {
   const tab = section?.startsWith('trial')
     ? 'Code Trial'
     : section === 'companies'
@@ -387,7 +393,7 @@ export default function QuestionsPage({ section, onPage, onStartMock, onStatusCh
                 );
               }}
             >
-              {name}
+              {name === 'Code Trial' ? 'Solo coding' : name}
             </button>
           ))}
           {saved && (
@@ -401,6 +407,11 @@ export default function QuestionsPage({ section, onPage, onStartMock, onStatusCh
             </button>
           )}
         </nav>
+        {['trial', 'aptitude', 'aptitude-test', 'companies'].includes(section) && (
+          <button className="qt-btn-secondary mb-4" onClick={onAssessments}>
+            Build a multi-question assessment →
+          </button>
+        )}
         {tab === 'Code Trial' && <Trial key={section} section={section} onPage={onPage} />}
         <div hidden={tab !== 'Companies'}>{tab === 'Companies' && <Guide />}</div>
         <div hidden={tab !== 'Aptitude'}>

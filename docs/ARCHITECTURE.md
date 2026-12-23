@@ -41,7 +41,20 @@ The vault uses IndexedDB version 1. Its database name is `interviewmate_vault_v1
 | Setup and profile | Account-scoped local storage entries | Resume practice with saved settings and coaching context |
 | Local sign-in | Local storage entry keyed by normalized email | Stores a random salt and password verifier. The active account lives in page memory. |
 
-Clearing site data removes that origin’s history. Export a report or recording you want to keep before clearing it. There is no server database to provision or migrate. [Vault implementation](../frontend/src/lib/vault.js) · [Report and setup storage](../frontend/src/lib/storage.js) · [Account implementation](../frontend/src/lib/account.js)
+Clearing site data removes that origin’s local history. Export a report or recording you want to keep before clearing it. [Vault implementation](../frontend/src/lib/vault.js) · [Report and setup storage](../frontend/src/lib/storage.js) · [Account implementation](../frontend/src/lib/account.js)
+
+## Shared assessments
+
+The builder saves a draft in browser storage. Saving an assessment creates a SQLite record through FastAPI. Share the resulting link with candidates who can reach the same deployment. A localhost link opens on the same computer.
+
+The creator’s browser keeps a workspace credential scoped to the local account or guest profile. Clearing site storage loses access to that workspace. Candidate links contain only the assessment ID. Each attempt has its own submission credential. SQLite stores digests of the credentials.
+
+| Table | Contents |
+| --- | --- |
+| assessments | Assessment ID, owner digest, question order, title, role, timer and assistant setting |
+| attempts | Assessment reference, ticket digest, candidate name and email, timestamps, answers, browser-reported test results, activity, review stage and notes |
+
+The assistant uses guided hints. The timeline retains up to 150 events and the last four tested code snapshots per question. The browser runs JavaScript and reports the results. Treat these as practice scores. Written questions require manual review. Deleting an assessment removes its server-side attempts. Browser drafts and previously opened local results have a separate lifecycle.
 
 ## API boundaries and source map
 

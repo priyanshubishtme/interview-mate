@@ -6,9 +6,9 @@ import {
   Clock,
   ExternalLink,
   KeyRound,
-  ShieldCheck,
   CheckCircle2,
 } from 'lucide-react';
+import ArchitectureDiagram from '../components/charts/ArchitectureDiagram';
 import ResearchFigure from '../components/charts/ResearchDiagrams';
 import {
   localKeysAllowed,
@@ -171,30 +171,33 @@ function KeyPanel() {
             setBankOnly(e.target.checked);
             setBank(e.target.checked);
             setActive(getActiveUserKeyProviders());
-            setMessage(e.target.checked ? 'Personal keys cleared. Bank mode is active.' : '');
+            setMessage('');
           }}
         />{' '}
-        Use only the question bank and local scoring for this page session
+        Bank-only mode
       </label>
       <p className="qt-caption">
-        Selecting this clears active personal keys and disables language models and server
-        transcription, including server keys. Resume parsing still uses your backend. Browser
-        dictation and Edge voice playback may use the internet.
+        Clears personal keys and skips AI and server transcription. Resume parsing still uses the
+        API.
       </p>
       {!localKeysAllowed() ? (
         <p>Open the app and API on localhost to use personal keys.</p>
       ) : (
         <>
           <p className="qt-body">
-            Optional. Keys stay in this page’s memory until you refresh, sign out or clear them. The
-            local backend contacts the selected providers with your resume, job and answers. Gemini
-            or Groq can also receive audio for transcription. Browser dictation and Edge voices may
-            use online services even without keys. Keys travel in request headers. Anyone with
-            access to this page’s developer tools or a privileged extension could read them. Use a
-            trusted browser and a restricted key. Clearing a key here does not revoke it at the
-            provider.
+            Optional · Keys stay in tab memory until refresh, sign-out or removal.
           </p>
+          <details className="qt-caption">
+            <summary className="cursor-pointer text-[#cba6e8]">What gets shared?</summary>
+            <p className="mt-2">
+              The local API forwards resume details, job text and answers to selected providers.
+              Gemini or Groq may receive speech. Browser dictation and voice playback can use online
+              services. Keys travel in request headers visible to browser tools. Clear here to
+              forget a key, or revoke it with the provider.
+            </p>
+          </details>
           <form
+            key={String(bank)}
             autoComplete="off"
             className="space-y-5"
             onSubmit={(e) => {
@@ -204,7 +207,7 @@ function KeyPanel() {
                 setActive(getActiveUserKeyProviders());
                 setBank(false);
                 e.currentTarget.reset();
-                setMessage('Key selection updated.');
+                setMessage('');
               } catch (err) {
                 setMessage(err.message);
               }
@@ -225,7 +228,7 @@ function KeyPanel() {
               ))}
             </div>
             <div className="flex flex-wrap gap-3">
-              <button className="qt-btn-primary">Replace active keys</button>
+              <button className="qt-btn-primary">Apply keys</button>
               <button
                 type="button"
                 className="qt-btn-secondary"
@@ -236,7 +239,7 @@ function KeyPanel() {
                       String(v).trim(),
                     )
                   ) {
-                    setMessage('Apply your entries with Replace active keys before testing.');
+                    setMessage('Apply your keys before testing.');
                     return;
                   }
                   try {
@@ -254,7 +257,7 @@ function KeyPanel() {
                 onClick={() => {
                   clearSessionByokKeys();
                   setActive([]);
-                  setMessage('Personal keys cleared.');
+                  setMessage('');
                 }}
               >
                 Clear keys
@@ -262,9 +265,11 @@ function KeyPanel() {
             </div>
             <p role="status">
               {message}{' '}
-              {active.length
-                ? 'Active personal keys · ' + active.join(', ')
-                : 'No personal keys. Server settings apply unless bank-only mode is selected.'}
+              {bank
+                ? 'Bank-only mode active.'
+                : active.length
+                  ? 'Active personal keys · ' + active.join(', ')
+                  : 'No personal keys active.'}
             </p>
           </form>
         </>
@@ -279,7 +284,8 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
       : initialSection === 'data-flow'
         ? 'Data flow'
         : 'Research';
-  const setPage = (name) => onNavigate('research', name.toLowerCase().replace(' ', '-'));
+  const setPage = (name) =>
+    onNavigate('research', name === 'Research' ? null : name.toLowerCase().replace(' ', '-'));
   const [search, setSearch] = useState('');
   const selectedArticleId = initialSection;
   useEffect(() => {
@@ -403,78 +409,7 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
             </button>
           ))}
         </nav>
-        {page === 'Data flow' && (
-          <section className="space-y-4">
-            <h2 className="qt-h2">Where your data goes</h2>
-            <p className="qt-body">
-              Follow each row from capture to its destination. The interview server runs on your
-              machine only when you use the local backend. Bank mode still uses that server.
-            </p>
-            <div className="space-y-4" aria-label="Architecture by data type">
-              {[
-                [
-                  'Camera and recording',
-                  'Video and microphone → browser recorder',
-                  'Local camera checks · MediaPipe downloads model files from Google',
-                  'IndexedDB · up to three saved recordings. No video upload by this app.',
-                ],
-                [
-                  'Voice and transcription',
-                  'Microphone → browser dictation',
-                  'The browser may contact its own speech service. If transcription fails and server transcription is enabled, an audio clip goes to the API.',
-                  'Groq or Gemini can receive that clip. The spoken question text goes to Edge TTS for online playback.',
-                ],
-                [
-                  'Resume and answers',
-                  'PDF, DOCX or text → interview API',
-                  'The server extracts resume text and prepares questions. Local bank mode skips language models.',
-                  'With AI enabled, configured providers may receive resume text, job details, interview transcripts and coaching context.',
-                ],
-                [
-                  'Personal API keys',
-                  'Password fields → page memory',
-                  'Localhost requests use private headers for AI operations and connection tests. No keys go in URLs or saved profiles.',
-                  'The local API authenticates to each selected provider over HTTPS. Clear keys or reload to remove the browser copy.',
-                ],
-                [
-                  'Feedback and history',
-                  'Turn text, speech metrics, camera statistics and event times → API',
-                  'The API returns the report. The browser stores the session in IndexedDB.',
-                  'Local storage holds your setup draft, recent reports and progress. The question sheet uses session storage. Clearing site data deletes these copies.',
-                ],
-              ].map(([title, ...steps]) => (
-                <section key={title} className="qt-panel p-5">
-                  <h3 className="qt-h2 mb-4">{title}</h3>
-                  <ol className="grid md:grid-cols-3 gap-6">
-                    {steps.map((text, i) => (
-                      <li
-                        key={text}
-                        className="relative rounded-xl border border-white/10 p-4 bg-black/30 text-sm leading-relaxed"
-                      >
-                        <strong className="mb-2 block text-[#cba6e8]">
-                          {['Input', 'Processing', 'Destination'][i]}
-                        </strong>
-                        {text}
-                        {i < 2 && (
-                          <span
-                            className="absolute left-1/2 top-full md:top-1/2 md:left-full md:pl-1 text-[#e1f534] rotate-90 md:rotate-0"
-                            aria-hidden="true"
-                          >
-                            →
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-              ))}
-            </div>
-            <p className="qt-body">
-              Local profiles separate history on this browser. They do not encrypt the database.
-              Anyone with access to the browser profile or developer tools may be able to read it.
-            </p>
-          </section>
-        )}
+        {page === 'Data flow' && <ArchitectureDiagram />}
         {page === 'API keys' && <KeyPanel />}
         {page === 'Research' && (
           <section id="evidence-papers" className="scroll-mt-24">
@@ -492,9 +427,6 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
               ) && <p>No matching articles. Try “feedback” or “speech”.</p>}
             <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="qt-h2">Research articles &amp; figures</h2>
-              <span className="qt-caption">
-                Click any card to read the article &amp; view its diagram
-              </span>
             </div>
 
             <div className="grid gap-5 md:grid-cols-2">
