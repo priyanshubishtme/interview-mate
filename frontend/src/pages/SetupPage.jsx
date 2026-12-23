@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  ExternalLink,
   FileText,
   Loader2,
   ShieldCheck,
@@ -34,6 +33,8 @@ const LENGTH_OPTIONS = [
   { mins: 5, label: '5 min', qs: '4 Qs', desc: 'Quick warm-up' },
   { mins: 10, label: '10 min', qs: '6 Qs', desc: 'Standard loop' },
   { mins: 20, label: '20 min', qs: '9 Qs', desc: 'Deep dive' },
+  { mins: 30, label: '30 min', qs: '12 Qs', desc: 'Full practice' },
+  { mins: 40, label: '40 min', qs: '15 Qs', desc: 'Extended session' },
 ];
 
 const DIFFICULTY_OPTIONS = [
@@ -746,17 +747,6 @@ export default function SetupPage({
                   className="h-5 w-5 accent-[#E1F534]"
                 />
               </label>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-white/10 bg-black/25 px-4 py-3">
-                <span className="qt-caption">Want to study practice questions first?</span>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('questions')}
-                  className="qt-btn-secondary min-h-[38px] text-[0.8rem]"
-                >
-                  Open Question Prep <ExternalLink size={13} aria-hidden="true" />
-                </button>
-              </div>
             </section>
 
             {/* Right: Verified AI X-Ray Panel */}

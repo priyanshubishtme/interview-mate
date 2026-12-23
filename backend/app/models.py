@@ -23,7 +23,7 @@ class InterviewConfig(BaseModel):
     role: str
     company: Literal["", "TCS", "Cognizant", "Infosys", "Accenture", "Amazon", "Microsoft"] = ""
     job_description: str = ""
-    length_minutes: Literal[5, 10, 20] = 10
+    length_minutes: Literal[5, 10, 20, 30, 40] = 10
     difficulty: Literal["junior", "mid", "senior"] = "mid"
     focus: Literal["balanced", "project_deep_dive", "technical", "behavioral"] = "balanced"
     persona: Literal["female", "male"] = "female"

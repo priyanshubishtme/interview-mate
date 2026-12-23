@@ -4,7 +4,7 @@ from app.services.llm_client import generate_json
 
 from app.services.company import tailor
 
-QUESTION_COUNT_BY_LENGTH = {5: 4, 10: 6, 20: 9}
+QUESTION_COUNT_BY_LENGTH = {5: 4, 10: 6, 20: 9, 30: 12, 40: 15}
 
 SYSTEM_PROMPT = """You are a senior, warm, realistic human interviewer preparing a mock video interview.
 STRICT GROUNDING RULES:
@@ -430,6 +430,24 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile) -> tuple
     while len(items) < target - 1 and beh_idx < len(BEHAVIORAL_BANK):
         append_q("behavioral", BEHAVIORAL_BANK[beh_idx], 0)
         beh_idx += 1
+
+    # Additional role-neutral scenarios keep longer sessions varied without inventing resume facts.
+    additional = [
+        ("A requirement changes just before delivery. How would you decide what to do first?",
+         "Work prioritization", ["requirement", "priority", "impact", "stakeholder"],
+         "Clarify the change, assess impact, agree priorities and communicate the decision."),
+        ("How would you investigate a problem that you cannot reproduce consistently?",
+         "Problem investigation", ["reproduce", "logs", "hypothesis", "test"],
+         "Gather evidence, form hypotheses, isolate variables and validate the fix."),
+        ("Describe how you would explain a technical trade-off to a non-technical teammate.",
+         "Communication", ["audience", "trade-off", "impact", "example"],
+         "Use a concrete example, explain consequences and check understanding."),
+        ("What steps would you take to learn an unfamiliar tool needed for this role?",
+         "Learning", ["documentation", "practice", "feedback", "validation"],
+         "Consult documentation, try a small task and check the result with feedback."),
+    ]
+    for qt in additional:
+        append_q("behavioral", qt, 0)
 
     # Final closing question
     idx = len(items) + 1

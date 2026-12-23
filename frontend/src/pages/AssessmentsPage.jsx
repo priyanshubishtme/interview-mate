@@ -32,7 +32,7 @@ const tabs = [
   ['library', 'Question library', Library],
   ['candidates', 'Candidates', Users],
 ];
-export default function AssessmentsPage({ section, onPage, onTests }) {
+export default function AssessmentsPage({ section, onPage }) {
   const take = Boolean(section?.startsWith('take-'));
   const draftKey = accountKey('assessment-draft');
   const [draft, setDraft] = useState(() => readSaved(draftKey) || blank());
@@ -123,9 +123,6 @@ export default function AssessmentsPage({ section, onPage, onTests }) {
             aria-label="Assessment workspace"
             className="flex flex-wrap gap-1 border-b border-white/10 pb-3"
           >
-            <button className="rounded-lg text-sm px-3 py-3 text-[#64e0ba]" onClick={onTests}>
-              Timed practice ↗
-            </button>
             {tabs.map(([key, name, Icon]) => (
               <button
                 key={key}

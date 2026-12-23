@@ -360,7 +360,29 @@ export default function Guide() {
       )}
       {mode === 'PDF library' && (
         <div>
-          <h3 className="qt-h2">Company workbooks</h3>
+          <h3 className="qt-h2">Company resources</h3>
+          <p className="qt-body mt-3">
+            Explore official sample questions and preparation resources.
+          </p>
+          <div className="grid sm:grid-cols-2 gap-3 my-4">
+            <a
+              className="qt-panel p-4 hover:border-[#cba6e8]"
+              href="https://www.infosys.com/careers/hackwithinfy/2026/sample-questions_hwi.pdf"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Infosys HackWithInfy · sample questions PDF ↗
+            </a>
+            <a
+              className="qt-panel p-4 hover:border-[#cba6e8]"
+              href="https://www.tcsion.com/hub/national-qualifier-test/cognitive-ability/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              TCS iON · cognitive assessment and sample test ↗
+            </a>
+          </div>
+          <h4 className="font-semibold mt-6">Rehearse Lift workbooks</h4>
           <p className="qt-caption my-3">
             Choose a topic to preview the complete set or download a PDF with a separate answer key.
             These are original exercises.

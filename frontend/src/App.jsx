@@ -24,6 +24,7 @@ function getInitialRoute() {
   if (view === 'profile' && !currentAccount()) return 'landing';
   if (
     [
+      'dashboard',
       'resume',
       'tests',
       'assessments',
@@ -135,9 +136,6 @@ function Studio({ signedIn, onAccountChange }) {
     }
   };
 
-  const assessmentTest =
-    (route === 'tests' && section === 'room') ||
-    (route === 'assessments' && section?.startsWith('take-'));
   return (
     <div className="min-h-screen bg-black text-white">
       {login && (
@@ -146,85 +144,59 @@ function Studio({ signedIn, onAccountChange }) {
         </Modal>
       )}
       {!['landing', 'interview', 'check', 'setup'].includes(route) && (
-        <header className="studio-nav sticky top-0 z-40 border-b border-white/10 bg-[#0c0b11] print:hidden">
+        <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0c0b11] print:hidden">
           <nav
             aria-label="Workspace navigation"
-            className="mx-auto max-w-6xl flex items-center gap-3 px-4 py-3"
+            className="mx-auto max-w-6xl flex items-center gap-4 px-5 py-4"
           >
             <button
-              className="rounded-lg px-3 py-2 bg-white/10 text-sm shrink-0"
-              onClick={() => {
-                if (history.state?.studio) history.back();
-                else if (route === 'assessments' && section) navigate('assessments');
-                else if (route === 'research' && section) navigate('research');
-                else navigate('landing');
-              }}
+              className="rounded-lg px-3 py-2 bg-white/10 text-sm"
+              onClick={() => navigate(route === 'dashboard' ? 'landing' : 'dashboard')}
             >
-              ← Back
+              ← {route === 'dashboard' ? 'Home' : 'Dashboard'}
             </button>
-            <button className="text-sm font-semibold shrink-0" onClick={() => navigate('landing')}>
-              Home
+            <span className="font-semibold">
+              Rehearse <span className="text-[#e1f534]">Lift</span>
+            </span>
+            <button className="ml-auto text-sm text-white/70" onClick={() => navigate('profile')}>
+              {currentAccount() ? 'Profile' : 'Sign in / Sign up'}
             </button>
-            {!assessmentTest && (
-              <>
-                <div className="hidden lg:flex gap-1">
-                  {[
-                    ['resume', 'Resume & ATS'],
-                    ['tests', 'Tests'],
-                    ['questions', 'Practice'],
-                    ['assessments', 'Assessments'],
-                    ['report', 'Report'],
-                    ['history', 'History'],
-                    ['research', 'Research & keys'],
-                  ].map(([key, name]) => (
-                    <button
-                      key={key}
-                      aria-current={route === key ? 'page' : undefined}
-                      onClick={() => navigate(key)}
-                      className="rounded-lg text-sm px-3 py-2 text-white/70 aria-[current=page]:text-[#e1f534] aria-[current=page]:bg-white/5"
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-                <select
-                  aria-label="Go to section"
-                  className="min-w-0 flex-1 lg:hidden bg-[#17151c] rounded-lg p-2 text-sm"
-                  value={route}
-                  onChange={(e) => navigate(e.target.value)}
-                >
-                  {Object.entries({
-                    resume: 'Resume & ATS',
-                    tests: 'Tests',
-                    questions: 'Practice',
-                    assessments: 'Assessments',
-                    report: 'Report',
-                    history: 'History',
-                    research: 'Research & keys',
-                    profile: currentAccount() ? 'Profile' : 'Sign in',
-                    setup: 'Start interview',
-                  }).map(([value, label]) => (
-                    <option value={value} key={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  className="ml-auto text-sm hidden lg:block"
-                  onClick={() => navigate('profile')}
-                >
-                  {currentAccount() ? 'Profile' : 'Sign in'}
-                </button>
-                <button
-                  className="rounded-lg bg-[#e1f534] text-black font-medium text-sm px-3 py-2 hidden sm:block"
-                  onClick={() => navigate('setup')}
-                >
-                  Start interview
-                </button>
-              </>
-            )}
           </nav>
         </header>
+      )}
+      {route === 'dashboard' && (
+        <main className="qt-page py-10">
+          <div className="mx-auto max-w-6xl space-y-8">
+            <header>
+              <p className="qt-caption text-[#cba6e8]">YOUR WORKSPACE</p>
+              <h1 className="qt-display mt-2">Your preparation dashboard</h1>
+              <p className="qt-body mt-3">Choose where you would like to begin.</p>
+            </header>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                ['Start interview', 'Practise aloud and receive a report.', 'setup'],
+                ['Resume & ATS', 'Review your resume against a role.', 'resume'],
+                ['Question prep', 'Prepare questions for your next interview.', 'questions'],
+                ['Timed tests', 'Practise aptitude, DSA and coding.', 'tests'],
+                ['Assessments', 'Build a test and review candidates.', 'assessments'],
+                ['Report', 'Review answers and next steps.', 'report'],
+                ['History', 'Revisit recordings and progress.', 'history'],
+                ['Roadmap', 'Choose your practice topics.', 'resume', 'roadmap'],
+                ['Research & keys', 'Read guidance and manage providers.', 'research'],
+              ].map(([title, description, destination, page]) => (
+                <button
+                  key={title}
+                  onClick={() => navigate(destination, page)}
+                  className="qt-panel p-6 text-left hover:border-[#cba6e8]"
+                >
+                  <span className="text-[#cba6e8] float-right">↗</span>
+                  <h2 className="text-lg font-semibold">{title}</h2>
+                  <p className="qt-body mt-2">{description}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </main>
       )}
       {route === 'resume' && (
         <ResumePage section={section} report={activeReport} onNavigate={navigate} />

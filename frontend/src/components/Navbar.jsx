@@ -83,15 +83,13 @@ export default function Navbar({
         <div className="hidden items-center gap-1 xl:flex">
           <span className="mr-2 h-3.5 w-px bg-white/15" />
           {[
-            ['resume', 'Resume & ATS', () => onNavigate('resume')],
-            ['tests', 'Tests', () => onNavigate('tests')],
-            ['assessments', 'Assessments', () => onNavigate('assessments')],
-            ['questions', 'Question prep', () => onNavigate('questions')],
-            ['report', 'Report', () => onNavigate('report')],
-            ['history', 'History', () => onNavigate('history')],
-            ['research', 'Research', () => onNavigate('research')],
-            ['profile', currentAccount() ? 'Profile' : 'Sign in', () => onNavigate('profile')],
-            ...(!currentAccount() ? [['signup', 'Sign up', () => onNavigate('signup')]] : []),
+            ['preview', 'How it works', () => document.getElementById('preview')?.scrollIntoView()],
+            ['dashboard', 'Dashboard', () => onNavigate('dashboard')],
+            [
+              'profile',
+              currentAccount() ? 'Profile' : 'Sign in / Sign up',
+              () => onNavigate('profile'),
+            ],
           ].map(([key, label, fn]) => {
             const active = route === key;
             return (
@@ -144,15 +142,8 @@ export default function Navbar({
           {[
             ['landing', 'Home'],
             ['preview', 'How it works'],
-            ['resume', 'Resume & ATS'],
-            ['tests', 'Tests'],
-            ['questions', 'Question Prep Sheet'],
-            ['assessments', 'Assessments'],
-            ['report', 'Report'],
-            ['history', 'History Vault'],
-            ['research', 'Research & API Keys'],
-            ['profile', currentAccount() ? 'Profile' : 'Sign in'],
-            ...(!currentAccount() ? [['signup', 'Sign up']] : []),
+            ['dashboard', 'Dashboard'],
+            ['profile', currentAccount() ? 'Profile' : 'Sign in / Sign up'],
           ].map(([key, label]) => (
             <button
               key={key}

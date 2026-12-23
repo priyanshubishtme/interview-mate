@@ -217,13 +217,11 @@ export default function ResumePage({ section, onNavigate, report }) {
       <div className="mx-auto space-y-6">
         <header className="flex flex-wrap gap-4 justify-between items-center">
           <h1 className="qt-display">{planning ? 'Practice roadmap' : 'Resume & ATS'}</h1>
-          <button
-            className="qt-btn-secondary"
-            disabled={busy}
-            onClick={() => onNavigate('resume', planning ? null : 'roadmap')}
-          >
-            {planning ? 'Resume & ATS' : 'Choose roadmap'} <ArrowUpRight size={18} />
-          </button>
+          {planning && (
+            <button className="qt-btn-secondary" onClick={() => onNavigate('dashboard')}>
+              Dashboard
+            </button>
+          )}
         </header>
         {planning ? (
           <Plan report={report} onNavigate={onNavigate} analysis={result} />
@@ -251,7 +249,7 @@ export default function ResumePage({ section, onNavigate, report }) {
               </div>
               <fieldset disabled={busy} className="min-w-0 space-y-4">
                 <label className="block text-sm">
-                  Target role
+                  Target role · required
                   <input
                     required
                     className="qt-input mt-2"
@@ -260,7 +258,7 @@ export default function ResumePage({ section, onNavigate, report }) {
                   />
                 </label>
                 <label className="block text-sm">
-                  Job description
+                  Job description · optional for structure review
                   <textarea
                     className="qt-input mt-2"
                     rows={4}
@@ -270,7 +268,7 @@ export default function ResumePage({ section, onNavigate, report }) {
                   />
                 </label>
                 <label className="block text-sm">
-                  Additional job keywords
+                  Additional job keywords · optional
                   <input
                     className="qt-input mt-2"
                     value={extra}
@@ -293,7 +291,7 @@ export default function ResumePage({ section, onNavigate, report }) {
                   />
                 </label>
                 <label className="block text-sm">
-                  Resume text
+                  Resume text · required if no file is uploaded
                   <textarea
                     className="qt-input mt-2"
                     rows={6}
@@ -382,6 +380,12 @@ export default function ResumePage({ section, onNavigate, report }) {
                         <span className="ml-auto tabular-nums">
                           {r.earned}/{r.points}
                         </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-white/10 mt-2" aria-hidden="true">
+                        <div
+                          className="h-full rounded-full bg-[#64e0ba]"
+                          style={{ width: (100 * r.earned) / r.points + '%' }}
+                        />
                       </div>
                       {r.earned < r.points && <p className="qt-body mt-1">{r.tip}</p>}
                     </div>

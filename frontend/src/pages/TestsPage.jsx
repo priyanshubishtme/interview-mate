@@ -96,9 +96,6 @@ export default function TestsPage({ section, onNavigate }) {
               Practise privately in this browser. One timer covers every question.
             </p>
           </div>
-          <button className="qt-btn-secondary" onClick={() => onNavigate('assessments', 'library')}>
-            Question library <ArrowUpRight size={16} />
-          </button>
         </header>
         {saved && (
           <div className="qt-panel p-5 flex flex-wrap items-center gap-4">

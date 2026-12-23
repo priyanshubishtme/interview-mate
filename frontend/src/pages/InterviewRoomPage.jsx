@@ -1956,12 +1956,11 @@ export default function InterviewRoomPage({
                   type="button"
                   onClick={() => {
                     setConfirmExit(false);
-                    if (history.length > 0) handleFinishSession(history);
-                    else onExit();
+                    handleFinishSession(historyRef.current);
                   }}
                   className="rounded-[8px] bg-rose-500 px-4 py-2 text-[13px] font-medium text-white"
                 >
-                  {history.length > 0 ? 'End & Score' : 'Leave Room'}
+                  End & save
                 </button>
               </div>
             </div>

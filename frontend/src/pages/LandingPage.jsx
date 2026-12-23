@@ -154,9 +154,6 @@ export default function LandingPage({ section, onNavigate, onStatusChange }) {
       <section id="showcase" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-14">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-3xl tracking-tight">Choose a practice session</h2>
-          <button className="qt-btn-primary" onClick={() => onNavigate('assessments')}>
-            Build a multi-question test →
-          </button>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           {[
@@ -471,7 +468,7 @@ function SiteFooter({ onNavigate }) {
       <div className="mx-auto max-w-6xl grid grid-cols-2 gap-8 md:grid-cols-4">
         <div>
           <Logo size={28} showText />
-          <p className="qt-caption mt-3">© {new Date().getFullYear()} Rehearse Lift</p>
+          <p className="qt-caption mt-3">Practice with purpose. Review your progress.</p>
           <button
             className="inline-block mt-5 text-sm text-[#e1f534]"
             onClick={() => window.scrollTo(0, 0)}
