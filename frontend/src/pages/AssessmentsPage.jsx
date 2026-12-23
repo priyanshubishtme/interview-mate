@@ -416,14 +416,25 @@ function LibraryPage({ items, selected, toggle, back }) {
   const [filters, setFilters] = useState({});
   const [preview, setPreview] = useState(null);
   const [limit, setLimit] = useState(12);
-  const rows = items.filter(
-    (q) =>
-      Object.entries(filters).every(([field, value]) => !value || q[field] === value) &&
-      [q.title, q.type, q.skill, q.problem?.summary]
-        .join(' ')
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()),
-  );
+  const [sort, setSort] = useState('default');
+  const rows = items
+    .filter(
+      (q) =>
+        Object.entries(filters).every(([field, value]) => !value || q[field] === value) &&
+        [q.title, q.type, q.skill, q.problem?.summary]
+          .join(' ')
+          .toLowerCase()
+          .includes(search.trim().toLowerCase()),
+    )
+    .sort((a, b) =>
+      sort === 'title'
+        ? a.title.localeCompare(b.title)
+        : sort === 'skill'
+          ? a.skill.localeCompare(b.skill) || a.title.localeCompare(b.title)
+          : sort === 'time'
+            ? a.minutes - b.minutes
+            : 0,
+    );
   function selection(q) {
     const picked = selected.includes(q.id);
     return (
@@ -483,6 +494,20 @@ function LibraryPage({ items, selected, toggle, back }) {
           ),
         )}
       </div>
+      <label className="flex items-center gap-3 text-sm">
+        Sort questions
+        <select
+          aria-label="Sort questions"
+          className="qt-input max-w-60"
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+        >
+          <option value="default">Recommended order</option>
+          <option value="title">Title A–Z</option>
+          <option value="skill">Skill A–Z</option>
+          <option value="time">Shortest first</option>
+        </select>
+      </label>
       {!rows.length && (
         <button
           className="qt-btn-secondary"

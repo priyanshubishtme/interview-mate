@@ -16,7 +16,7 @@ export default function Modal({ label, onClose, children }) {
       ref={ref}
       aria-label={label}
       onCancel={onClose}
-      className="m-auto max-h-[90dvh] w-[min(92vw,460px)] rounded-3xl border border-white/15 bg-[#121118] p-6 text-white backdrop:bg-black/80"
+      className="m-auto max-h-[min(90dvh,850px)] w-[min(92vw,620px)] overflow-y-auto rounded-3xl border border-white/15 bg-[#121118] p-6 sm:p-8 text-white backdrop:bg-black/80"
     >
       <button
         type="button"

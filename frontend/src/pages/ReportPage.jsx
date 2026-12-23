@@ -160,12 +160,11 @@ export default function ReportPage({
             Coaching Debrief
           </span>
           <h1 className="qt-display mt-3">
-            <span className="text-white">No report selected.</span>{' '}
-            <span className="text-[#A8A4B3]">Pick a session below.</span>
+            <span className="text-white">Your interview report</span>
           </h1>
           <p className="qt-body mt-3 max-w-[62ch]">
-            Finish a live mock interview or open a saved session to explore your animated radar
-            chart, turn-by-turn trajectory, delivery gauges, and exact scoring math.
+            After an interview, review each answer, see what supported the score and choose the
+            skills you want to practise next.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <button type="button" onClick={() => onPracticeAgain?.()} className="qt-btn-primary">

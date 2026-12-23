@@ -203,11 +203,7 @@ function Studio({ signedIn, onAccountChange }) {
       )}
       {route === 'tests' && <TestsPage key={section} section={section} onNavigate={navigate} />}
       {route === 'assessments' && (
-        <AssessmentsPage
-          onTests={() => navigate('tests')}
-          section={section}
-          onPage={(page) => navigate('assessments', page)}
-        />
+        <AssessmentsPage section={section} onPage={(page) => navigate('assessments', page)} />
       )}
       {route === 'landing' && (
         <Navbar route={route} onNavigate={navigate} status={status} interviewMeta={null} />
@@ -320,7 +316,6 @@ function Studio({ signedIn, onAccountChange }) {
           onNavigate={navigate}
           section={section}
           onPage={(name) => navigate('questions', name)}
-          onAssessments={() => navigate('assessments')}
           onStartMock={() => navigate('setup')}
           onStatusChange={setStatus}
         />

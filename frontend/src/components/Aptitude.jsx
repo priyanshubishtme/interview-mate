@@ -12,7 +12,7 @@ const routes = {
 const pages = Object.keys(routes);
 const letters = 'ABCD';
 const options = (c) => c.map((v, i) => letters[i] + '. ' + v).join('   ·   ');
-export default function Aptitude({ section, onPage }) {
+export default function Aptitude({ section, onPage, onNavigate }) {
   const view = pages.find((name) => routes[name] === section) || 'Practice';
   const setView = (name) => onPage(routes[name]);
   const [filter, setFilter] = useState('');
@@ -44,8 +44,7 @@ export default function Aptitude({ section, onPage }) {
   const [index, setIndex] = useState(0);
   const [topic, question, choices, key, why] = drills[index];
   const picked = answers[index];
-  const count = Object.keys(answers).length;
-  const correct = drills.filter((d, i) => answers[i] === d[3]).length;
+
   const missed = drills.flatMap((d, i) => (answers[i] != null && answers[i] !== d[3] ? [i] : []));
   if (section?.startsWith('aptitude-test'))
     return (
@@ -62,12 +61,9 @@ export default function Aptitude({ section, onPage }) {
     <section className="qt-panel p-4 space-y-4 sm:p-6">
       <div className="flex flex-wrap justify-between gap-2">
         <h2 className="qt-h2 hidden sm:block">Aptitude practice</h2>
-        <button className="qt-btn-primary" onClick={() => onPage('aptitude-test')}>
-          Quick quiz · up to 10 →
+        <button className="qt-btn-primary" onClick={() => onNavigate('tests', 'aptitude')}>
+          Configure practice test →
         </button>
-        <span className="self-center text-xs sm:text-base text-[#cba6e8]">
-          {correct} correct · {count} of {drills.length} attempted
-        </span>
       </div>
       <div className="flex flex-wrap gap-2">
         {pages.map((name) => (

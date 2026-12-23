@@ -157,6 +157,7 @@ function KeyPanel() {
   const [bank, setBank] = useState(isBankOnly);
   const [message, setMessage] = useState('');
   const [active, setActive] = useState(getActiveUserKeyProviders);
+  const [showKeys, setShowKeys] = useState(false);
   return (
     <section id="api-keys" className="qt-panel scroll-mt-24 space-y-5 p-6">
       <h2 className="qt-h2 flex gap-3 items-center">
@@ -218,7 +219,7 @@ function KeyPanel() {
                 <label key={k} className="capitalize">
                   {k}
                   <input
-                    type="password"
+                    type={showKeys ? 'text' : 'password'}
                     name={k}
                     autoComplete="new-password"
                     placeholder={active.includes(k) ? 'Active in memory' : 'Optional key'}
@@ -227,6 +228,14 @@ function KeyPanel() {
                 </label>
               ))}
             </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={showKeys}
+                onChange={(e) => setShowKeys(e.target.checked)}
+              />{' '}
+              Show keys while editing
+            </label>
             <div className="flex flex-wrap gap-3">
               <button className="qt-btn-primary">Apply keys</button>
               <button
@@ -337,7 +346,7 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
           {/* Conceptual Scientific Figure */}
           <ResearchFigure articleId={selectedArticle.id} />
 
-          <section className="space-y-4">
+          <section className="qt-panel p-6 sm:p-8 space-y-4">
             <h2 className="qt-h2">
               {selectedArticle.doi
                 ? 'From the study to your next interview'
@@ -372,19 +381,6 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
             </p>
             <p className="qt-body mt-1.5 max-w-[65ch] text-white">{selectedArticle.takeaway}</p>
           </section>
-
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-8">
-            <button
-              type="button"
-              onClick={() => onNavigate('research')}
-              className="qt-btn-secondary"
-            >
-              <ArrowLeft size={15} aria-hidden="true" /> All articles
-            </button>
-            <button type="button" onClick={() => onNavigate('setup')} className="qt-btn-primary">
-              Try it in a live mock <ArrowRight size={15} aria-hidden="true" />
-            </button>
-          </div>
         </article>
       </main>
     );

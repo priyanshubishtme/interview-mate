@@ -4,6 +4,8 @@ Rehearse Lift helps you practise a job interview aloud with a pixel interviewer.
 
 ![Rehearse Lift homepage with a pixel interviewer and controls to start an interview or prepare questions](docs/screenshots/home.png)
 
+Open the Dashboard to find preparation, tests, interview reports, history and research. Company resources and speaking guidance have their own pages.
+
 ## What you can practise
 
 | Area | What you can do |

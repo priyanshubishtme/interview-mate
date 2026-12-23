@@ -84,13 +84,26 @@ const plans = {
   Microsoft:
     'Clarify inputs before coding. Explain your data structure choice and test edge cases, then describe how you handled feedback.',
 };
-export default function Guide() {
+export default function Guide({ section, onPage }) {
   const [query, setQuery] = useState('');
   const [company, setCompany] = useState('TCS');
   const [topic, setTopic] = useState('');
   const [picked, setPicked] = useState([]);
   const [onlyPicked, setOnlyPicked] = useState(false);
-  const [mode, setMode] = useState('Questions');
+  const mode =
+    section === 'companies-resources'
+      ? 'PDF library'
+      : section === 'companies-speaking'
+        ? 'Speaking guide'
+        : 'Questions';
+  const setMode = (name) =>
+    onPage(
+      name === 'PDF library'
+        ? 'companies-resources'
+        : name === 'Speaking guide'
+          ? 'companies-speaking'
+          : 'companies',
+    );
   const [banks, setBanks] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);

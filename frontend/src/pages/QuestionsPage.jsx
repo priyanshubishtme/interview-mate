@@ -101,11 +101,10 @@ export default function QuestionsPage({
   onStartMock,
   onStatusChange,
   onNavigate,
-  onAssessments,
 }) {
   const tab = section?.startsWith('trial')
     ? 'Code Trial'
-    : section === 'companies'
+    : section?.startsWith('companies')
       ? 'Companies'
       : section?.startsWith('aptitude')
         ? 'Aptitude'
@@ -412,7 +411,7 @@ export default function QuestionsPage({
           aria-label="Practice type"
           className="flex flex-wrap gap-1 mb-5 rounded-xl bg-white/5 p-1 w-fit"
         >
-          {['Resume & job', 'Companies', 'Aptitude', 'Code Trial'].map((name) => (
+          {['Resume & job', 'Companies', 'Aptitude'].map((name) => (
             <button
               key={name}
               disabled={busy}
@@ -448,7 +447,7 @@ export default function QuestionsPage({
             Resume &amp; ATS →
           </button>
         )}
-        {['trial', 'aptitude'].includes(section) && (
+        {['trial'].includes(section) && (
           <button
             className="qt-btn-primary mb-4 mr-3"
             onClick={() => onNavigate('tests', section === 'trial' ? 'coding' : 'aptitude')}
@@ -456,15 +455,13 @@ export default function QuestionsPage({
             Take a timed test →
           </button>
         )}
-        {['trial', 'aptitude', 'aptitude-test', 'companies'].includes(section) && (
-          <button className="qt-btn-secondary mb-4" onClick={onAssessments}>
-            Build a multi-question assessment →
-          </button>
-        )}
+
         {tab === 'Code Trial' && <Trial key={section} section={section} onPage={onPage} />}
-        <div hidden={tab !== 'Companies'}>{tab === 'Companies' && <Guide />}</div>
+        <div hidden={tab !== 'Companies'}>
+          {tab === 'Companies' && <Guide section={section} onPage={onPage} />}
+        </div>
         <div hidden={tab !== 'Aptitude'}>
-          <Aptitude section={section} onPage={onPage} />
+          <Aptitude section={section} onPage={onPage} onNavigate={onNavigate} />
         </div>
         <div hidden={tab !== 'Resume & job'}>
           {/* Golden-Ratio Asymmetric 2-Column Studio Layout */}
@@ -496,11 +493,17 @@ export default function QuestionsPage({
                     <input
                       id="prep-role"
                       type="text"
+                      list="prep-role-list"
                       value={role}
                       onChange={(e) => setRole(e.target.value)}
                       className="qt-input mt-1.5"
                       placeholder="e.g. Frontend Developer"
                     />
+                    <datalist id="prep-role-list">
+                      {ROLE_PRESETS.map((preset) => (
+                        <option key={preset} value={preset} />
+                      ))}
+                    </datalist>
                     <div
                       className="mt-2.5 flex flex-wrap gap-1.5"
                       role="group"
@@ -551,6 +554,8 @@ export default function QuestionsPage({
                         <option value={5}>4 questions</option>
                         <option value={10}>6 questions</option>
                         <option value={20}>9 questions</option>
+                        <option value={30}>12 questions</option>
+                        <option value={40}>15 questions</option>
                       </select>
                     </div>
                     <div>

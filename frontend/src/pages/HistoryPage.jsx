@@ -314,29 +314,32 @@ export default function HistoryPage({ section, onPage, onOpenReport, onStartNew,
         </nav>
         {showProgress && (
           <>
-            <p className="qt-body">
-              This browser keeps your transcripts and reports in its local database. Only the three
-              most recent recordings are retained. Progress uses up to 30 recent sessions stored
-              separately in your local profile. Clearing site data removes both. Download important
-              recordings first.
-            </p>
-            <div className="flex flex-wrap gap-x-8 gap-y-2 border-y border-[var(--border-subtle)] py-3.5">
+            <section className="qt-panel p-6 space-y-4">
+              <div>
+                <h2 className="qt-h2">Your local storage</h2>
+                <p className="qt-body mt-2">
+                  Your reports and transcripts stay in this browser. Up to three recent recordings
+                  are kept for replay. Clearing browser site data removes them, so download any
+                  recording you want to keep.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {[
+                  ['Saved sessions', sessions.length],
+                  ['Recordings', videoCount],
+                  ['Recording storage', formatBytes(totalBytes)],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl bg-white/5 p-4">
+                    <p className="qt-caption">{label}</p>
+                    <p className="text-2xl font-semibold mt-2 tabular-nums">{value}</p>
+                  </div>
+                ))}
+              </div>
               <p className="qt-caption">
-                Saved: <span className="text-white tabular-nums">{sessions.length}</span> (
-                {videoCount} video)
+                Estimated space available · {quotaFreeLabel}. Progress includes up to 30 recent
+                sessions in this profile.
               </p>
-              <p className="qt-caption">
-                Recording size:{' '}
-                <span className="text-white tabular-nums">{formatBytes(totalBytes)}</span>
-              </p>
-              <p className="qt-caption">
-                Estimated space available:{' '}
-                <span className="text-white tabular-nums">{quotaFreeLabel}</span>
-              </p>
-              <p className="qt-caption">
-                Formats: <span className="text-white">720p Standard / 540p Compact</span>
-              </p>
-            </div>
+            </section>
 
             <section className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
               <div className="qt-panel p-6">

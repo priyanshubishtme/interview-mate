@@ -1183,11 +1183,35 @@ export default function InterviewRoomPage({
       }
       setIsRecordingLocal(false);
 
+      const totalDurationSec = (Date.now() - startClockRef.current) / 1000;
+      const sessionId = session?.session_id || `local-${Date.now()}`;
+      let backupSaved = false;
       try {
-        const totalDurationSec = (Date.now() - startClockRef.current) / 1000;
+        await saveSessionRecord(
+          {
+            session_id: sessionId,
+            role: setupRef.current.config.role,
+            company: setupRef.current.config.company,
+            difficulty: setupRef.current.config.difficulty,
+            length_minutes: setupRef.current.config.length_minutes,
+            duration_sec: totalDurationSec,
+            recording_type: videoBlob ? 'studio_composite' : 'none',
+            recording_quality: isCompact ? '540p Compact' : '720p Standard',
+            video_blob: videoBlob,
+            turns: turnsToScore,
+            integrity_events: integrityEventsRef.current,
+            report: null,
+          },
+          { maxVideosToKeep: 3 },
+        );
+        backupSaved = true;
+      } catch {
+        // Report creation remains available even when browser storage is full.
+      }
+      try {
         setAnalysisStage('Analysing ' + turnsToScore.length + ' responses against the rubric…');
         const report = await finishInterview({
-          session_id: session?.session_id || `local-${Date.now()}`,
+          session_id: sessionId,
           config: setupRef.current.config,
           resume: setupRef.current.resume,
           turns: turnsToScore,
@@ -1234,7 +1258,11 @@ export default function InterviewRoomPage({
         setBannerError({
           kind: 'error',
           title: 'Scoring failed',
-          message: err.message || 'Your transcript is safe — click Retry.',
+          message: backupSaved
+            ? 'Your recording and submitted answers were saved in History. Scoring failed. ' +
+              (err.message || '')
+            : 'Scoring and local backup failed. Keep this page open and retry. ' +
+              (err.message || ''),
         });
         setPhase('error');
       }

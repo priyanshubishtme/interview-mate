@@ -435,15 +435,8 @@ function SiteFooter({ onNavigate }) {
     [
       'Practice',
       [
+        ['Dashboard', 'dashboard'],
         ['Mock interview', 'setup'],
-        ['Resume & ATS', 'resume'],
-        ['Roadmap', 'resume', 'roadmap'],
-        ['Timed tests', 'tests'],
-        ['Resume & job', 'questions'],
-        ['Companies', 'questions', 'companies'],
-        ['Aptitude', 'questions', 'aptitude'],
-        ['Assessments', 'assessments'],
-        ['Solo coding drills', 'questions', 'trial'],
       ],
     ],
     [

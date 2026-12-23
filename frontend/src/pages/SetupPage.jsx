@@ -451,6 +451,10 @@ export default function SetupPage({
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Session Length</p>
+                <p className="qt-caption mb-3">
+                  Question counts are planned prompts. The interviewer can ask up to one follow-up
+                  on eligible questions while time remains.
+                </p>
                 <div className="space-y-2">
                   {LENGTH_OPTIONS.map((opt) => (
                     <button
@@ -759,7 +763,7 @@ export default function SetupPage({
                       className="text-[var(--status-success)]"
                       aria-hidden="true"
                     />
-                    What the AI Reads (X-Ray)
+                    Resume details used in your interview
                   </p>
                   {hasValidResume && (
                     <button
@@ -912,7 +916,7 @@ export default function SetupPage({
         <Modal label="Interview rules" onClose={() => setRules(false)}>
           <p className="qt-caption">Before device check</p>
           <h2 className="qt-h2 mt-2">Interview rules</h2>
-          <ul className="my-5 space-y-3 text-sm leading-relaxed text-white/80">
+          <ul className="my-5 list-disc pl-5 space-y-3 text-sm leading-relaxed text-white/80">
             <li>
               Allow camera and microphone access on the next screen. Sit alone with your face lit
               and visible.

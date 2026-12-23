@@ -590,3 +590,53 @@ formulas.push(
     'COUNT(*) counts rows and COUNT(column) counts non-null values. WHERE filters rows before grouping and HAVING filters groups.',
   ],
 );
+
+formulas.push(
+  [
+    'Profit and loss',
+    'Profit = selling price − cost price. Profit percent uses cost price as the base.',
+  ],
+  ['Discount', 'Sale price = marked price × (1 − discount rate). Successive discounts multiply.'],
+  ['Simple interest', 'Interest = principal × annual rate × time in years.'],
+  [
+    'Compound interest',
+    'Annual balance = principal × (1 + annual rate) raised to the number of years.',
+  ],
+  ['Probability', 'For equally likely outcomes, probability = favorable outcomes / all outcomes.'],
+  ['Permutations', 'Ordered arrangements of r distinct items from n: n! / (n − r)!.'],
+  ['Combinations', 'Unordered selections of r distinct items from n: n! / (r! × (n − r)!).'],
+  ['Sets', 'For two sets, |A ∪ B| = |A| + |B| − |A ∩ B|.'],
+  [
+    'Remainders',
+    'Reduce intermediate sums and products modulo the divisor. Check repeating cycles for powers.',
+  ],
+  ['Mixtures', 'Track the amount of each ingredient before and after a change.'],
+  ['Relative speed', 'For opposite directions add speeds. For the same direction subtract speeds.'],
+  [
+    'Average speed',
+    'Divide total distance by total time. Do not average speeds unless the time intervals are equal.',
+  ],
+  [
+    'Trains',
+    'Passing a point uses train length. Passing a platform uses train length plus platform length.',
+  ],
+  [
+    'Boats',
+    'Downstream speed = still-water speed + current. Upstream speed = still-water speed − current.',
+  ],
+  [
+    'Clocks',
+    'The minute hand moves 6 degrees per minute and the hour hand moves 0.5 degrees per minute.',
+  ],
+  ['Geometry', 'Rectangle area = length × width. Perimeter = 2 × (length + width).'],
+  ['Number systems', 'For positive integers a and b, gcd(a,b) × lcm(a,b) = a × b.'],
+  [
+    'Ranking',
+    'Total people = position from front + position from back − 1 when there are no ties.',
+  ],
+  ['Conditional logic', 'If A implies B, not B implies not A. B alone does not establish A.'],
+  [
+    'Debugging',
+    'Reproduce the failure, isolate the smallest failing input, fix the cause and add a regression test.',
+  ],
+);

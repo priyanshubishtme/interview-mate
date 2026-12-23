@@ -136,8 +136,8 @@ export default function TestsPage({ section, onNavigate }) {
               </button>
             ))}
           </section>
-          <form onSubmit={create} className="qt-panel p-6 space-y-5">
-            <div className="flex gap-3 items-center">
+          <form onSubmit={create} className="qt-panel p-6 sm:p-8 space-y-6 border border-white/15">
+            <div className="flex gap-3 items-center border-b border-white/10 pb-5">
               <Clock className="text-[#64e0ba]" />
               <h2 className="qt-h2">{title}</h2>
             </div>
