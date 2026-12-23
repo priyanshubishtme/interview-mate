@@ -81,13 +81,11 @@ async function verify() {
       await button(name).click();
     await page.getByText('Aarav Sharma', { exact: true }).first().waitFor();
     await button('Upload file').click();
-    await page
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: 'broken.docx',
-        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        buffer: Buffer.from('invalid DOCX test'),
-      });
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'broken.docx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      buffer: Buffer.from('invalid DOCX test'),
+    });
     await page.getByText(/Upload failed/).waitFor();
     assert(!(await button('Device check').isEnabled()));
     await page.reload();

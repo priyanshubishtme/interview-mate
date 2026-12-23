@@ -16,16 +16,22 @@ for (let i = 0; i < 3; i++) monitor([]);
 assert.deepEqual([sample(), sample(), sample()], [false, false, true]);
 const presence = createPresenceMonitor();
 let clock = 0;
-const frames = (n, faceCount, lipGap, mic=0.5, listening=true) =>
-  Array.from({ length: n }, () => presence({faceCount,lipGap},mic,listening,clock+=450));
-assert(!frames(3,2).some(x=>x.multipleFaces));
-clock+=2000;
-assert.deepEqual(frames(5,2).map(x=>x.multipleFaces),[false,false,false,true,false]);
-assert(!frames(6,1,0.01,0.5,false).some(x=>x.audioMismatch));
-assert(!frames(6,1,0.09).some(x=>x.audioMismatch));
-assert(!frames(6,1,undefined).some(x=>x.checkSound));
-assert.deepEqual(frames(6,1,0.01).map(x=>x.audioMismatch),[false,false,false,false,true,false]);
-assert(!frames(6,0,undefined,0).some(x=>x.audioMismatch));
+const frames = (n, faceCount, lipGap, mic = 0.5, listening = true) =>
+  Array.from({ length: n }, () => presence({ faceCount, lipGap }, mic, listening, (clock += 450)));
+assert(!frames(3, 2).some((x) => x.multipleFaces));
+clock += 2000;
+assert.deepEqual(
+  frames(5, 2).map((x) => x.multipleFaces),
+  [false, false, false, true, false],
+);
+assert(!frames(6, 1, 0.01, 0.5, false).some((x) => x.audioMismatch));
+assert(!frames(6, 1, 0.09).some((x) => x.audioMismatch));
+assert(!frames(6, 1, undefined).some((x) => x.checkSound));
+assert.deepEqual(
+  frames(6, 1, 0.01).map((x) => x.audioMismatch),
+  [false, false, false, false, true, false],
+);
+assert(!frames(6, 0, undefined, 0).some((x) => x.audioMismatch));
 const pdf = makeWorkbook(
   'test',
   drills.map(([, q, c, k, w]) => [q, w, c]),
@@ -59,37 +65,57 @@ const report = {
 };
 const { PROBLEMS } = await import('../src/lib/challenges.js');
 const { WORKER_SOURCE } = await import('../src/lib/trialWorker.js');
-assert.equal(new Set(PROBLEMS.map(problem => problem.id)).size, PROBLEMS.length);
+assert.equal(new Set(PROBLEMS.map((problem) => problem.id)).size, PROBLEMS.length);
 for (const problem of PROBLEMS) {
-  assert(problem.tests.some(test => test.hidden));
-  assert(problem.tests.some(test => !test.hidden));
+  assert(problem.tests.some((test) => test.hidden));
+  assert(problem.tests.some((test) => !test.hidden));
   let results;
-  const worker = { postMessage: response => { results = response.results; } };
+  const worker = {
+    postMessage: (response) => {
+      results = response.results;
+    },
+  };
   new Function('self', WORKER_SOURCE)(worker);
   worker.onmessage({ data: { ...problem, code: problem.solution } });
   assert.equal(results.length, problem.tests.length);
-  assert(results.every(test => test.pass), problem.title);
+  assert(
+    results.every((test) => test.pass),
+    problem.title,
+  );
   worker.onmessage({ data: { ...problem, code: problem.starter } });
-  assert(results.some(test => !test.pass), problem.title + ' accepts an incomplete solution');
+  assert(
+    results.some((test) => !test.pass),
+    problem.title + ' accepts an incomplete solution',
+  );
 }
 console.log(PROBLEMS.length, 'coding challenges checked against solutions and starter code');
 let n = 0;
 try {
-  const {checkResume}=await import('../src/lib/resumeCheck.js');
-  const resume = ['Casey Example', 'test@example.org','Skills: JavaScript, NodeJS, C++','Experience','Built a dashboard for 400 users.', 'Education'].join('\n');
-  assert.equal(checkResume('Too short', 'Node.js'),null);
-  assert.equal(checkResume(resume).score,null);
-  const estimate=checkResume(resume,'Java and Node.js with C++','GraphQL, graphql');
-  assert.deepEqual(estimate.matched,['C++','Node.js']);
-  assert.deepEqual(estimate.missing,['Java','GraphQL']);
-  assert.equal(estimate.score,80);
-  assert.equal(checkResume(resume,'Node.js').score,100);
-  const {catalog}=await server.ssrLoadModule('/src/lib/assessments.js');
-  const questions=catalog({});
-  assert.equal(questions['quiz:80'].type,'DSA');
-  assert.equal(questions['quiz:100'].type,'Language fundamentals');
-  assert.equal(Object.keys(questions).length,182);
-  assert.equal(PROBLEMS.every(p=>p.tests.length===6),true);
+  const { checkResume } = await import('../src/lib/resumeCheck.js');
+  const resume = [
+    'Casey Example',
+    'test@example.org',
+    'Skills: JavaScript, NodeJS, C++',
+    'Experience',
+    'Built a dashboard for 400 users.',
+    'Education',
+  ].join('\n');
+  assert.equal(checkResume('Too short', 'Node.js'), null);
+  assert.equal(checkResume(resume).score, null);
+  const estimate = checkResume(resume, 'Java and Node.js with C++', 'GraphQL, graphql');
+  assert.deepEqual(estimate.matched, ['C++', 'Node.js']);
+  assert.deepEqual(estimate.missing, ['Java', 'GraphQL']);
+  assert.equal(estimate.score, 80);
+  assert.equal(checkResume(resume, 'Node.js').score, 100);
+  const { catalog } = await server.ssrLoadModule('/src/lib/assessments.js');
+  const questions = catalog({});
+  assert.equal(questions['quiz:80'].type, 'DSA');
+  assert.equal(questions['quiz:100'].type, 'Language fundamentals');
+  assert.equal(Object.keys(questions).length, 182);
+  assert.equal(
+    PROBLEMS.every((p) => p.tests.length === 6),
+    true,
+  );
   const { summarizeResume } = await server.ssrLoadModule('/src/components/Roadmap.jsx');
   const evidence = summarizeResume(
     { skills: ['SQL', 'C++', 'Java', 'Node.js'] },
@@ -101,9 +127,19 @@ try {
   for (const [name, sections] of Object.entries({
     Landing: [''],
     Resume: ['', 'roadmap'],
-    Tests: ['aptitude','dsa','coding','languages','mixed'],
+    Tests: ['aptitude', 'dsa', 'coding', 'languages', 'mixed'],
     Setup: ['role', 'format', 'voice', 'resume'],
-    Questions: ['', 'companies', 'companies-resources', 'companies-speaking', 'aptitude', 'aptitude-list', 'aptitude-cheat', 'trial', 'aptitude-test'],
+    Questions: [
+      '',
+      'companies',
+      'companies-resources',
+      'companies-speaking',
+      'aptitude',
+      'aptitude-list',
+      'aptitude-cheat',
+      'trial',
+      'aptitude-test',
+    ],
     History: ['sessions', 'progress'],
     Research: [
       '',
@@ -141,9 +177,15 @@ try {
       if (section === 'key-security') assert(rendered.includes('Key security'));
       if (section === 'trial') assert(rendered.includes('Merge booking windows'));
       if (section === 'aptitude-test') assert(rendered.includes('Build your timed test'));
-      if (name==='Resume') assert(rendered.includes(section==='roadmap'?'Choose your topics':'ATS readiness estimate'));
-      if (name==='Tests') assert(rendered.includes('Prepare test'));
-      if (name==='Report' && section === 'roadmap') assert(rendered.includes('Your practice roadmap'));
+      if (name === 'Resume')
+        assert(
+          rendered.includes(
+            section === 'roadmap' ? 'Choose your topics' : 'ATS readiness estimate',
+          ),
+        );
+      if (name === 'Tests') assert(rendered.includes('Prepare test'));
+      if (name === 'Report' && section === 'roadmap')
+        assert(rendered.includes('Your practice roadmap'));
       if (section === 'aptitude-list') assert(rendered.includes('60. Grammar'));
       if (section === 'aptitude-cheat') assert(rendered.includes('Alligation'));
       if (section === 'data-flow') assert(rendered.includes('Architecture by data type'));
