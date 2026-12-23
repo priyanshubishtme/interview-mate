@@ -224,9 +224,18 @@ export default function Trial({
         {error && <p role="alert">{error}</p>}
         {draft ? (
           <div className="qt-panel p-6 flex flex-wrap items-center gap-4">
-            <b>{problem?.title || 'Aptitude test'} in progress</b>
+            <div>
+              <p className="eyebrow">Saved practice attempt</p>
+              <b>{problem?.title || 'Aptitude test'}</b>
+              <p className="qt-caption mt-1">
+                This browser saved your unfinished answers.{' '}
+                {Date.now() >= draft.deadline
+                  ? 'Open the attempt to submit the expired test.'
+                  : 'Your timer ends at ' + new Date(draft.deadline).toLocaleTimeString() + '.'}
+              </p>
+            </div>
             <button className="qt-btn-primary" onClick={() => onPage(root + '-run')}>
-              Resume test
+              {Date.now() >= draft.deadline ? 'Open expired test' : 'Continue attempt'}
             </button>
             <button
               className="qt-btn-secondary"
@@ -237,7 +246,7 @@ export default function Trial({
                 }
               }}
             >
-              Discard
+              Discard attempt
             </button>
           </div>
         ) : aptitude ? (

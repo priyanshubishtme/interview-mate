@@ -418,24 +418,34 @@ function LibraryPage({ items, selected, toggle, back }) {
   const [limit, setLimit] = useState(12);
   const [sort, setSort] = useState('default');
   const [day] = useState(() => Math.floor(Date.now() / 86400000));
-  const matches = items
-    .filter(
-      (q) =>
-        Object.entries(filters).every(([field, value]) => !value || q[field] === value) &&
-        [q.title, q.type, q.skill, q.problem?.summary]
-          .join(' ')
-          .toLowerCase()
-          .includes(search.trim().toLowerCase()),
-    )
-    .sort((a, b) =>
-      sort === 'title'
-        ? a.title.localeCompare(b.title)
-        : sort === 'skill'
-          ? a.skill.localeCompare(b.skill) || a.title.localeCompare(b.title)
-          : sort === 'time'
-            ? a.minutes - b.minutes
-            : 0,
+  const term = search.trim().toLowerCase();
+  const searched = items.filter((q) =>
+    [q.title, q.type, q.skill, q.problem?.summary].join(' ').toLowerCase().includes(term),
+  );
+  function filtered(exclude) {
+    return searched.filter((q) =>
+      Object.entries(filters).every(
+        ([key, value]) => key === exclude || !value || q[key] === value,
+      ),
     );
+  }
+  function options(key) {
+    const counts = new Map();
+    for (const q of filtered(key)) {
+      if (q[key]) counts.set(q[key], (counts.get(q[key]) || 0) + 1);
+    }
+    if (filters[key] && !counts.has(filters[key])) counts.set(filters[key], 0);
+    return [...counts].sort(([a], [b]) => a.localeCompare(b));
+  }
+  const matches = filtered().sort((a, b) =>
+    sort === 'title'
+      ? a.title.localeCompare(b.title)
+      : sort === 'skill'
+        ? a.skill.localeCompare(b.skill) || a.title.localeCompare(b.title)
+        : sort === 'time'
+          ? a.minutes - b.minutes
+          : 0,
+  );
   // Step by one to cycle through every start position, even for short filtered lists.
   const offset = matches.length ? day % matches.length : 0;
   const rows = sort === 'daily' ? matches.slice(offset).concat(matches.slice(0, offset)) : matches;
@@ -492,9 +502,9 @@ function LibraryPage({ items, selected, toggle, back }) {
               }}
             >
               <option value="">{label}</option>
-              {[...new Set(items.map((q) => q[key]).filter(Boolean))].sort().map((v) => (
+              {options(key).map(([v, count]) => (
                 <option value={v} key={v}>
-                  {v} ({items.filter((q) => q[key] === v).length})
+                  {v} ({count})
                 </option>
               ))}
             </select>

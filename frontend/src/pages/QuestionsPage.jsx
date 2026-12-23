@@ -221,7 +221,7 @@ export default function QuestionsPage({
   };
 
   const handleFile = async (file) => {
-    if (!file) return;
+    if (!file || busy) return;
     setError('');
     window.scrollTo(0, 0);
     setBusy(true);
@@ -235,6 +235,15 @@ export default function QuestionsPage({
       setBusy(false);
       setBusyStage('');
     } catch (err) {
+      setPasteText('');
+      setResume({
+        filename: null,
+        raw_text: '',
+        char_count: 0,
+        skills: [],
+        projects: [],
+        candidate_name: null,
+      });
       setError(err.message || 'Could not parse that file. Try pasting your resume text instead.');
       setBusy(false);
       setBusyStage('');
@@ -567,7 +576,10 @@ export default function QuestionsPage({
                           type="file"
                           accept=".pdf,.docx,.txt"
                           className="hidden"
-                          onChange={(e) => handleFile(e.target.files?.[0])}
+                          onChange={(e) => {
+                            handleFile(e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
                         />
                         <Upload size={20} className="text-[var(--text-muted)]" aria-hidden="true" />
                         <p className="qt-body mt-2 text-white">

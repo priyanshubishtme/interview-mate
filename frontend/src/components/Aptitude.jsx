@@ -25,6 +25,11 @@ export default function Aptitude({ section, onPage, onNavigate }) {
     view === 'Question list'
       ? subset.filter(([t, q]) => (t + ' ' + q).toLowerCase().includes(query.trim().toLowerCase()))
       : subset;
+  const selectedGroup =
+    group ||
+    Object.keys(drillGroups).find((subject) =>
+      drillGroups[subject].some(([topic]) => topic === filter),
+    );
   const name = filter || group || 'All topics';
   const page = pages.indexOf(view);
   const [answers, setAnswers] = useState({});
@@ -57,7 +62,8 @@ export default function Aptitude({ section, onPage, onNavigate }) {
             onClick={() =>
               onNavigate(
                 'tests',
-                { DSA: 'dsa', 'Language fundamentals': 'languages' }[group] || 'aptitude',
+                { DSA: 'dsa', 'Language fundamentals': 'languages' }[selectedGroup] || 'aptitude',
+                filter,
               )
             }
           >

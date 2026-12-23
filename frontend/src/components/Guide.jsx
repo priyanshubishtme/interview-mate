@@ -12,6 +12,14 @@ import React, { useState } from 'react';
 import { getBanks } from '../lib/api';
 const links = [
   [
+    'TCS NQT · Community practice with worked solutions',
+    'https://github.com/divyansh1502/Aptitude/blob/main/05-company-wise/tcs-nqt/previous-questions.md',
+  ],
+  [
+    'Infosys · HackWithInfy sample and community Java solution',
+    'https://github.com/itsmeheisenberg/HackWithInfy',
+  ],
+  [
     'Google · Technical internship interview guide',
     'https://services.google.com/fh/files/misc/preparing_for_google_technical_internship_interviews.pdf',
   ],
@@ -164,6 +172,13 @@ export default function Guide({ section, onPage }) {
     ])
     .filter(([, items]) => items.length > 0);
 
+  const searchTerm = query.toLowerCase().trim();
+  const relatedBanks = Object.entries(banks || {}).filter(
+    ([name]) =>
+      !searchTerm ||
+      name.toLowerCase().includes(searchTerm) ||
+      searchTerm.includes(name.toLowerCase()),
+  );
   const exportBank = () => {
     const payload = {
       title: 'Rehearse Lift company practice questions',
@@ -459,6 +474,27 @@ export default function Guide({ section, onPage }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          {relatedBanks.length === 1 && (
+            <div className="flex items-center flex-wrap gap-3 p-4 rounded-xl bg-white/5 mt-4">
+              <div className="flex-1 min-w-44">
+                <h4 className="font-semibold">{relatedBanks[0][0]} practice workbook</h4>
+                <p className="qt-caption">
+                  {relatedBanks[0][1].length} original Rehearse Lift questions with answer outlines
+                </p>
+              </div>
+              <button
+                className="qt-btn-primary"
+                onClick={() =>
+                  downloadWorkbook(
+                    relatedBanks[0][0] + ' practice',
+                    relatedBanks[0][1].map(([q, a]) => [q, a]),
+                  )
+                }
+              >
+                Download workbook
+              </button>
+            </div>
+          )}
           {!links.some(([name]) => name.toLowerCase().includes(query.toLowerCase().trim())) && (
             <p className="mt-3">No matching resources.</p>
           )}
@@ -475,6 +511,8 @@ export default function Guide({ section, onPage }) {
                   >
                     <span className="block text-[#cba6e8] text-xs mb-2">
                       {url.endsWith('.pdf') ? 'PDF' : new URL(url).hostname}
+                      {/www\.(tcs|tcsion|infosys)\.com/.test(url) &&
+                        ' · Publisher may restrict access'}
                     </span>
                     {name} ↗
                   </a>
@@ -486,7 +524,7 @@ export default function Guide({ section, onPage }) {
             Choose a topic to preview the complete set or download a PDF with a separate answer key.
             These are original exercises.
           </p>
-          {Object.entries(banks || {}).map(([c, items]) => (
+          {(relatedBanks.length ? relatedBanks : Object.entries(banks || {})).map(([c, items]) => (
             <section key={c} className="border-t border-white/10 py-4">
               <h4 className="text-[#cba6e8]">{c}</h4>
               <div className="grid sm:grid-cols-2 gap-2 mt-2">

@@ -3,6 +3,7 @@ from app.models import InterviewConfig, QuestionPlanItem, ResumeProfile
 from app.services.llm_client import generate_json
 
 from app.services.company import tailor
+from app.services.live_bank import applied_questions
 
 QUESTION_COUNT_BY_LENGTH = {5: 4, 10: 6, 20: 9, 30: 12, 40: 15}
 
@@ -14,6 +15,8 @@ STRICT GROUNDING RULES:
   - "balanced": intro + resume projects + role technical + behavioral + closing
   - "project_deep_dive": heavily probe real resume projects, architecture trade-offs, debugging & metrics
   - "technical": emphasize core domain technical depth, design trade-offs, debugging & testing
+  - "hr": motivation, collaboration, learning, conflict and career goals
+  - "communication": simulate live updates, clarifications and audience changes
   - "behavioral": emphasize STAR scenarios (conflict, ownership, feedback, prioritization, failure recovery)
 - For EVERY question, include:
   - expected_keywords: 5–8 specific technical terms, concepts, or STAR elements a strong answer should mention (lowercase, short).
@@ -286,8 +289,6 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile, live: bo
     target = QUESTION_COUNT_BY_LENGTH.get(config.length_minutes, 6)
     bank_key = _detect_role_bank(config.role)
     role_tech = ROLE_TECH_BANKS.get(bank_key, ROLE_TECH_BANKS["fullstack"])
-    if live:
-        role_tech = role_tech[1:] + role_tech[:1]
     role_words = [
         w
         for w in re.findall(r"[a-zA-Z0-9\+\.#]{3,}", config.role.lower())
@@ -310,6 +311,36 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile, live: bo
         )
     )
 
+    closing_item = (
+        "We're almost out of time — what questions do you have for me about the role, team, or how success is measured here?",
+        "Closing: candidate questions",
+        _clean_kw(["team", "success", "roadmap", "metrics", "growth", "challenges", "onboarding"]),
+        "Ask 1–2 thoughtful questions about how success is measured in the first 90 days, team workflows, or key technical challenges ahead.",
+    )
+
+    if live:
+        items.extend(applied_questions(config, resume, bank_key, target - 2))
+    else:
+        _add_study_body(config, resume, role_tech, top_skills, target, items)
+
+    # Final closing question
+    idx = len(items) + 1
+    items.append(
+        QuestionPlanItem(
+            id=f"q{idx}",
+            order=idx,
+            category="closing",
+            text=closing_item[0],
+            source_evidence=closing_item[1],
+            max_followups=0,
+            expected_keywords=closing_item[2],
+            ideal_answer_hint=closing_item[3],
+        )
+    )
+    return items[:target], bank_key
+
+
+def _add_study_body(config, resume, role_tech, top_skills, target, items):
     # Resume project / experience questions
     resume_items: list[tuple[str, str, list[str], str]] = []
     if resume.projects:
@@ -371,19 +402,8 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile, live: bo
             _clean_kw([s0, s1, "test", "logging", "modular", "validation", "error", "types"]),
             f"Cover modular separation, automated tests, structured error logging, and strict input validation across {s0} and {s1}.",
         ))
-    if live and tech_pool:
-        tech_pool = role_tech[:1] + tech_pool + role_tech[1:]
-    else:
-        tech_pool.extend(role_tech)
-
-    behavioral_pool = BEHAVIORAL_BANK[1:] + BEHAVIORAL_BANK[:1] if live else BEHAVIORAL_BANK
-    closing_item = (
-        "We're almost out of time — what questions do you have for me about the role, team, or how success is measured here?",
-        "Closing: candidate questions",
-        _clean_kw(["team", "success", "roadmap", "metrics", "growth", "challenges", "onboarding"]),
-        "Ask 1–2 thoughtful questions about how success is measured in the first 90 days, team workflows, or key technical challenges ahead.",
-    )
-
+    tech_pool.extend(role_tech)
+    behavioral_pool = BEHAVIORAL_BANK
     body_slots = max(1, target - 2)  # reserve intro + closing
     if config.focus == "project_deep_dive":
         n_proj = min(len(resume_items), max(2, body_slots - 1))
@@ -458,22 +478,6 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile, live: bo
     for question in ROLE_TECH_BANKS["fullstack"]:
         if not any(item.text == question[0] for item in items):
             append_q("technical", question, 1)
-
-    # Final closing question
-    idx = len(items) + 1
-    items.append(
-        QuestionPlanItem(
-            id=f"q{idx}",
-            order=idx,
-            category="closing",
-            text=closing_item[0],
-            source_evidence=closing_item[1],
-            max_followups=0,
-            expected_keywords=closing_item[2],
-            ideal_answer_hint=closing_item[3],
-        )
-    )
-    return items[:target], bank_key
 
 
 async def create_question_plan(

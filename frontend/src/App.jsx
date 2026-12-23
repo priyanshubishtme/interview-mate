@@ -92,7 +92,7 @@ function Studio({ signedIn, onAccountChange }) {
   const [activeReport, setActiveReport] = useState(() => loadReports()[0] || null);
 
   React.useEffect(() => {
-    if (signedIn) history.replaceState(null, '', '?view=profile');
+    if (signedIn && getInitialRoute() !== 'tests') history.replaceState(null, '', '?view=profile');
   }, [signedIn]);
   React.useEffect(() => {
     const restore = () => {
@@ -112,7 +112,7 @@ function Studio({ signedIn, onAccountChange }) {
     return () => window.removeEventListener('popstate', restore);
   }, [route]);
 
-  const navigate = (nextRoute, sectionId = null) => {
+  const navigate = (nextRoute, sectionId = null, topic = '') => {
     if (nextRoute !== 'interview' && nextRoute !== 'check' && liveMediaStream) {
       liveMediaStream.getTracks().forEach((t) => t.stop());
       setLiveMediaStream(null);
@@ -127,6 +127,7 @@ function Studio({ signedIn, onAccountChange }) {
       const url = new URL(location.pathname, location.origin);
       if (nextRoute !== 'landing') url.searchParams.set('view', nextRoute);
       if (sectionId) url.searchParams.set('page', sectionId);
+      if (nextRoute === 'tests' && topic) url.searchParams.set('topic', topic);
       if (url.href !== location.href) history.pushState({ studio: true }, '', url);
     }
     setSection(sectionId);

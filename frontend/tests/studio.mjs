@@ -2,9 +2,10 @@ import { createServer } from 'vite';
 import React from 'react';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import assert from 'node:assert/strict';
-import { createPhoneMonitor } from '../src/lib/vision.js';
+import { createPhoneMonitor, createPresenceMonitor } from '../src/lib/vision.js';
 import { makeWorkbook } from '../src/lib/workbook.js';
-import { drills } from '../src/lib/aptitude.js';
+import { drills, formulas } from '../src/lib/aptitude.js';
+assert.equal(formulas.length, 77);
 const monitor = createPhoneMonitor();
 const sample = (score = 0.8, categoryName = 'cell phone') =>
   monitor([{ categories: [{ categoryName, score }] }]);
@@ -13,6 +14,18 @@ assert.equal(sample(0.5), false);
 assert.deepEqual([sample(), sample(), sample(), sample()], [false, false, true, false]);
 for (let i = 0; i < 3; i++) monitor([]);
 assert.deepEqual([sample(), sample(), sample()], [false, false, true]);
+const presence = createPresenceMonitor();
+let clock = 0;
+const frames = (n, faceCount, lipGap, mic=0.5, listening=true) =>
+  Array.from({ length: n }, () => presence({faceCount,lipGap},mic,listening,clock+=450));
+assert(!frames(3,2).some(x=>x.multipleFaces));
+clock+=2000;
+assert.deepEqual(frames(5,2).map(x=>x.multipleFaces),[false,false,false,true,false]);
+assert(!frames(6,1,0.01,0.5,false).some(x=>x.audioMismatch));
+assert(!frames(6,1,0.09).some(x=>x.audioMismatch));
+assert(!frames(6,1,undefined).some(x=>x.checkSound));
+assert.deepEqual(frames(6,1,0.01).map(x=>x.audioMismatch),[false,false,false,false,true,false]);
+assert(!frames(6,0,undefined,0).some(x=>x.audioMismatch));
 const pdf = makeWorkbook(
   'test',
   drills.map(([, q, c, k, w]) => [q, w, c]),

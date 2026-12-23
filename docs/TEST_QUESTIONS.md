@@ -6,7 +6,7 @@ In **Question prep**, choose a role, level, focus and count. Optionally choose a
 
 In **Interview setup**, choose the role, format, voice and resume. The five plans allow 5, 10, 20, 30 or 40 minutes for 4, 6, 9, 12 or 15 planned main questions respectively. Choose a balanced mix, project deep dive, technical depth, behavioral STAR, HR or communication. Switch follow-ups off for a fixed sequence. With them enabled, an eligible question can receive one follow-up. The countdown can end the session before the plan is complete.
 
-Check the extracted profile before proceeding. During device setup the app prepares the live plan using `POST /api/interview/start`. The plan is generated separately from your study sheet. Some topics or prompts may overlap. Bank-only mode uses the built-in questions. Optional providers can generate questions, with built-in questions available as a fallback.
+Check the extracted profile before proceeding. During device setup the app prepares the live plan using `POST /api/interview/start`. The plan is generated separately from your study sheet. The built-in live round uses applied cases and separates company prompts from the study set. The same skills can recur. Independently generated provider prompts and manually edited questions may overlap. Bank-only mode uses the built-in questions. Optional providers can generate questions, with built-in questions available as a fallback.
 
 ## 2. Sample prompts by role
 

@@ -1,6 +1,8 @@
 """Original drills based on candidate accounts linked in the study guide."""
 import re
 
+from app.services.live_bank import CASES
+
 BANKS = {
     "TCS": [
         ("How would you find the second highest distinct salary in SQL, including ties?",
@@ -383,6 +385,8 @@ def tailor(items, config, resume, live=False, generated=False):
         offset = (int(live) + ["junior", "mid", "senior"].index(config.difficulty)) % len(pool)
         return pool[offset:] + pool[:offset]
 
+    # Reserve different exercises for the study sheet and the live session.
+    people_focus = config.focus in ("hr", "communication")
     # Preserve the opening and closing, even for short interviews.
     slots = list(range(1, len(items) - 1))
     jd = " ".join(config.job_description.split())
@@ -395,20 +399,39 @@ def tailor(items, config, resume, live=False, generated=False):
         if not skill and not resume.projects and resume.skills:
             subject = resume.skills[0]
         item.category = "resume_project"
-        item.text = f"How does {subject} prepare you for this requirement, “{requirement}”? Give one example and explain your contribution."
+        item.text = f"The job asks for “{requirement}”. Give an example from {subject} and explain your contribution."
         item.expected_keywords = ([skill] if skill else []) + ["built", "because", "result", "test"]
         item.ideal_answer_hint = "Connect one requirement to a real task. Describe your decision, why you made it and how you checked the result."
         item.source_evidence = "Job description and resume"
-    if config.skill and config.company and len(slots) == 1:
-        # Short interviews can have just one slot after the job-specific prompt.
-        # Preserve a company exercise and ask for the selected skill in its solution.
-        selected = items[slots[0]]
-    else:
-        selected = None
-    if config.skill and slots and not selected:
+        item.max_followups = 1
+        if live:
+            item.text = f"The role asks for “{requirement}”. How would you use {subject} to deliver a first result, and what would you check?"
+            item.expected_keywords = ([skill] if skill else []) + ["plan", "test", "result", "feedback"]
+            item.ideal_answer_hint = "Use a specific prior example to propose a first step and a measurable check."
+        # A four-question round may leave only a single slot for both skill and company.
+        if people_focus:
+            item.source_evidence = config.focus
+            if config.focus == "hr":
+                item.text = (f"The role asks for “{requirement}”. What feedback about {subject} helped you grow?" if live
+                             else f"Which part of “{requirement}” motivates you, and how does {subject} relate?")
+                item.expected_keywords = ["feedback", "change", "result"] if live else ["motivation", "experience", "role"]
+                item.ideal_answer_hint = ("Give the feedback, the change you made and the result." if live
+                                          else "Link one requirement to a real example and your motivation.")
+            else:
+                audience = "a customer who is concerned about delivery" if live else "a new teammate"
+                item.text = f"Explain “{requirement}” to {audience}. Use {subject} as an example."
+                item.expected_keywords = ["goal", "example", "impact", "next"]
+                item.ideal_answer_hint = "Use plain language, explain the impact and propose one next step."
+    combine_skill_with_job = config.skill and config.company and len(slots) == 1
+    if live and config.skill and slots and not combine_skill_with_job:
+        # Keep one concrete skill exercise alongside the case study.
+        place(slots.pop(0), (f"Suppose {CASES[config.skill]}. Which {config.skill} tools would you use to reproduce the problem?",
+              "Name one relevant tool, the input you would use and the evidence you would collect.",
+              f"{config.skill.lower()} reproduce input test"), config.skill, "technical")
+    if not live and config.skill and slots and not combine_skill_with_job:
         for row in sequence(config.skill)[:max(1, len(slots) // 3)]:
             place(slots.pop(0), row, config.skill, "technical")
-    if config.focus in ("hr", "communication") and not selected:
+    if people_focus and not combine_skill_with_job and not live:
         for row in sequence(config.focus)[:max(1, len(slots) - int(bool(config.company)))]:
             if slots:
                 place(slots.pop(0), row, config.focus, "behavioral")
@@ -416,31 +439,46 @@ def tailor(items, config, resume, live=False, generated=False):
         bank = BANKS[config.company]
         context = (jd + " " + resume.raw_text).lower()
         def rank(row):
-            behavioral = row[0].startswith(("What would", "Tell me"))
-            priority = int(config.focus == ("behavioral" if behavioral else "technical"))
+            behavioral = row[0].startswith(("What would", "Tell me", "Describe"))
+            priority = int((behavioral and people_focus) or config.focus == ("behavioral" if behavioral else "technical"))
             return -10 * priority - sum(
             word in context for word in re.findall(r"sql|java|python|array|team|project|payment", row[0].lower()))
-        ranked = sorted(bank, key=rank)
-        if live:
-            offset = min(max(1, len(slots)-1), len(ranked)//2)
-            ranked = ranked[offset:] + ranked[:offset]
-        for pos, (question, hint, keywords) in zip(slots[-min(len(bank), max(1, len(slots)-1)):], ranked):
+        ranked = sorted(bank, key=rank)[int(live)::2]
+        take = min(len(ranked), 1 if people_focus else max(1, len(slots) // 2))
+        for pos, (question, hint, keywords) in zip(slots[-take:], ranked):
             item = items[pos]
-            item.category = "behavioral" if question.startswith(("What would", "Tell me")) else "technical"
+            item.category = "behavioral" if question.startswith(("What would", "Tell me", "Describe")) else "technical"
             item.text = question
             item.source_evidence = f"{config.company} practice bank • original exercise"
             item.expected_keywords = keywords
             item.ideal_answer_hint = hint
             item.max_followups = 1
-    if selected:
-        selected.text += f" Include a {config.skill} example in your reasoning."
-        selected.expected_keywords = [config.skill.lower(), *selected.expected_keywords]
-        selected.ideal_answer_hint += f" Show how {config.skill} applies."
+    if combine_skill_with_job:
+        # The job question is a better fit for the skill than an unrelated company problem.
+        job_question = items[1]
+        if config.skill.lower() not in job_question.text.lower():
+            job_question.text += f" Use an example involving {config.skill}."
+        if config.skill.lower() not in [word.lower() for word in job_question.expected_keywords]:
+            job_question.expected_keywords.append(config.skill.lower())
+        job_question.ideal_answer_hint += f" Explain where {config.skill} fits."
     if live and not generated:
         items[0].text = f"What made you apply for this {config.role} position, and which project shows your fit?"
         items[0].expected_keywords = ["project", "built", "role", "because", *resume.skills[:2]]
         items[0].ideal_answer_hint = "Connect a responsibility in the role to a project. Explain your contribution and the outcome."
         items[-1].text = "Before we wrap up, what would you like to know about the team or its goals?"
+    if people_focus and not any(q.source_evidence == config.focus for q in items[1:-1]):
+        intro = items[0]
+        intro.source_evidence = config.focus
+        if config.focus == "hr":
+            intro.text = (f"What would make your first month as a {config.role} successful?" if live
+                          else f"What draws you to this {config.role} position?")
+            intro.expected_keywords = ["goal", "team", "learn", "role"]
+            intro.ideal_answer_hint = "Name a concrete goal and connect it to the team's needs."
+        else:
+            audience = "a customer" if live else "a new teammate"
+            intro.text = f"Introduce yourself as a {config.role} to {audience} in two sentences."
+            intro.expected_keywords = ["role", "help", "example", "team"]
+            intro.ideal_answer_hint = "Say what you do and give one example suited to the listener."
     for item in items:
         if not config.followups:
             item.max_followups = 0

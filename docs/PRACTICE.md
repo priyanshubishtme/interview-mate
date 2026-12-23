@@ -29,6 +29,8 @@ Open **Companies** and choose a company and topic. The bank includes 124 origina
 
 Practice, Question list and Cheat sheet have distinct URLs. Download a filtered PDF from Question list. Search the 77 reference cards on Cheat sheet to review a rule before trying another example.
 
+Some publishers restrict access. Search **TCS** or **Infosys** in the PDF library for an original downloadable workbook, or try [community TCS exercises](https://github.com/divyansh1502/Aptitude/blob/main/05-company-wise/tcs-nqt/previous-questions.md) and the [HackWithInfy sample and community Java solution](https://github.com/itsmeheisenberg/HackWithInfy). Check your reasoning before reading a solution.
+
 ## Coding and language practice
 
 Open **Tests → Coding** to practise with 22 JavaScript challenges. Run examples while you work and submit to see the test results. For a particular problem, select it from the assessment library and add it to a draft. Older Code Trial bookmarks at `?view=questions&page=trial` still open the single-problem workspace.

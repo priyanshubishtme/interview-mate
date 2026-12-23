@@ -249,15 +249,38 @@ class InterviewMateApiTests(unittest.TestCase):
                 resume = ResumeProfile()
                 plans = []
                 for live in (False, True):
-                    items, _ = _fallback_questions(settings, resume)
+                    items, _ = _fallback_questions(settings, resume, live=live)
                     plans.append([q.model_dump() for q in tailor(items, settings, resume, live)])
-                self.assertNotEqual(plans[0][1]["text"], plans[1][1]["text"])
+                self.assertTrue({q["text"] for q in plans[0]}.isdisjoint(q["text"] for q in plans[1]))
                 for plan in plans:
                     self.assertEqual(len(set(q["text"] for q in plan)), count)
                     self.assertTrue(all(q["max_followups"] == 0 for q in plan))
                     self.assertEqual(plan[1]["source_evidence"], "Python")
                     if focus in ("hr", "communication"):
                         self.assertIn(focus, [q["source_evidence"] for q in plan])
+
+    def test_study_sheet_and_live_questions_are_distinct(self):
+        for minutes, count in [(5, 4), (10, 6), (20, 9), (30, 12), (40, 15)]:
+            for focus in ("balanced", "hr", "communication"):
+                config = {"role": "Full-Stack Engineer", "focus": focus, "length_minutes": minutes}
+                if focus != "balanced":
+                    config.update(company="TCS", skill="Python", job_description="Develop Python APIs")
+                payload = {"config": config, "resume": {
+                    "raw_text": "Built reports in Python and SQL. Developed a Python service to automate customer onboarding.",
+                    "skills": ["Python", "SQL"]}}
+                plans = []
+                for endpoint in ("preview", "start"):
+                    response = self.client.post("/api/interview/" + endpoint, json=payload,
+                                                headers={"X-Practice-Mode": "bank"})
+                    self.assertEqual(response.status_code, 200, response.text)
+                    questions = response.json()["questions"]
+                    self.assertEqual([q["order"] for q in questions], list(range(1, count + 1)))
+                    if focus != "balanced":
+                        self.assertTrue(any("TCS" in q["source_evidence"] for q in questions))
+                        self.assertTrue(any(focus == q["source_evidence"] for q in questions))
+                        self.assertIn("Python", questions[1]["text"])
+                    plans.append({q["text"] for q in questions})
+                self.assertTrue(plans[0].isdisjoint(plans[1]), plans[0] & plans[1])
 
     def test_keyword_lists_and_language_boundaries(self):
         from app.services.scorer import _keyword_matched

@@ -38,7 +38,11 @@ function selectQuestions(track, eligible, count) {
 }
 export default function TestsPage({ section, onNavigate }) {
   const [track, title, amount, duration] = tracks.find((r) => r[0] === section) || tracks[0];
-  const [topic, setTopic] = useState('');
+  const bank = Object.values(items).filter((q) => track === 'mixed' || q.type === title);
+  const [topic, setTopic] = useState(() => {
+    const requestedTopic = new URLSearchParams(window.location.search).get('topic');
+    return track !== 'mixed' && bank.some((q) => q.skill === requestedTopic) ? requestedTopic : '';
+  });
   const [count, setCount] = useState(amount);
   const [minutes, setMinutes] = useState(duration);
   const [assistant, setAssistant] = useState(false);
@@ -55,7 +59,6 @@ export default function TestsPage({ section, onNavigate }) {
   const saved = readSaved(key);
   const attemptKey = accountKey('assessment-attempt-' + (saved?.id || 'private'));
   const attempt = readSaved(attemptKey);
-  const bank = Object.values(items).filter((q) => track === 'mixed' || q.type === title);
   const eligible = bank.filter((q) => !topic || q.skill === topic);
   const limit = Math.min(track === 'coding' ? 6 : 25, eligible.length);
   const size = Math.min(count, limit);

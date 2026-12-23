@@ -128,16 +128,18 @@ export default function SetupPage({
   const [pasteMode, setPasteMode] = useState(false);
   const [pasteText, setPasteText] = useState(saved.current?.resume?.raw_text || '');
   const [parsing, setParsing] = useState(false);
+  const [failedUpload, setFailedUpload] = useState(Boolean(saved.current?.failedUpload));
   const [parseError, setParseError] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const [previewingVoice, setPreviewingVoice] = useState(false);
 
   const pendingText = pasteText.trim() !== (resume.raw_text || '').trim();
-  const hasValidResume = !pendingText && resume.char_count >= 80;
+  const hasValidResume = !failedUpload && !pendingText && resume.char_count >= 80;
   const atsScore = hasValidResume
     ? checkResume(resume.raw_text, jobDescription, saved.current?.atsTerms)?.score
     : null;
-  const canStartCheck = Boolean(role.trim()) && !pendingText && (!resumeOnly || hasValidResume);
+  const canStartCheck =
+    Boolean(role.trim()) && !failedUpload && !pendingText && (!resumeOnly || hasValidResume);
   const memoryPayload = getCoachingMemoryPayload();
   const weakMemTags = getTopWeakKeywords(loadProfile(), 4);
   const myKeyProviders = getActiveUserKeyProviders();
@@ -162,7 +164,12 @@ export default function SetupPage({
   }, [onStatusChange]);
 
   useEffect(() => {
-    saveSetupDraft({ config: currentConfig, resume, atsTerms: saved.current?.atsTerms });
+    saveSetupDraft({
+      config: currentConfig,
+      resume,
+      failedUpload,
+      atsTerms: saved.current?.atsTerms,
+    });
   }, [
     role,
     company,
@@ -175,6 +182,7 @@ export default function SetupPage({
     persona,
     voice,
     resumeOnly,
+    failedUpload,
     resume,
   ]);
 
@@ -185,15 +193,17 @@ export default function SetupPage({
   };
 
   const handleFile = async (file) => {
-    if (!file) return;
+    if (!file || parsing) return;
     setParseError('');
     setParsing(true);
     try {
       const profile = await parseResumeFile(file);
+      setFailedUpload(false);
       setResume(profile);
       setPasteText(profile.raw_text || '');
       setPasteMode(false);
     } catch (err) {
+      setFailedUpload(true);
       setParseError(err.message || 'Could not parse file. Try pasting your full resume instead.');
     } finally {
       setParsing(false);
@@ -212,6 +222,7 @@ export default function SetupPage({
     setParsing(true);
     try {
       const profile = await parseResumeText(content);
+      setFailedUpload(false);
       setResume(profile);
       setPasteText(profile.raw_text || '');
     } catch (err) {
@@ -625,12 +636,47 @@ export default function SetupPage({
                     setPasteText(SAMPLE_RESUME);
                     handleParsePaste(SAMPLE_RESUME);
                   }}
+                  disabled={parsing}
                   className="qt-btn-secondary min-h-[40px] border-[var(--data-secondary)]/40 text-[var(--data-secondary)]"
                 >
                   Use Sample Resume
                 </button>
               </div>
 
+              {failedUpload && (
+                <div className="rounded-xl bg-amber-400/10 p-4 text-sm text-amber-100">
+                  <p>Upload failed. Choose another file or paste your resume to continue.</p>
+                  {resume.raw_text && (
+                    <button
+                      type="button"
+                      className="qt-btn-secondary mt-3"
+                      disabled={parsing}
+                      onClick={() => {
+                        setFailedUpload(false);
+                        setParseError('');
+                        setPasteText(resume.raw_text);
+                      }}
+                    >
+                      Keep previous resume ·{' '}
+                      {resume.filename || resume.candidate_name || 'Pasted text'}
+                    </button>
+                  )}
+                  {!resume.raw_text && !resumeOnly && (
+                    <button
+                      type="button"
+                      className="qt-btn-secondary mt-3"
+                      disabled={parsing}
+                      onClick={() => {
+                        setFailedUpload(false);
+                        setParseError('');
+                        setPasteText('');
+                      }}
+                    >
+                      Continue without a resume
+                    </button>
+                  )}
+                </div>
+              )}
               {!pasteMode ? (
                 <div
                   role="button"
@@ -660,7 +706,11 @@ export default function SetupPage({
                     type="file"
                     accept=".pdf,.docx,.txt"
                     className="hidden"
-                    onChange={(e) => handleFile(e.target.files?.[0])}
+                    disabled={parsing}
+                    onChange={(e) => {
+                      handleFile(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
                   />
                   {parsing ? (
                     <Loader2 size={26} className="animate-spin text-[var(--interactive)]" />
@@ -694,7 +744,7 @@ export default function SetupPage({
                     <button
                       type="button"
                       onClick={() => handleParsePaste()}
-                      disabled={parsing || !pendingText}
+                      disabled={parsing || (!pendingText && !failedUpload)}
                       className="qt-btn-primary"
                     >
                       {parsing && <Loader2 size={15} className="animate-spin" />}

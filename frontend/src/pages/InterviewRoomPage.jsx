@@ -33,6 +33,7 @@ import { formatBytes, saveSessionRecord } from '../lib/vault';
 import {
   loadPhoneDetector,
   createPhoneMonitor,
+  createPresenceMonitor,
   analyzeFrame,
   createVisionTurnAggregator,
   loadVisionModels,
@@ -1045,10 +1046,8 @@ export default function InterviewRoomPage({
       }, 600);
       compositorRef.current.visionBootTimer = visionBootTimer;
 
-      let lastFrame = -1,
-        lastSampleTime = 0;
-      let multiple = 0,
-        unexpectedAudio = 0;
+      let lastFrame = -1;
+      const observePresence = createPresenceMonitor();
       visionTimer = setInterval(() => {
         if (
           cancelled ||
@@ -1070,11 +1069,6 @@ export default function InterviewRoomPage({
         )
           return;
         lastFrame = video.currentTime;
-        if (Date.now() - lastSampleTime > 1400) {
-          multiple = 0;
-          unexpectedAudio = 0;
-          noFaceSinceRef.current = null;
-        }
         const sample = analyzeFrame(
           videoRef.current,
           modelsRef.current,
@@ -1083,26 +1077,18 @@ export default function InterviewRoomPage({
         );
         if (!sample || finishingRef.current) return;
         if (sample.faceCount === undefined) return;
-        lastSampleTime = Date.now();
         checks.current.faceSamples++;
-        const checkSound =
+        const listening =
           phaseRef.current === 'listening' &&
           streamRef.current
             .getAudioTracks()
-            .some((t) => t.readyState === 'live' && t.enabled && !t.muted) &&
-          (sample.faceCount === 0 || (sample.faceCount === 1 && Number.isFinite(sample.lipGap)));
-        if (checkSound) checks.current.audioVisualSamples++;
-        multiple = sample.faceCount > 1 ? multiple + 1 : 0;
-        if (multiple === 4)
+            .some((t) => t.readyState === 'live' && t.enabled && !t.muted);
+        const observation = observePresence(sample, micLevelRef.current, listening, Date.now());
+        if (observation.gap) noFaceSinceRef.current = null;
+        if (observation.checkSound) checks.current.audioVisualSamples++;
+        if (observation.multipleFaces)
           logIntegrity('multiple_faces', 'Multiple faces in view. Please check your surroundings.');
-        // This is an audio/visual mismatch, never proof of a second speaker.
-        unexpectedAudio =
-          checkSound &&
-          micLevelRef.current > 0.22 &&
-          (sample.faceCount === 0 || sample.lipGap < 0.025)
-            ? unexpectedAudio + 1
-            : 0;
-        if (unexpectedAudio === 5)
+        if (observation.audioMismatch)
           logIntegrity(
             'audio_without_mouth_motion',
             'Sustained audio with no visible speech. Check background noise and camera framing.',

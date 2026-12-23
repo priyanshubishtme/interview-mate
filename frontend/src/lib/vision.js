@@ -1,6 +1,6 @@
 /**
  * 100% local in-browser face, gaze, framing & posture tracking via @mediapipe/tasks-vision.
- * No video frame is ever uploaded or stored.
+ * Analysis stays on device. The optional local session recording is handled separately.
  */
 
 let faceLandmarkerPromise = null;
@@ -332,5 +332,29 @@ export function createPhoneMonitor() {
     if (++consecutive < 3 || flagged) return false;
     flagged = true;
     return true;
+  };
+}
+
+// This counts consecutive observations, without identifying speakers or inferring intent.
+export function createPresenceMonitor() {
+  let multiple = 0;
+  let unexpectedAudio = 0;
+  let previousTime = null;
+  return (sample, micLevel, listening, now) => {
+    const gap = previousTime === null || now - previousTime > 1400;
+    if (gap) {
+      multiple = 0;
+      unexpectedAudio = 0;
+    }
+    previousTime = now;
+    const checkSound =
+      listening &&
+      (sample.faceCount === 0 || (sample.faceCount === 1 && Number.isFinite(sample.lipGap)));
+    multiple = sample.faceCount > 1 ? multiple + 1 : 0;
+    unexpectedAudio =
+      checkSound && micLevel > 0.22 && (sample.faceCount === 0 || sample.lipGap < 0.025)
+        ? unexpectedAudio + 1
+        : 0;
+    return { gap, checkSound, multipleFaces: multiple === 4, audioMismatch: unexpectedAudio === 5 };
   };
 }

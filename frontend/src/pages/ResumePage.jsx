@@ -200,6 +200,7 @@ export default function ResumePage({ section, onNavigate, report }) {
         ...draft,
         config: { ...draft.config, role, job_description: job },
         resume,
+        failedUpload: false,
         atsTerms: extra,
       };
       setDraft(next);
