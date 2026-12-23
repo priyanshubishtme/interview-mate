@@ -1,3 +1,4 @@
+import { RolePicker, BankPicker } from '../components/InterviewTarget';
 import { accountKey } from '../lib/account';
 import { printSheet } from '../lib/printSheet';
 import Guide from '../components/Guide';
@@ -31,16 +32,6 @@ import {
 import { getCoachingMemoryPayload } from '../lib/profile';
 import { createSpeaker, unlockAudio } from '../lib/speech';
 import { downloadJson, loadSetupDraft, saveSetupDraft } from '../lib/storage';
-
-const ROLE_PRESETS = [
-  'Frontend Developer',
-  'Python Backend Developer',
-  'Full-Stack Engineer',
-  'Data Analyst',
-  'ML Intern',
-  'DevOps Engineer',
-  'Product Manager',
-];
 
 const SAMPLE_RESUME = `Aarav Sharma
 Skills: Python, FastAPI, React, PostgreSQL, Redis, Docker, REST API, Git, Pytest
@@ -124,6 +115,7 @@ export default function QuestionsPage({
   const [difficulty, setDifficulty] = useState(draft.current?.config?.difficulty || 'mid');
   const [lengthMinutes, setLengthMinutes] = useState(draft.current?.config?.length_minutes || 10);
   const [focus, setFocus] = useState(draft.current?.config?.focus || 'balanced');
+  const [skill, setSkill] = useState(draft.current?.config?.skill || '');
   const [company, setCompany] = useState(draft.current?.config?.company || '');
   const [jobDescription, setJobDescription] = useState(
     draft.current?.config?.job_description || '',
@@ -174,41 +166,6 @@ export default function QuestionsPage({
     onStatusChange?.('ready');
   }, [onStatusChange]);
 
-  async function openResumeCheck() {
-    const content = pasteText.trim();
-    if (content && content.length < 80) {
-      setError('Add at least 80 characters of resume text before checking your score.');
-      return;
-    }
-    setBusy(true);
-    setBusyStage('Reading resume…');
-    try {
-      const parsed =
-        content && content !== resume.raw_text
-          ? await parseResumeText(content)
-          : content
-            ? resume
-            : undefined;
-      if (!mounted.current) return;
-      const config = {
-        ...draft.current?.config,
-        role,
-        job_description: jobDescription,
-        company,
-        difficulty,
-        focus,
-        voice,
-        length_minutes: lengthMinutes,
-      };
-      if (!saveSetupDraft({ ...draft.current, config, resume: parsed }))
-        throw Error('Could not save your resume. Check browser storage.');
-      onNavigate('resume');
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
   const runGenerate = async (profileOverride = null) => {
     const targetResume = profileOverride || resume;
     if (!targetResume || targetResume.char_count < 80) {
@@ -224,6 +181,7 @@ export default function QuestionsPage({
       const config = {
         role: role.trim() || 'Full-Stack Engineer',
         company,
+        skill,
         job_description: jobDescription.trim(),
         length_minutes: Number(lengthMinutes),
         difficulty,
@@ -231,6 +189,7 @@ export default function QuestionsPage({
         persona: /Andrew|Guy|Ryan/i.test(voice) ? 'male' : 'female',
         voice,
         resume_only: true,
+        followups: draft.current?.config?.followups ?? true,
         coaching_memory: getCoachingMemoryPayload(),
       };
       const res = await apiPreviewQuestions(config, targetResume);
@@ -244,6 +203,7 @@ export default function QuestionsPage({
       setSaved({
         role: config.role,
         company,
+        skill,
         difficulty,
         focus,
         candidate: targetResume.candidate_name,
@@ -271,7 +231,9 @@ export default function QuestionsPage({
       if (!mounted.current) return;
       setResume(parsed);
       setPasteText(parsed.raw_text || '');
-      await runGenerate(parsed);
+      setInputMode('paste');
+      setBusy(false);
+      setBusyStage('');
     } catch (err) {
       setError(err.message || 'Could not parse that file. Try pasting your resume text instead.');
       setBusy(false);
@@ -404,58 +366,45 @@ export default function QuestionsPage({
     <main className="qt-page px-5 pb-12 pt-6">
       <div className="film-grain pointer-events-none fixed inset-0" />
       <div className="relative z-10 mx-auto max-w-6xl">
-        <h1 className="qt-display mb-6">
-          {tab === 'Resume & job' ? (sheet ? 'Your question sheet' : 'Question prep') : tab}
-        </h1>
-        <nav
-          aria-label="Practice type"
-          className="flex flex-wrap gap-1 mb-5 rounded-xl bg-white/5 p-1 w-fit"
-        >
-          {['Resume & job', 'Companies', 'Aptitude'].map((name) => (
-            <button
-              key={name}
+        <header className="workspace-heading">
+          <div>
+            <p className="eyebrow">Question prep</p>
+            <h1 className="qt-display">
+              {sheet
+                ? 'Your question sheet'
+                : {
+                    'companies-speaking': 'Speaking guide',
+                    'companies-resources': 'Sample papers & resources',
+                    'aptitude-list': 'Question list',
+                    'aptitude-cheat': 'Cheat sheet',
+                    companies: 'Company questions',
+                    aptitude: 'Aptitude practice',
+                  }[section] || tab}
+            </h1>
+          </div>
+          <label className="qt-caption">
+            Practice area
+            <select
+              aria-label="Practice area"
+              className="qt-input mt-1"
               disabled={busy}
-              aria-pressed={tab === name && !sheet}
-              className="rounded-lg px-2 py-3 text-xs sm:px-4 sm:text-sm aria-pressed:bg-[#e1f534] aria-pressed:text-black"
-              onClick={() => {
+              value={section || 'resume'}
+              onChange={(e) => {
                 speaker.current?.stop();
-                onPage(
-                  name === 'Code Trial'
-                    ? 'trial'
-                    : name === 'Resume & job'
-                      ? 'resume'
-                      : name.toLowerCase(),
-                );
+                onPage(e.target.value);
               }}
             >
-              {name === 'Code Trial' ? 'Solo coding' : name}
-            </button>
-          ))}
-          {saved && (
-            <button
-              className="rounded-lg px-2 py-3 text-xs sm:text-sm aria-pressed:bg-[#e1f534] aria-pressed:text-black"
-              disabled={busy}
-              aria-pressed={sheet}
-              onClick={() => onPage('sheet')}
-            >
-              My sheet
-            </button>
-          )}
-        </nav>
-        {tab === 'Resume & job' && (
-          <button className="qt-btn-secondary mb-4" disabled={busy} onClick={openResumeCheck}>
-            Resume &amp; ATS →
-          </button>
-        )}
-        {['trial'].includes(section) && (
-          <button
-            className="qt-btn-primary mb-4 mr-3"
-            onClick={() => onNavigate('tests', section === 'trial' ? 'coding' : 'aptitude')}
-          >
-            Take a timed test →
-          </button>
-        )}
-
+              <option value="resume">Resume &amp; job</option>
+              {saved && <option value="sheet">My question sheet</option>}
+              <option value="companies">Company questions</option>
+              <option value="companies-resources">PDF library</option>
+              <option value="companies-speaking">Speaking guide</option>
+              <option value="aptitude">Aptitude practice</option>
+              <option value="aptitude-list">Question list</option>
+              <option value="aptitude-cheat">Cheat sheet</option>
+            </select>
+          </label>
+        </header>
         {tab === 'Code Trial' && <Trial key={section} section={section} onPage={onPage} />}
         <div hidden={tab !== 'Companies'}>
           {tab === 'Companies' && <Guide section={section} onPage={onPage} />}
@@ -487,43 +436,7 @@ export default function QuestionsPage({
                 </div>
                 <div className="space-y-5">
                   <div>
-                    <label htmlFor="prep-role" className="qt-caption block">
-                      Target job role
-                    </label>
-                    <input
-                      id="prep-role"
-                      type="text"
-                      list="prep-role-list"
-                      value={role}
-                      onChange={(e) => setRole(e.target.value)}
-                      className="qt-input mt-1.5"
-                      placeholder="e.g. Frontend Developer"
-                    />
-                    <datalist id="prep-role-list">
-                      {ROLE_PRESETS.map((preset) => (
-                        <option key={preset} value={preset} />
-                      ))}
-                    </datalist>
-                    <div
-                      className="mt-2.5 flex flex-wrap gap-1.5"
-                      role="group"
-                      aria-label="Role presets"
-                    >
-                      {ROLE_PRESETS.map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setRole(preset)}
-                          className={`rounded-md border px-2 py-1 text-[0.75rem] transition ${
-                            role === preset
-                              ? 'border-[var(--interactive)] bg-[var(--interactive)]/10 text-white'
-                              : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-white'
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      ))}
-                    </div>
+                    <RolePicker {...{ role, setRole }} />
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3.5">
                     <div>
@@ -572,6 +485,8 @@ export default function QuestionsPage({
                         <option value="project_deep_dive">Projects</option>
                         <option value="technical">Technical</option>
                         <option value="behavioral">Behavioral</option>
+                        <option value="hr">HR interview</option>
+                        <option value="communication">Communication</option>
                       </select>
                     </div>
                     <div>
@@ -593,30 +508,7 @@ export default function QuestionsPage({
                       </select>
                     </div>
                   </div>
-                  <fieldset className="mb-5">
-                    <legend className="qt-caption mb-2">Practice bank</legend>
-                    <div className="flex flex-wrap gap-2">
-                      {['', 'TCS', 'Cognizant', 'Infosys', 'Accenture', 'Amazon', 'Microsoft'].map(
-                        (c) => (
-                          <button
-                            key={c}
-                            type="button"
-                            aria-pressed={company === c}
-                            className={company === c ? 'qt-btn-primary' : 'qt-btn-secondary'}
-                            onClick={() => setCompany(c)}
-                          >
-                            {c || 'General'}
-                          </button>
-                        ),
-                      )}
-                    </div>
-                    {company && (
-                      <p className="qt-caption mt-2">
-                        Includes original {company} drills alongside your resume questions. See
-                        Companies for practice resources.
-                      </p>
-                    )}
-                  </fieldset>
+                  <BankPicker {...{ company, setCompany, skill, setSkill }} />
                 </div>
                 <div className="space-y-5">
                   <div>
@@ -659,6 +551,11 @@ export default function QuestionsPage({
                       <div
                         role="button"
                         tabIndex={0}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          handleFile(e.dataTransfer.files?.[0]);
+                        }}
                         onClick={() => fileInputRef.current?.click()}
                         onKeyDown={(e) =>
                           (e.key === 'Enter' || e.key === ' ') && fileInputRef.current?.click()
@@ -708,7 +605,7 @@ export default function QuestionsPage({
                 )}
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || (inputMode === 'file' && !resume.raw_text)}
                   onClick={() => (inputMode === 'paste' ? handleParseAndGenerate() : runGenerate())}
                   className="qt-btn-primary w-full"
                 >
@@ -844,6 +741,8 @@ export default function QuestionsPage({
                               <option value="resume_project">Resume project</option>
                               <option value="technical">Technical</option>
                               <option value="behavioral">Behavioral</option>
+                              <option value="hr">HR interview</option>
+                              <option value="communication">Communication</option>
                               <option value="closing">Closing</option>
                             </select>
                             <input

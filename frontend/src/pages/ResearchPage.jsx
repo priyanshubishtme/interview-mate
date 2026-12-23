@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
-  Clock,
+  ShieldCheck,
   ExternalLink,
   KeyRound,
   CheckCircle2,
@@ -25,7 +24,6 @@ const RESEARCH_ARTICLES = [
     id: 'mach-2013',
     num: '01',
     tag: 'Automated Coaching',
-    readTime: '2 min read',
     authors: 'Hoque, M. E. et al. (2013) · MIT Media Lab',
     title: 'MACH: My Automated Conversation coacH',
     venue: 'ACM UbiComp 2013',
@@ -47,7 +45,6 @@ const RESEARCH_ARTICLES = [
     id: 'roediger-2006',
     num: '02',
     tag: 'Retrieval Practice',
-    readTime: '2 min read',
     authors: 'Roediger, H. L., & Karpicke, J. D. (2006)',
     title: 'Test-Enhanced Learning: Taking Memory Tests Improves Long-Term Retention',
     venue: 'Psychological Science, 17(3), 249–255',
@@ -69,7 +66,6 @@ const RESEARCH_ARTICLES = [
     id: 'ericsson-1993',
     num: '03',
     tag: 'Deliberate Practice',
-    readTime: '2 min read',
     authors: 'Ericsson, K. A., Krampe, R. T., & Tesch-Römer, C. (1993)',
     title: 'The Role of Deliberate Practice in the Acquisition of Expert Performance',
     venue: 'Psychological Review, 100(3), 363–406',
@@ -91,7 +87,6 @@ const RESEARCH_ARTICLES = [
     id: 'mccarthy-2004',
     num: '04',
     tag: 'Interview Anxiety',
-    readTime: '2 min read',
     authors: 'McCarthy, J. M., & Goffin, R. D. (2004)',
     title: 'Measuring Job Interview Anxiety: Beyond Weak Knees and Sweaty Palms',
     venue: 'Personnel Psychology, 57(3), 607–637',
@@ -112,7 +107,6 @@ const RESEARCH_ARTICLES = [
     id: 'bandura-1977',
     num: '05',
     tag: 'Confidence & Mastery',
-    readTime: '2 min read',
     authors: 'Bandura, A. (1977)',
     title: 'Self-Efficacy: Toward a Unifying Theory of Behavioral Change',
     venue: 'Psychological Review, 84(2), 191–215',
@@ -133,7 +127,6 @@ const RESEARCH_ARTICLES = [
     id: 'zero-base-engine',
     num: '06',
     tag: 'System Transparency',
-    readTime: '2 min read',
     authors: 'Rehearse Lift Engineering Notes',
     title: 'Inside the Rehearse Lift scoring rubric',
     venue: 'Open-Source Architecture',
@@ -153,7 +146,47 @@ const RESEARCH_ARTICLES = [
   },
 ];
 
+const rehearsal = {
+  'mach-2013': [
+    'The replay sounds rushed',
+    'I built the feature and ran tests and then we shipped it.',
+    'I owned the release. I ran a rollback test before we shipped.',
+    'Play both versions once. Can you hear the decision without reading the transcript?',
+  ],
+  'roediger-2006': [
+    'You recognize a solution but cannot explain it',
+    'I remember this uses a map.',
+    'I store each value as a key. For each new value I check whether its complement is already there.',
+    'Close your notes. Trace the algorithm for [3, 4, 6] and a target of 10. Check your answer, then repeat tomorrow.',
+  ],
+  'ericsson-1993': [
+    'Your result is hard to find',
+    'We did a lot of testing.',
+    'I replayed the failing request against the fix. This time the duplicate was rejected.',
+    'Record the same story twice. Change only the evidence sentence and check which version a listener can verify.',
+  ],
+  'mccarthy-2004': [
+    'You freeze at an ambiguous question',
+    'I am not sure where to start.',
+    'Could I check whether we care more about read speed or fresh data? That changes the design I would choose.',
+    'Pause for one breath. Name one missing constraint. Ask a specific question, then state the assumption you will use.',
+  ],
+  'bandura-1977': [
+    'A long answer feels out of reach',
+    'I need to explain the whole project.',
+    'I designed the retry logic. Let me show you the failure it prevents.',
+    'First rehearse just that opening. Add an example on the second attempt and a trade-off on the third.',
+  ],
+  'zero-base-engine': [
+    'A keyword match needs checking',
+    'I would use a left join.',
+    'I start with customers and left join orders on customer ID. A customer without orders stays in the result with null order fields.',
+    'Predict the output for one customer with two orders and one with none. Verify that the query returns three rows.',
+  ],
+};
 function KeyPanel() {
+  const [testing, setTesting] = useState(false);
+  const [checks, setChecks] = useState([]);
   const [bank, setBank] = useState(isBankOnly);
   const [message, setMessage] = useState('');
   const [active, setActive] = useState(getActiveUserKeyProviders);
@@ -168,11 +201,14 @@ function KeyPanel() {
         <input
           type="checkbox"
           checked={bank}
+          disabled={testing}
           onChange={(e) => {
             setBankOnly(e.target.checked);
             setBank(e.target.checked);
             setActive(getActiveUserKeyProviders());
             setMessage('');
+            setChecks([]);
+            setShowKeys(false);
           }}
         />{' '}
         Bank-only mode
@@ -188,15 +224,6 @@ function KeyPanel() {
           <p className="qt-body">
             Optional · Keys stay in tab memory until refresh, sign-out or removal.
           </p>
-          <details className="qt-caption">
-            <summary className="cursor-pointer text-[#cba6e8]">What gets shared?</summary>
-            <p className="mt-2">
-              The local API forwards resume details, job text and answers to selected providers.
-              Gemini or Groq may receive speech. Browser dictation and voice playback can use online
-              services. Keys travel in request headers visible to browser tools. Clear here to
-              forget a key, or revoke it with the provider.
-            </p>
-          </details>
           <form
             key={String(bank)}
             autoComplete="off"
@@ -209,11 +236,16 @@ function KeyPanel() {
                 setBank(false);
                 e.currentTarget.reset();
                 setMessage('');
+                setChecks([]);
+                setShowKeys(false);
               } catch (err) {
                 setMessage(err.message);
               }
             }}
           >
+            <p className="qt-caption">
+              Applying replaces the active set. Leave a provider blank to remove it.
+            </p>
             <div className="grid gap-3 md:grid-cols-3">
               {['gemini', 'groq', 'openrouter'].map((k) => (
                 <label key={k} className="capitalize">
@@ -237,11 +269,13 @@ function KeyPanel() {
               Show keys while editing
             </label>
             <div className="flex flex-wrap gap-3">
-              <button className="qt-btn-primary">Apply keys</button>
+              <button className="qt-btn-primary" disabled={testing}>
+                Apply keys
+              </button>
               <button
                 type="button"
                 className="qt-btn-secondary"
-                disabled={bank}
+                disabled={bank || testing}
                 onClick={async (event) => {
                   if (
                     [...new FormData(event.currentTarget.form).values()].some((v) =>
@@ -252,26 +286,53 @@ function KeyPanel() {
                     return;
                   }
                   try {
-                    setMessage((await testApiKeys()).message);
+                    setTesting(true);
+                    setChecks([]);
+                    setMessage('Checking providers…');
+                    const result = await testApiKeys();
+                    setChecks(result.diagnostics || []);
+                    setMessage(
+                      result.diagnostics?.length ? 'Provider check complete.' : result.message,
+                    );
                   } catch (e) {
                     setMessage(e.message);
+                  } finally {
+                    setTesting(false);
                   }
                 }}
               >
-                Test providers
+                {testing ? 'Testing…' : 'Test providers'}
               </button>
               <button
                 type="reset"
+                disabled={testing}
                 className="qt-btn-secondary"
                 onClick={() => {
                   clearSessionByokKeys();
                   setActive([]);
                   setMessage('');
+                  setChecks([]);
+                  setShowKeys(false);
                 }}
               >
                 Clear keys
               </button>
             </div>
+            <ul className="space-y-2">
+              {checks.map((item) => (
+                <li
+                  key={item.provider}
+                  className="flex justify-between rounded-xl bg-white/5 p-3 text-sm"
+                >
+                  <span className="capitalize">{item.provider}</span>
+                  <span className={item.ok ? 'text-emerald-300' : 'text-amber-300'}>
+                    {item.ok
+                      ? 'Connected · ' + item.latency_ms + ' ms'
+                      : 'Failed · Check credentials and quota'}
+                  </span>
+                </li>
+              ))}
+            </ul>
             <p role="status">
               {message}{' '}
               {bank
@@ -288,11 +349,13 @@ function KeyPanel() {
 }
 export default function ResearchPage({ initialSection, onNavigate, onStatusChange }) {
   const page =
-    initialSection === 'api-keys'
-      ? 'API keys'
-      : initialSection === 'data-flow'
-        ? 'Data flow'
-        : 'Research';
+    initialSection === 'key-security'
+      ? 'Key security'
+      : initialSection === 'api-keys'
+        ? 'API keys'
+        : initialSection === 'data-flow'
+          ? 'Data flow'
+          : 'Research';
   const setPage = (name) =>
     onNavigate('research', name === 'Research' ? null : name.toLowerCase().replace(' ', '-'));
   const [search, setSearch] = useState('');
@@ -310,7 +373,7 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
     return (
       <main className="qt-page research-detail px-5 pb-12 pt-6">
         <div className="film-grain pointer-events-none fixed inset-0" />
-        <article className="relative z-10 mx-auto max-w-6xl space-y-8">
+        <article className="relative z-10 mx-auto max-w-6xl space-y-8 reader">
           <button
             type="button"
             onClick={() => onNavigate('research')}
@@ -322,9 +385,6 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
           <header className="space-y-4 border-b border-[var(--border-subtle)] pb-8">
             <div className="flex flex-wrap items-center gap-3">
               <span className="qt-chip">{selectedArticle.tag}</span>
-              <span className="qt-caption inline-flex items-center gap-1">
-                <Clock size={12} aria-hidden="true" /> {selectedArticle.readTime}
-              </span>
             </div>
             <h1 className="qt-display">{selectedArticle.summary}</h1>
             <p>{selectedArticle.title}</p>
@@ -343,9 +403,6 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
             )}
           </header>
 
-          {/* Conceptual Scientific Figure */}
-          <ResearchFigure articleId={selectedArticle.id} />
-
           <section className="qt-panel p-6 sm:p-8 space-y-4">
             <h2 className="qt-h2">
               {selectedArticle.doi
@@ -359,6 +416,17 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
             ))}
           </section>
 
+          <ResearchFigure articleId={selectedArticle.id} />
+          <section className="speech-example">
+            <p className="eyebrow">Try it aloud</p>
+            <h2 className="qt-h2">{rehearsal[selectedArticle.id][0]}</h2>
+            {['First take', 'Revision', 'Your drill'].map((label, i) => (
+              <div key={label}>
+                <span>{label}</span>
+                <p>{rehearsal[selectedArticle.id][i + 1]}</p>
+              </div>
+            ))}
+          </section>
           <section className="qt-panel space-y-3 p-6 sm:p-7">
             <h2 className="qt-h2">How Rehearse Lift applies this</h2>
             <ul className="space-y-2.5">
@@ -391,10 +459,10 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
       <div className="film-grain pointer-events-none fixed inset-0" />
       <article className="relative z-10 mx-auto max-w-6xl space-y-6">
         <header>
-          <h1 className="qt-display">Research &amp; API keys</h1>
+          <h1 className="qt-display">Research &amp; settings</h1>
         </header>
         <nav className="flex flex-wrap gap-2" aria-label="Research sections">
-          {['Research', 'Data flow', 'API keys'].map((name) => (
+          {['Research', 'API keys', 'Key security'].map((name) => (
             <button
               key={name}
               className={page === name ? 'qt-btn-primary' : 'qt-btn-secondary'}
@@ -405,6 +473,42 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
             </button>
           ))}
         </nav>
+        {page === 'Key security' && (
+          <section className="qt-panel p-6 space-y-5">
+            <ShieldCheck size={32} className="text-emerald-300" />
+            <h2 className="qt-h2">Where your keys go</h2>
+            {[
+              [
+                '01',
+                'Your tab',
+                'Personal keys require a local app and API. Applying a key clears the field and keeps the value in memory. Refreshing, signing out, clearing keys or switching to bank-only mode removes it.',
+              ],
+              [
+                '02',
+                'Local API',
+                'Interview requests and provider tests use headers. Only Gemini and Groq keys can also accompany transcription requests. Keys stay out of resume uploads, the question library, reports and recordings.',
+              ],
+              [
+                '03',
+                'Provider',
+                'The local server contacts the selected provider over the internet. Resume text, answers and job details can leave your device. Transcription may send audio.',
+              ],
+              [
+                '04',
+                'Your controls',
+                'Masking hides characters on screen. Browser developer tools can still inspect headers. Use a trusted browser, limit provider spending and revoke any exposed key with the provider.',
+              ],
+            ].map(([i, title, body]) => (
+              <div key={i} className="border-t border-white/10 pt-4">
+                <h3 className="font-semibold">
+                  <span className="text-[#cba6e8] mr-3">{i}</span>
+                  {title}
+                </h3>
+                <p className="qt-body mt-2 max-w-prose">{body}</p>
+              </div>
+            ))}
+          </section>
+        )}
         {page === 'Data flow' && <ArchitectureDiagram />}
         {page === 'API keys' && <KeyPanel />}
         {page === 'Research' && (
@@ -417,59 +521,50 @@ export default function ResearchPage({ initialSection, onNavigate, onStatusChang
               placeholder="Search evidence, metrics and coaching methods"
               aria-label="Search research"
             />
+            {(!search ||
+              'data flow architecture privacy video audio resume keys storage'.includes(
+                search.toLowerCase().trim(),
+              )) && (
+              <button className="resource-row mb-5" onClick={() => setPage('Data flow')}>
+                <span className="eyebrow">Architecture</span>
+                <span>
+                  <b>How your data moves</b>
+                  <small>Trace video, audio, resume text and API requests.</small>
+                </span>
+                <ArrowRight size={18} />
+              </button>
+            )}
             {search &&
+              !'data flow architecture privacy video audio resume keys storage'.includes(
+                search.toLowerCase().trim(),
+              ) &&
               !RESEARCH_ARTICLES.some((a) =>
                 JSON.stringify(a).toLowerCase().includes(search.toLowerCase().trim()),
               ) && <p>No matching articles. Try “feedback” or “speech”.</p>}
             <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="qt-h2">Research articles &amp; figures</h2>
+              <h2 className="qt-h2">Research articles</h2>
             </div>
 
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="space-y-3">
               {RESEARCH_ARTICLES.filter((article) =>
                 JSON.stringify(article).toLowerCase().includes(search.toLowerCase().trim()),
               ).map((article) => (
-                <article
+                <button
                   key={article.id}
-                  role="button"
-                  tabIndex={0}
+                  className="resource-row"
                   onClick={() => openArticle(article.id)}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && openArticle(article.id)}
-                  className="qt-panel group flex cursor-pointer flex-col justify-between gap-4 p-6 transition hover:border-[var(--interactive)]/60"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="qt-caption font-mono text-[var(--data-secondary)]">
-                        {article.num} · {article.tag}
-                      </span>
-                      <span className="qt-caption inline-flex items-center gap-1">
-                        <Clock size={12} aria-hidden="true" /> {article.readTime}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 text-[1.125rem] font-medium leading-[1.35] text-white group-hover:text-[var(--interactive)]">
-                      {article.summary}
-                    </h3>
-                    <p className="qt-body mt-2">{article.title}</p>
-                    <p className="qt-caption mt-1">{article.authors}</p>
-                  </div>
-
-                  <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3.5">
-                    <span className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-white group-hover:text-[var(--interactive)]">
-                      Read article &amp; figure <ArrowRight size={14} aria-hidden="true" />
-                    </span>
-                    {article.doi && (
-                      <a
-                        href={article.doi}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="qt-caption inline-flex items-center gap-1 text-[var(--status-success)] underline underline-offset-4 hover:text-white"
-                      >
-                        Source <ExternalLink size={11} aria-hidden="true" />
-                      </a>
-                    )}
-                  </div>
-                </article>
+                  <span className="eyebrow">{article.tag}</span>
+                  <span>
+                    <b>{article.summary}</b>
+                    <small>
+                      {article.title} · {article.authors}
+                    </small>
+                  </span>
+                  <span className="inline-flex gap-2 items-center text-sm text-[#e1f534]">
+                    Read full article <ArrowRight size={16} />
+                  </span>
+                </button>
               ))}
             </div>
           </section>

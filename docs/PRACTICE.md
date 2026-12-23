@@ -1,7 +1,7 @@
 # Practice for the 28th and 30th
 
 - Through the 26th, generate a sheet for each role. Rehearse one project, one SQL problem and one teamwork story per day. Speak before opening the outline.
-- On the 27th, run a timed practice block with instant reviews off. Replay only the two answers that were hardest to follow. Try them again in half the time.
+- On the 27th, run a timed interview. Feedback appears at the end. Replay the two answers that were hardest to follow and try them again in half the time.
 - On the 28th, warm up with a brief introduction and a familiar project. Afterwards, note which prompts surprised you.
 - On the 29th, rehearse the most difficult prompt twice and compare the recordings. On the 30th, use a five-minute warm-up.
 
@@ -23,13 +23,17 @@ Read the [Infosys sample problems](https://www.infosys.com/careers/hackwithinfy/
 
 ## Practice workbooks
 
-Open Companies and choose a company and topic. Use Select and Show selected for a custom PDF. The bank includes 100 original prompts across six companies. The aptitude section has 160 multiple-choice questions with explanations. Choose General aptitude (104), DSA (28) or Language fundamentals (28). Select a subject and topic before starting a timed test to practise that subset. Practice, Question list and Cheat sheet have distinct URLs. Download a topic or the complete question set. The cheat sheet uses the browser print dialog.
+Open **Companies** and choose a company and topic. The bank includes 124 original prompts across nine companies. Check the questions you want, choose **Show selected**, then use the PDF or JSON export below the list. The PDF library separates original workbooks from external materials such as [Infosys sample questions](https://www.infosys.com/careers/hackwithinfy/2025/sample-questions_hwi.pdf), [Google’s technical internship guide](https://services.google.com/fh/files/misc/preparing_for_google_technical_internship_interviews.pdf) and [Atlassian’s engineering guide](https://www.atlassian.com/company/careers/resources/interviewing/engineering).
+
+**Aptitude** has 160 multiple-choice questions with explanations. Choose General aptitude (104), DSA (28) or Language fundamentals (28). Try a quick quiz for immediate practice. For a longer session choose **Configure timed test**, set your topic, count, duration and hints, then select **Prepare test**. The room opens in a new tab when the browser allows it. If it blocks the popup, continue in the current tab. Unlock the same local profile when prompted.
+
+Practice, Question list and Cheat sheet have distinct URLs. Download a filtered PDF from Question list. Search the 77 reference cards on Cheat sheet to review a rule before trying another example.
 
 ## Coding and language practice
 
-Code Trial has 22 JavaScript challenges. Use the skill and difficulty filters to choose a problem. Run examples while you work and submit to see all six test results. The practice PDF includes the filtered statements, examples and hints. Recent attempts retain the last eight submissions in this browser for each test type.
+Open **Tests → Coding** to practise with 22 JavaScript challenges. Run examples while you work and submit to see the test results. For a particular problem, select it from the assessment library and add it to a draft. Older Code Trial bookmarks at `?view=questions&page=trial` still open the single-problem workspace.
 
-For a short session, solve the binary search questions in Aptitude → DSA, then try First available slot in Code Trial. Explain why an exact match moves the upper bound left. For language revision, choose JavaScript, Python, Java, C++ or SQL under Language fundamentals. Predict each result before checking the explanation.
+For a short session, solve the binary search questions in Aptitude → DSA, then search the library for **First available slot**. Explain why an exact match moves the upper bound left. For language revision, choose JavaScript, Python, Java, C++ or SQL under Language fundamentals. Predict each result before checking the explanation.
 
 
 ## Resume & ATS and your roadmap

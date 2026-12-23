@@ -1,3 +1,4 @@
+import { RolePicker, BankPicker } from '../components/InterviewTarget';
 import { checkResume } from '../lib/resumeCheck';
 import Modal from '../components/Modal';
 import React, { useEffect, useRef, useState } from 'react';
@@ -19,22 +20,12 @@ import { getCoachingMemoryPayload, getTopWeakKeywords, loadProfile } from '../li
 import { playVoicePreview } from '../lib/speech';
 import { loadSetupDraft, saveSetupDraft } from '../lib/storage';
 
-const ROLE_PRESETS = [
-  'Frontend Developer',
-  'Python Backend Developer',
-  'Full-Stack Engineer',
-  'Data Analyst',
-  'ML Intern',
-  'DevOps Engineer',
-  'Product Manager',
-];
-
 const LENGTH_OPTIONS = [
-  { mins: 5, label: '5 min', qs: '4 Qs', desc: 'Quick warm-up' },
-  { mins: 10, label: '10 min', qs: '6 Qs', desc: 'Standard loop' },
-  { mins: 20, label: '20 min', qs: '9 Qs', desc: 'Deep dive' },
-  { mins: 30, label: '30 min', qs: '12 Qs', desc: 'Full practice' },
-  { mins: 40, label: '40 min', qs: '15 Qs', desc: 'Extended session' },
+  { mins: 5, label: '5 min', qs: '4 questions', desc: 'Quick warm-up' },
+  { mins: 10, label: '10 min', qs: '6 questions', desc: 'Standard loop' },
+  { mins: 20, label: '20 min', qs: '9 questions', desc: 'Deep dive' },
+  { mins: 30, label: '30 min', qs: '12 questions', desc: 'Full practice' },
+  { mins: 40, label: '40 min', qs: '15 questions', desc: 'Extended session' },
 ];
 
 const DIFFICULTY_OPTIONS = [
@@ -44,6 +35,8 @@ const DIFFICULTY_OPTIONS = [
 ];
 
 const FOCUS_OPTIONS = [
+  { id: 'hr', label: 'HR interview', desc: 'Motivation, feedback and growth' },
+  { id: 'communication', label: 'Communication', desc: 'Explain decisions and handle objections' },
   { id: 'balanced', label: 'Balanced Mix', desc: 'Intro + project + tech + STAR' },
   { id: 'project_deep_dive', label: 'Resume Projects', desc: 'Deep dive on your builds' },
   { id: 'technical', label: 'Technical Depth', desc: 'Debugging & system design' },
@@ -102,12 +95,14 @@ export default function SetupPage({
     setRules(false);
   }, [step]);
   const [role, setRole] = useState(saved.current?.config?.role || 'Full-Stack Engineer');
+  const [skill, setSkill] = useState(saved.current?.config?.skill || '');
   const [company, setCompany] = useState(saved.current?.config?.company || '');
   const [jobDescription, setJobDescription] = useState(
     saved.current?.config?.job_description || '',
   );
   const [lengthMinutes, setLengthMinutes] = useState(saved.current?.config?.length_minutes || 10);
   const [difficulty, setDifficulty] = useState(saved.current?.config?.difficulty || 'mid');
+  const [followups, setFollowups] = useState(saved.current?.config?.followups ?? true);
   const [focus, setFocus] = useState(saved.current?.config?.focus || 'balanced');
   const [persona, setPersona] = useState(saved.current?.config?.persona || 'female');
   const [voice, setVoice] = useState(
@@ -137,11 +132,12 @@ export default function SetupPage({
   const [dragOver, setDragOver] = useState(false);
   const [previewingVoice, setPreviewingVoice] = useState(false);
 
-  const hasValidResume = resume.char_count >= 80;
+  const pendingText = pasteText.trim() !== (resume.raw_text || '').trim();
+  const hasValidResume = !pendingText && resume.char_count >= 80;
   const atsScore = hasValidResume
     ? checkResume(resume.raw_text, jobDescription, saved.current?.atsTerms)?.score
     : null;
-  const canStartCheck = Boolean(role.trim()) && (!resumeOnly || hasValidResume);
+  const canStartCheck = Boolean(role.trim()) && !pendingText && (!resumeOnly || hasValidResume);
   const memoryPayload = getCoachingMemoryPayload();
   const weakMemTags = getTopWeakKeywords(loadProfile(), 4);
   const myKeyProviders = getActiveUserKeyProviders();
@@ -149,10 +145,12 @@ export default function SetupPage({
   const currentConfig = {
     role: role.trim(),
     company,
+    skill,
     job_description: jobDescription.trim(),
     length_minutes: Number(lengthMinutes),
     difficulty,
     focus,
+    followups,
     persona,
     voice,
     resume_only: resumeOnly,
@@ -168,10 +166,12 @@ export default function SetupPage({
   }, [
     role,
     company,
+    skill,
     jobDescription,
     lengthMinutes,
     difficulty,
     focus,
+    followups,
     persona,
     voice,
     resumeOnly,
@@ -213,6 +213,7 @@ export default function SetupPage({
     try {
       const profile = await parseResumeText(content);
       setResume(profile);
+      setPasteText(profile.raw_text || '');
     } catch (err) {
       setParseError(err.message || 'Could not parse text.');
     } finally {
@@ -280,7 +281,10 @@ export default function SetupPage({
               }
             </h1>
           </div>
-          <nav className="grid grid-cols-4 gap-1 sm:w-[420px] shrink-0" aria-label="Setup steps">
+          <nav
+            className="setup-step-strip grid grid-cols-4 gap-2 shrink-0"
+            aria-label="Setup steps"
+          >
             {[
               [1, 'Role', Boolean(role.trim())],
               [2, 'Format', true],
@@ -291,6 +295,7 @@ export default function SetupPage({
               return (
                 <button
                   key={num}
+                  aria-current={active ? 'step' : undefined}
                   type="button"
                   disabled={parsing || previewingVoice || num > step || (num > 1 && !role.trim())}
                   onClick={() => setStep(num)}
@@ -335,63 +340,12 @@ export default function SetupPage({
           <div className="grid gap-6 mx-auto max-w-6xl w-full">
             <section className="qt-panel space-y-6 p-6 sm:p-7">
               <div>
-                <label htmlFor="role-input" className="qt-caption block uppercase tracking-[0.1em]">
-                  Target role
-                </label>
-                <input
-                  id="role-input"
-                  type="text"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  placeholder="e.g. Frontend Developer, Data Analyst, Cloud Intern..."
-                  className="qt-input mt-2"
-                />
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {ROLE_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setRole(preset)}
-                      className={`min-h-[38px] rounded-[10px] border px-3.5 text-[0.875rem] font-medium transition ${
-                        role === preset
-                          ? 'border-[var(--interactive)] bg-[var(--interactive)] text-[#111114]'
-                          : 'border-white/12 bg-[#1c1a25] text-[#E4E1EE] hover:border-white/30 hover:bg-[#252230]'
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
+                <RolePicker {...{ role, setRole }} />
               </div>
-
               <div>
-                <fieldset className="mb-5">
-                  <legend className="qt-caption mb-2">Practice bank</legend>
-                  <div className="flex flex-wrap gap-2">
-                    {['', 'TCS', 'Cognizant', 'Infosys', 'Accenture', 'Amazon', 'Microsoft'].map(
-                      (c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          aria-pressed={company === c}
-                          className={company === c ? 'qt-btn-primary' : 'qt-btn-secondary'}
-                          onClick={() => setCompany(c)}
-                        >
-                          {c || 'General'}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                  {company && (
-                    <p className="qt-caption mt-2">
-                      Includes original {company} drills alongside your resume questions. See
-                      Question prep for practice resources.
-                    </p>
-                  )}
-                </fieldset>
-                <label htmlFor="jd-input" className="qt-caption block uppercase tracking-[0.1em]">
-                  Job Description{' '}
-                  <span className="normal-case">(optional — sharpens relevance grading)</span>
+                <BankPicker {...{ company, setCompany, skill, setSkill }} />
+                <label htmlFor="jd-input" className="qt-caption block">
+                  Job description <span className="normal-case">(optional)</span>
                 </label>
                 <textarea
                   id="jd-input"
@@ -399,11 +353,11 @@ export default function SetupPage({
                   value={jobDescription}
                   onChange={(e) => setJobDescription(e.target.value)}
                   placeholder="Paste target responsibilities, tools, or requirements..."
-                  className="qt-input mt-2 resize-none"
+                  className="qt-input mt-2 min-h-32 resize-y"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5 text-[0.875rem]">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#10111b] p-4 text-[0.875rem]">
                 <span className="inline-flex flex-wrap items-center gap-2 text-white">
                   <Sparkles size={14} className="text-[var(--data-secondary)]" aria-hidden="true" />
                   {memoryPayload ? (
@@ -451,10 +405,6 @@ export default function SetupPage({
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Session Length</p>
-                <p className="qt-caption mb-3">
-                  Question counts are planned prompts. The interviewer can ask up to one follow-up
-                  on eligible questions while time remains.
-                </p>
                 <div className="space-y-2">
                   {LENGTH_OPTIONS.map((opt) => (
                     <button
@@ -500,10 +450,24 @@ export default function SetupPage({
                     </button>
                   ))}
                 </div>
+                <label className="block mt-5 bg-white/5 p-4 rounded-xl text-sm">
+                  <input
+                    type="checkbox"
+                    checked={followups}
+                    onChange={(e) => setFollowups(e.target.checked)}
+                  />{' '}
+                  Allow follow-up questions
+                  <span className="qt-caption block mt-2">
+                    {LENGTH_OPTIONS.find((o) => o.mins === lengthMinutes)?.qs} planned.{' '}
+                    {followups
+                      ? 'Up to one extra question per eligible answer, within your timer.'
+                      : 'The interviewer moves straight to the next question.'}
+                  </span>
+                </label>
               </div>
             </div>
             <div>
-              <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Question Focus Mix</p>
+              <p className="qt-caption mb-2.5 uppercase tracking-[0.1em]">Question focus</p>
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {FOCUS_OPTIONS.map((f) => (
                   <button
@@ -629,14 +593,17 @@ export default function SetupPage({
                 <div className="inline-flex rounded-[10px] border border-white/10 bg-[#0d0c12] p-1">
                   <button
                     type="button"
-                    onClick={() => setPasteMode(false)}
+                    onClick={() => {
+                      setPasteMode(false);
+                      setPasteText(resume.raw_text || '');
+                    }}
                     className={`min-h-[38px] rounded-[8px] px-4 text-[0.875rem] font-medium transition ${
                       !pasteMode
                         ? 'bg-[var(--interactive)] text-[#111114]'
                         : 'text-[var(--text-secondary)] hover:text-white'
                     }`}
                   >
-                    Upload PDF / DOCX
+                    Upload file
                   </button>
                   <button
                     type="button"
@@ -708,13 +675,15 @@ export default function SetupPage({
                         : 'Drop PDF, DOCX, or TXT here (or click to browse)'}
                   </p>
                   <p className="qt-caption mt-1">
-                    Parsed locally. Check your extracted skills before continuing.
+                    Read by your configured parser. Check your extracted skills before continuing.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-3">
                   <textarea
                     rows={8}
+                    maxLength={12000}
+                    disabled={parsing}
                     value={pasteText}
                     onChange={(e) => setPasteText(e.target.value)}
                     placeholder="Paste your complete resume (skills, projects, experience)..."
@@ -725,11 +694,11 @@ export default function SetupPage({
                     <button
                       type="button"
                       onClick={() => handleParsePaste()}
-                      disabled={parsing}
+                      disabled={parsing || !pendingText}
                       className="qt-btn-primary"
                     >
                       {parsing && <Loader2 size={15} className="animate-spin" />}
-                      Extract Resume Facts
+                      {pendingText ? 'Update resume details' : 'Extract resume details'}
                     </button>
                   </div>
                 </div>
@@ -741,7 +710,7 @@ export default function SetupPage({
                     Strict resume-only grounding
                   </p>
                   <p className="qt-caption">
-                    Never invents projects or companies missing from your resume.
+                    Require a readable resume and ground project questions in its contents.
                   </p>
                 </div>
                 <input
@@ -788,15 +757,38 @@ export default function SetupPage({
                   )}
                 </div>
 
-                <button
-                  className="qt-btn-secondary w-full"
-                  disabled={parsing}
-                  onClick={() => onNavigate('resume')}
-                >
-                  Resume &amp; ATS{' '}
-                  {hasValidResume && (atsScore == null ? '· Add job keywords' : atsScore + '/100')}{' '}
-                  →
-                </button>
+                <div className="rounded-xl bg-white/5 p-4 text-sm leading-relaxed text-white/75">
+                  <strong className="block mb-2 text-white">How your plan is built</strong>
+                  {hasValidResume ? (
+                    <>
+                      <p>
+                        {resume.projects.length} projects and {resume.skills.length} skills
+                        detected. Your interviewer uses these for examples and asks about your
+                        contribution. {company && company + ' practice prompts may also appear.'}
+                      </p>
+                      {resume.experience_lines?.length > 0 && (
+                        <details className="mt-3">
+                          <summary className="cursor-pointer text-[#cba6e8]">
+                            Experience found
+                          </summary>
+                          {resume.experience_lines.slice(0, 5).map((line, i) => (
+                            <p className="mt-2" key={i}>
+                              {line}
+                            </p>
+                          ))}
+                        </details>
+                      )}
+                      {atsScore != null && (
+                        <p className="mt-3">Job match estimate · {atsScore}/100</p>
+                      )}
+                    </>
+                  ) : (
+                    <p>
+                      We look for skills, project names and work experience. Check the extracted
+                      text before you start.
+                    </p>
+                  )}
+                </div>
                 {resume.warning && (
                   <div className="rounded-[10px] border border-amber-400/35 bg-amber-950/30 p-3 text-[0.85rem] text-amber-200">
                     {resume.warning}
@@ -806,8 +798,9 @@ export default function SetupPage({
                 {!hasValidResume ? (
                   <div className="flex min-h-[210px] items-center justify-center rounded-[12px] border border-dashed border-white/15 bg-[#0d0c12] p-6 text-center">
                     <p className="qt-body max-w-[38ch] text-[var(--text-muted)]">
-                      Upload or paste your resume to confirm extracted skills and projects. Real
-                      interview questions stay hidden until the call begins.
+                      {pendingText
+                        ? 'Update your resume details to use the edited text.'
+                        : 'Upload or paste a resume to see your skills and projects. Interview questions stay hidden until the call begins.'}
                     </p>
                   </div>
                 ) : (
@@ -876,23 +869,23 @@ export default function SetupPage({
 
       {/* In-flow step actions */}
       <div className="relative z-10 px-5 pb-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#10111b] p-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
               disabled={parsing || previewingVoice}
               onClick={() => {
                 if (step > 1) setStep(step - 1);
-                else onNavigate('landing');
+                else onNavigate('dashboard');
                 window.scrollTo({ top: 0, behavior: 'instant' });
               }}
               className="qt-btn-secondary min-h-[40px]"
             >
-              <ArrowLeft size={14} aria-hidden="true" /> Back
+              <ArrowLeft size={14} aria-hidden="true" /> {step === 1 ? 'Back to dashboard' : 'Back'}
             </button>
-            <span className="qt-caption hidden sm:block max-w-[40vw] truncate">
+            <span className="qt-caption hidden sm:block max-w-[35vw] truncate">
               <span className="text-white">{role || 'Role'}</span> · {lengthMinutes}m · {difficulty}{' '}
-              · {focus.replace('_', ' ')}
+              · {focus.replaceAll('_', ' ')}
             </span>
           </div>
           <button
@@ -926,9 +919,12 @@ export default function SetupPage({
               Tab changes and paste attempts appear in the report.
             </li>
             <li>
-              When camera tracking is available, a possible phone, missing or extra faces and audio
-              without visible speech can trigger warnings. Device detection runs locally after a
-              model download. These events do not affect your score.
+              Keep phones out of frame. Local camera models check for missing or extra faces and
+              possible phones when available.
+            </li>
+            <li>
+              Reduce background noise. Sound without visible speech can trigger a warning. The app
+              cannot identify who spoke. Warnings never reduce your answer score.
             </li>
             <li>
               Choose recording on the next screen. Your browser keeps up to three videos. Voice and

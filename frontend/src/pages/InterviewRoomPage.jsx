@@ -72,6 +72,7 @@ export default function InterviewRoomPage({
   });
   const detectionLogRef = useRef([]);
   const integrityEventsRef = useRef([]);
+  const checks = useRef({ faceSamples: 0, phoneSamples: 0, audioVisualSamples: 0 });
   const enteredFsOnceRef = useRef(
     typeof document !== 'undefined' && Boolean(document.fullscreenElement),
   );
@@ -653,6 +654,8 @@ export default function InterviewRoomPage({
     };
 
     let cancelled = false;
+    checks.current = { faceSamples: 0, phoneSamples: 0, audioVisualSamples: 0 };
+    const trackListeners = new AbortController();
     let visionTimer = null;
     let phoneTimer, detector;
     let lastVideoTime = -1;
@@ -691,6 +694,7 @@ export default function InterviewRoomPage({
           try {
             lastVideoTime = video.currentTime;
             const { detections } = detector.detectForVideo(video, performance.now());
+            checks.current.phoneSamples++;
             setPhoneState('on');
             if (monitor(detections))
               logIntegrity(
@@ -764,6 +768,29 @@ export default function InterviewRoomPage({
 
       if (stream) {
         streamRef.current = stream;
+        for (const track of stream.getTracks()) {
+          track.addEventListener(
+            'ended',
+            () => {
+              if (cancelled || finishingRef.current) return;
+              const camera = track.kind === 'video';
+              if (camera) {
+                stopPhone();
+                setPhoneState('unavailable');
+                setVisionReady(false);
+                setCameraError('Camera disconnected. Face monitoring stopped.');
+              } else {
+                micLevelRef.current = 0;
+                setSttNotice('Microphone disconnected. Type your answer to continue.');
+              }
+              logIntegrity(
+                camera ? 'camera_disconnected' : 'mic_disconnected',
+                camera ? 'Camera stream ended' : 'Microphone stream ended',
+              );
+            },
+            { signal: trackListeners.signal },
+          );
+        }
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
@@ -1018,6 +1045,8 @@ export default function InterviewRoomPage({
       }, 600);
       compositorRef.current.visionBootTimer = visionBootTimer;
 
+      let lastFrame = -1,
+        lastSampleTime = 0;
       let multiple = 0,
         unexpectedAudio = 0;
       visionTimer = setInterval(() => {
@@ -1030,6 +1059,22 @@ export default function InterviewRoomPage({
           proctorLockedRef.current
         )
           return;
+        const video = videoRef.current;
+        if (
+          video.readyState < 2 ||
+          video.paused ||
+          video.currentTime === lastFrame ||
+          !streamRef.current
+            ?.getVideoTracks()
+            .some((t) => t.readyState === 'live' && t.enabled && !t.muted)
+        )
+          return;
+        lastFrame = video.currentTime;
+        if (Date.now() - lastSampleTime > 1400) {
+          multiple = 0;
+          unexpectedAudio = 0;
+          noFaceSinceRef.current = null;
+        }
         const sample = analyzeFrame(
           videoRef.current,
           modelsRef.current,
@@ -1038,12 +1083,21 @@ export default function InterviewRoomPage({
         );
         if (!sample || finishingRef.current) return;
         if (sample.faceCount === undefined) return;
+        lastSampleTime = Date.now();
+        checks.current.faceSamples++;
+        const checkSound =
+          phaseRef.current === 'listening' &&
+          streamRef.current
+            .getAudioTracks()
+            .some((t) => t.readyState === 'live' && t.enabled && !t.muted) &&
+          (sample.faceCount === 0 || (sample.faceCount === 1 && Number.isFinite(sample.lipGap)));
+        if (checkSound) checks.current.audioVisualSamples++;
         multiple = sample.faceCount > 1 ? multiple + 1 : 0;
         if (multiple === 4)
           logIntegrity('multiple_faces', 'Multiple faces in view. Please check your surroundings.');
         // This is an audio/visual mismatch, never proof of a second speaker.
         unexpectedAudio =
-          phaseRef.current === 'listening' &&
+          checkSound &&
           micLevelRef.current > 0.22 &&
           (sample.faceCount === 0 || sample.lipGap < 0.025)
             ? unexpectedAudio + 1
@@ -1108,6 +1162,7 @@ export default function InterviewRoomPage({
 
     return () => {
       cancelled = true;
+      trackListeners.abort();
       finishingRef.current = true;
       stopListeningRef.current();
       if (speakerRef.current)
@@ -1219,6 +1274,7 @@ export default function InterviewRoomPage({
           integrity_events: integrityEventsRef.current,
         });
         setAnalysisStage('Saving your report in this browser…');
+        report.monitoring = { ...checks.current };
         report.resume_analysis = summarizeResume(
           setupRef.current.resume,
           setupRef.current.config,
@@ -1357,6 +1413,12 @@ export default function InterviewRoomPage({
     const visionMetrics = visionTrackerRef.current.finish();
     const curQ = session.questions[qIndex];
 
+    const followupChecks = [
+      [/measure that result/i, ['measure', 'compare', 'baseline', 'result']],
+      [/own personally/i, ['built', 'tested', 'result', 'verified']],
+      [/boundary case/i, ['input', 'time', 'empty', 'test']],
+      [/what failure/i, ['failure', 'monitor', 'test', 'risk']],
+    ].find(([pattern]) => pattern.test(currentQuestion))?.[1];
     const newTurn = {
       turn_id: `t${history.length + 1}`,
       question_id: curQ?.id || `q${qIndex + 1}`,
@@ -1367,7 +1429,8 @@ export default function InterviewRoomPage({
       started_at_sec: Number(turnStartSecRef.current.toFixed(2)),
       ended_at_sec: Number(((Date.now() - startClockRef.current) / 1000).toFixed(2)),
       expected_keywords: isFollowup
-        ? (curQ?.expected_keywords || []).filter((word) =>
+        ? followupChecks ||
+          (curQ?.expected_keywords || []).filter((word) =>
             currentQuestion.toLowerCase().includes(word.toLowerCase()),
           )
         : curQ?.expected_keywords || [],
@@ -1489,9 +1552,9 @@ export default function InterviewRoomPage({
         </div>
       )}
       {/* Row 1: Minimal Floating Studio Status Bar + Live Proctoring Indicator */}
-      <header className="z-30 flex flex-wrap items-center justify-between gap-2 px-3 pt-3 pb-1">
-        <div className="inline-flex items-center gap-2 rounded-[10px] border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] sm:text-[11px]">
-          <span>Phone check · {phoneState}</span>
+      <header className="live-header z-30">
+        <div className="inline-flex flex-wrap items-center gap-2 rounded-[10px] border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] sm:text-[11px]">
+          <span>Phone · {phoneState}</span>
           {integrityCount > 0 ? (
             <>
               <ShieldAlert size={13} className="text-amber-300" />
@@ -1499,25 +1562,24 @@ export default function InterviewRoomPage({
                 {integrityCount} proctor event{integrityCount === 1 ? '' : 's'}
               </span>
             </>
-          ) : visionReady &&
-            streamRef.current?.getVideoTracks().some((track) => track.readyState === 'live') ? (
+          ) : null}
+          {visionReady &&
+          streamRef.current?.getVideoTracks().some((track) => track.readyState === 'live') ? (
             <>
               <ShieldCheck size={13} className="text-[#5FD6A8]" />
-              <span className="text-[#C7C3D0]">Camera monitoring active</span>
+              <span className="text-[#C7C3D0]">Face checks on</span>
             </>
           ) : (
             <>
               <ShieldAlert size={13} className="text-amber-300" />
               <span className="text-amber-200">
-                {cameraError || visionReady
-                  ? 'Camera monitoring unavailable'
-                  : 'Starting camera monitoring…'}
+                {cameraError || visionReady ? 'Face checks unavailable' : 'Starting face checks…'}
               </span>
             </>
           )}
         </div>
 
-        <div className="glass-pill order-first mx-auto flex w-full items-center justify-center gap-3 rounded-[10px] px-3 py-1.5 text-[12px] md:order-none md:w-[330px]">
+        <div className="glass-pill order-first mx-auto flex w-full items-center justify-center gap-3 rounded-[10px] px-3 py-1.5 text-[12px] ">
           <Logo size={18} />
           <span className="h-3.5 w-px bg-white/15" />
           <span className="font-medium tabular-nums text-[#E1F534]">
@@ -1542,9 +1604,9 @@ export default function InterviewRoomPage({
                 : phase === 'listening'
                   ? autoSendCountdown
                     ? `Pause · Sending in ${autoSendCountdown.leftSec}s`
-                    : 'Your Turn · Listening'
+                    : 'Your turn'
                   : phase === 'thinking'
-                    ? `Analyzing (${thinkingSec}s)`
+                    ? `Next prompt (${thinkingSec}s)`
                     : phase === 'finishing'
                       ? 'Scoring'
                       : 'Preparing'}
@@ -1559,7 +1621,7 @@ export default function InterviewRoomPage({
           </span>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-[10px] border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] sm:text-[11px]">
+        <div className="inline-flex flex-wrap items-center gap-2 rounded-[10px] border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] sm:text-[11px]">
           {isRecordingLocal ? (
             <>
               <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
@@ -1969,8 +2031,9 @@ export default function InterviewRoomPage({
               <p className="text-[18px] text-white">End interview now?</p>
               <p className="text-[13px] text-[#A8A4B3]">
                 {history.length > 0
-                  ? `You answered ${history.length} question(s). Save your local video & run strict rubric scoring?`
-                  : 'You have not submitted any answers yet.'}
+                  ? `You answered ${history.length} questions. Save your responses and prepare the report?`
+                  : 'No answers submitted yet.'}
+                {isRecordingLocal ? ' The recording so far will be saved to History.' : ''}
               </p>
               <div className="flex justify-center gap-2.5">
                 <button

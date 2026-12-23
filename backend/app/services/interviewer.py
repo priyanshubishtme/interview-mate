@@ -24,7 +24,7 @@ def _fallback_next_turn(req: NextTurnRequest) -> NextTurnResponse:
 
     stuck = bool(re.search(r"\b(skip|pass this|don.t know|not sure|no idea|move on)\b", ans_low))
     should_followup = (
-        not stuck and
+        req.config.followups and not stuck and
         current is not None
         and req.followups_used_on_current < current.max_followups
         and 6 <= answer_words <= 65
@@ -38,22 +38,18 @@ def _fallback_next_turn(req: NextTurnRequest) -> NextTurnResponse:
 
         if not missing and (has_metric or any(marker in ans_low for marker in ("because", "therefore", "trade-off", "for example"))):
             return _fallback_next_turn(req.model_copy(update={"followups_used_on_current": current.max_followups}))
-        if has_metric and missing:
-            spoken = (
-                f"Nice — I noticed you shared a measurable result there. "
-                f"How did you validate that outcome and handle {missing[0]}-related trade-offs?"
-            )
-        elif mentioned and missing:
-            spoken = (
-                f"Got it — you touched on {mentioned[0]}. "
-                f"How did you think about {missing[0]}"
-                + (f" or {missing[1]}" if len(missing) > 1 else "")
-                + " in that situation?"
-            )
-        elif missing:
-            spoken = f"Interesting. Could you walk me specifically through {missing[0]} and why it mattered there?"
+        if has_metric:
+            spoken = "How did you measure that result, and what did you compare it with?"
+        elif current.category == "resume_project":
+            spoken = "Which part did you own personally, and how did you check that it worked?"
+        elif "Example:" in current.text:
+            spoken = "Can you trace your approach on a boundary case and explain its time cost?"
+        elif req.config.difficulty == "senior":
+            spoken = "What failure would make you reconsider that choice, and how would you detect it?"
+        elif mentioned:
+            spoken = f"You mentioned {mentioned[0]}. Could you give a concrete example of how that works?"
         else:
-            spoken = "Makes sense — what alternative approach did you consider, and how did you measure the result?"
+            spoken = "Could you walk through one example and explain how you would verify the result?"
 
         return NextTurnResponse(
             action="followup",
@@ -69,15 +65,7 @@ def _fallback_next_turn(req: NextTurnRequest) -> NextTurnResponse:
     next_idx = idx + 1
     if next_idx < len(req.plan):
         nxt = req.plan[next_idx]
-        has_metric = bool(re.search(r"\b\d+\s*(%|percent|ms|s|sec|x|users|req|k|m)\b", ans_low))
-        if answer_words < 4:
-            ack = "Okay, no problem — let's move ahead. "
-        elif has_metric:
-            ack = "Good concrete numbers — thank you. "
-        elif answer_words >= 20:
-            ack = "Thanks for walking me through that clearly. "
-        else:
-            ack = "Got it, thank you. "
+        ack = "Let's move on. " if stuck or answer_words < 4 else ("Thanks. " if next_idx % 2 else "")
         return NextTurnResponse(
             action="next_question",
             question_id=nxt.id,
@@ -105,9 +93,9 @@ async def decide_next_turn(req: NextTurnRequest) -> NextTurnResponse:
     idx = req.current_question_index
     current = req.plan[idx] if idx < len(req.plan) else None
     next_q = req.plan[idx + 1] if (idx + 1) < len(req.plan) else None
-    can_followup = bool(current and req.followups_used_on_current < current.max_followups)
+    can_followup = bool(req.config.followups and current and req.followups_used_on_current < current.max_followups)
 
-    if re.search(r"\b(skip|pass this|don.t know|no idea|move on)\b", req.latest_answer.lower()) or len(req.latest_answer.split()) < 4:
+    if not can_followup or re.search(r"\b(skip|pass this|don.t know|no idea|move on)\b", req.latest_answer.lower()) or len(req.latest_answer.split()) < 4:
         return _fallback_next_turn(req)
     recent_history = [
         {"q": t.question_text, "a": t.answer_text[:500]}

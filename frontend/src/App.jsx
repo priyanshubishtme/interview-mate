@@ -53,7 +53,9 @@ export default function App() {
   );
 }
 function Studio({ signedIn, onAccountChange }) {
-  const [route, setRoute] = useState(signedIn ? 'profile' : getInitialRoute);
+  const [route, setRoute] = useState(
+    signedIn && getInitialRoute() !== 'tests' ? 'profile' : getInitialRoute,
+  );
   const [login, setLogin] = useState(false);
   const [section, setSection] = useState(() => new URLSearchParams(location.search).get('page'));
   const [status, setStatus] = useState('ready');
@@ -144,7 +146,7 @@ function Studio({ signedIn, onAccountChange }) {
         </Modal>
       )}
       {!['landing', 'interview', 'check', 'setup'].includes(route) && (
-        <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0c0b11] print:hidden">
+        <header className="relative z-40 border-b border-white/10 bg-[#0c0b11] print:hidden">
           <nav
             aria-label="Workspace navigation"
             className="mx-auto max-w-6xl flex items-center gap-4 px-5 py-4"
@@ -155,11 +157,11 @@ function Studio({ signedIn, onAccountChange }) {
             >
               ← {route === 'dashboard' ? 'Home' : 'Dashboard'}
             </button>
-            <span className="font-semibold">
+            <span className="font-semibold hidden sm:block">
               Rehearse <span className="text-[#e1f534]">Lift</span>
             </span>
             <button className="ml-auto text-sm text-white/70" onClick={() => navigate('profile')}>
-              {currentAccount() ? 'Profile' : 'Sign in / Sign up'}
+              {currentAccount() ? 'Profile' : 'Sign in'}
             </button>
           </nav>
         </header>
@@ -182,7 +184,7 @@ function Studio({ signedIn, onAccountChange }) {
                 ['Report', 'Review answers and next steps.', 'report'],
                 ['History', 'Revisit recordings and progress.', 'history'],
                 ['Roadmap', 'Choose your practice topics.', 'resume', 'roadmap'],
-                ['Research & keys', 'Read guidance and manage providers.', 'research'],
+                ['Research & settings', 'Read guidance and manage providers.', 'research'],
               ].map(([title, description, destination, page]) => (
                 <button
                   key={title}

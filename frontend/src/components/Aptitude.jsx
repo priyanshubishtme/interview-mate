@@ -1,6 +1,6 @@
 import Trial from './Trial';
 import { downloadWorkbook } from '../lib/workbook';
-import { printSheet } from '../lib/printSheet';
+
 import React, { useState } from 'react';
 
 import { drills, formulas, drillGroups } from '../lib/aptitude';
@@ -15,6 +15,7 @@ const options = (c) => c.map((v, i) => letters[i] + '. ' + v).join('   ·   ');
 export default function Aptitude({ section, onPage, onNavigate }) {
   const view = pages.find((name) => routes[name] === section) || 'Practice';
   const setView = (name) => onPage(routes[name]);
+  const [formulaSearch, setFormulaSearch] = useState('');
   const [filter, setFilter] = useState('');
   const [group, setGroup] = useState('');
   const [query, setQuery] = useState('');
@@ -26,20 +27,6 @@ export default function Aptitude({ section, onPage, onNavigate }) {
       : subset;
   const name = filter || group || 'All topics';
   const page = pages.indexOf(view);
-  const print = () =>
-    printSheet(
-      view === 'Cheat sheet' ? 'Cheat sheet' : name,
-      view === 'Cheat sheet'
-        ? [['Cheat sheet', formulas]]
-        : [
-            ['Questions', visible.map(([, q, c]) => [q, options(c)])],
-            [
-              'Answer key',
-              visible.map(([t, , c, k, w]) => [t + ' — ' + letters[k] + '. ' + c[k], w]),
-            ],
-          ],
-    );
-
   const [answers, setAnswers] = useState({});
   const [index, setIndex] = useState(0);
   const [topic, question, choices, key, why] = drills[index];
@@ -59,35 +46,25 @@ export default function Aptitude({ section, onPage, onNavigate }) {
     );
   return (
     <section className="qt-panel p-4 space-y-4 sm:p-6">
-      <div className="flex flex-wrap justify-between gap-2">
-        <h2 className="qt-h2 hidden sm:block">Aptitude practice</h2>
-        <button className="qt-btn-primary" onClick={() => onNavigate('tests', 'aptitude')}>
-          Configure practice test →
-        </button>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {pages.map((name) => (
+      {view === 'Practice' && (
+        <div className="workspace-heading">
+          <div>
+            <h2 className="qt-h2">Quick quiz</h2>
+            <p className="qt-body mt-1">Practise at your own pace and check each answer here.</p>
+          </div>
           <button
-            key={name}
-            onClick={() => setView(name)}
-            aria-pressed={view === name}
-            className="rounded-lg text-xs px-2 py-3 sm:px-4 sm:text-sm aria-pressed:bg-[#e1f534] aria-pressed:text-black bg-white/5"
+            className="qt-btn-secondary"
+            onClick={() =>
+              onNavigate(
+                'tests',
+                { DSA: 'dsa', 'Language fundamentals': 'languages' }[group] || 'aptitude',
+              )
+            }
           >
-            {name}
+            Configure timed test →
           </button>
-        ))}
-        <button
-          className={
-            view === 'Cheat sheet'
-              ? 'qt-btn-secondary'
-              : 'hidden sm:inline-flex qt-caption self-center underline ml-auto'
-          }
-          disabled={!visible.length}
-          onClick={print}
-        >
-          Print / Save PDF
-        </button>
-      </div>
+        </div>
+      )}
       {view !== 'Cheat sheet' && (
         <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -135,33 +112,50 @@ export default function Aptitude({ section, onPage, onNavigate }) {
                 onChange={(e) => setQuery(e.target.value)}
               />
             )}
-            <button
-              className="qt-btn-secondary !text-xs !px-2 sm:!px-4"
-              disabled={!visible.length}
-              onClick={() =>
-                downloadWorkbook(
-                  'Aptitude - ' + name,
-                  visible.map(([t, q, c, k, w]) => [
-                    t + ' | ' + q,
-                    letters[k] + '. ' + c[k] + ' - ' + w,
-                    c,
-                  ]),
-                )
-              }
-            >
-              Download PDF · {visible.length}
-            </button>
+            {view === 'Question list' && (
+              <button
+                className="qt-btn-secondary !text-xs !px-2 sm:!px-4"
+                disabled={!visible.length}
+                onClick={() =>
+                  downloadWorkbook(
+                    'Aptitude - ' + name,
+                    visible.map(([t, q, c, k, w]) => [
+                      t + ' | ' + q,
+                      letters[k] + '. ' + c[k] + ' - ' + w,
+                      c,
+                    ]),
+                  )
+                }
+              >
+                Download PDF · {visible.length}
+              </button>
+            )}
           </div>
         </>
       )}
       {view === 'Cheat sheet' && (
         <div className="grid gap-3 sm:grid-cols-2">
-          {formulas.map(([t, w]) => (
-            <article key={t} className="rounded-xl bg-white/5 p-4">
-              <h3 className="text-[#cba6e8]">{t}</h3>
-              <p className="mt-2">{w}</p>
-            </article>
-          ))}
+          <input
+            className="qt-input sm:col-span-2"
+            type="search"
+            aria-label="Search cheat sheet"
+            placeholder="Find a formula, language or algorithm"
+            value={formulaSearch}
+            onChange={(e) => setFormulaSearch(e.target.value)}
+          />
+          {!formulas.some((row) =>
+            row.join(' ').toLowerCase().includes(formulaSearch.trim().toLowerCase()),
+          ) && <p>No matching topic.</p>}
+          {formulas
+            .filter((row) =>
+              row.join(' ').toLowerCase().includes(formulaSearch.trim().toLowerCase()),
+            )
+            .map(([t, w], i) => (
+              <article key={t + i} className="rounded-xl bg-white/5 p-4">
+                <h3 className="text-[#cba6e8]">{t}</h3>
+                <p className="mt-2">{w}</p>
+              </article>
+            ))}
         </div>
       )}
       {view === 'Question list' && (

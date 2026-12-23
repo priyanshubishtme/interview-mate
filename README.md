@@ -4,7 +4,7 @@ Rehearse Lift helps you practise a job interview aloud with a pixel interviewer.
 
 ![Rehearse Lift homepage with a pixel interviewer and controls to start an interview or prepare questions](docs/screenshots/home.png)
 
-Open the Dashboard to find preparation, tests, interview reports, history and research. Company resources and speaking guidance have their own pages.
+Open the Dashboard to find preparation, tests, interview reports, history and research. Company resources and speaking guidance have their own pages. See the [40-point change and verification log](docs/REVIEW.md) for the changes, test coverage and remaining limits.
 
 ## What you can practise
 
@@ -12,16 +12,22 @@ Open the Dashboard to find preparation, tests, interview reports, history and re
 | --- | --- |
 | Resume & ATS | Upload a file or paste text, compare it with job requirements and see a transparent readiness estimate. Select roadmap topics and save progress before or after a mock interview. |
 | Tests | Run private timed sets for aptitude, DSA, coding, language fundamentals or a mixed round. Mark questions for review and resume the latest test in the same browser. |
-| Assessments | Choose up to 25 questions from the 282-item library. Set one timer, reorder questions, enable guided hints and share a candidate link. Review code runs, written answers and activity in Candidates. |
+| Assessments | Choose up to 25 questions from the 306-item library. Filter by skill, try the daily rotation, reorder questions, set a timer and share a candidate link. Review code runs, written answers and activity in Candidates. |
 | Resume and job | Upload a PDF or DOCX, paste text or try the sample. Add the job description and generate an editable question sheet. |
-| Company interviews | Select from 100 original practice prompts across TCS, Cognizant, Infosys, Accenture, Amazon and Microsoft. Filter by company and topic, review answer outlines and export selected questions. |
+| Company interviews | Select from 124 original practice prompts across TCS, Cognizant, Infosys, Accenture, Amazon, Microsoft, Google, Atlassian and Adobe. Filter by company and topic, review answer outlines and export selected questions. |
 | Aptitude | Solve 160 multiple-choice questions across general aptitude (104), DSA (28) and language fundamentals (28). Search by topic, check worked answers or export a filtered PDF. Practice, Question list and Cheat sheet each have their own URL. |
-| Timed assessments | Select aptitude topics or open Code Trial for 22 JavaScript challenges with 132 test cases. Filter by skill and difficulty or download a practice workbook. Resume a draft, run examples and review your submitted answers and test results. Optional camera checks and tab visibility events appear separately from the score. |
+| Coding | Choose Tests → Coding to practise with 22 JavaScript challenges and 132 test cases. Run examples and review submitted results. Optional camera checks and tab visibility events appear separately from the score. |
 | Live interview | Choose the role, level, duration, interviewer and voice. Check devices, answer aloud or type, and work through follow-ups. Answer feedback appears after the session. |
 | Report and history | Read answer-specific feedback, export a report, replay recent recordings and compare attempts. Speech measurements and timestamped proctor events appear separately from the content score. |
 | Research and settings | Read the rationale behind the rubric, inspect data flow and manage optional provider keys. |
 
-![Aptitude question list showing the topic filter, answer choices and PDF download](docs/screenshots/aptitude.png)
+## Inside the app
+
+![Interview setup showing session length, difficulty, focus and follow-ups](docs/screenshots/format.png)
+
+![Assessment library with filters, previews and selection controls](docs/screenshots/library.png)
+
+![Aptitude practice and topic controls](docs/screenshots/aptitude.png)
 
 ## Run locally
 

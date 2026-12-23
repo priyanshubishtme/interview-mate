@@ -145,6 +145,7 @@ function Plan({ report, onNavigate, analysis }) {
 }
 export default function ResumePage({ section, onNavigate, report }) {
   const [draft, setDraft] = useState(() => loadSetupDraft() || {});
+  const [entry, setEntry] = useState(draft.resume?.raw_text ? 'paste' : 'upload');
   const [text, setText] = useState(draft.resume?.raw_text || '');
   const [role, setRole] = useState(draft.config?.role || 'Full-Stack Engineer');
   const [job, setJob] = useState(draft.config?.job_description || '');
@@ -203,6 +204,7 @@ export default function ResumePage({ section, onNavigate, report }) {
       };
       setDraft(next);
       setText(resume.raw_text);
+      setEntry('paste');
       if (!saveSetupDraft(next))
         setError('Browser storage is full. The result is available on this page only.');
     } catch (e) {
@@ -277,35 +279,59 @@ export default function ResumePage({ section, onNavigate, report }) {
                     onChange={(e) => setExtra(e.target.value)}
                   />
                 </label>
-                <label className="relative flex items-center justify-center gap-3 p-4 rounded-xl border border-dashed border-white/30 focus-within:border-[#e1f534]">
-                  <Upload size={18} /> Upload PDF, DOCX or TXT
-                  <input
-                    className="absolute inset-0 w-full opacity-0 cursor-pointer"
-                    type="file"
-                    accept=".pdf,.docx,.txt"
-                    onChange={(e) => {
-                      const file = e.target.files[0];
-                      e.target.value = '';
-                      if (file) analyse(file);
-                    }}
-                  />
-                </label>
-                <label className="block text-sm">
-                  Resume text · required if no file is uploaded
-                  <textarea
-                    className="qt-input mt-2"
-                    rows={6}
-                    placeholder="Paste your resume or check the text extracted from your file"
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                  />
-                </label>
-                <button
-                  className="qt-btn-primary w-full"
-                  disabled={text.trim().length < 80 || !role.trim()}
-                >
-                  {busy ? 'Reading resume…' : 'Check ATS score'}
-                </button>
+                <div className="border-t border-white/10 pt-5">
+                  <p className="eyebrow">Resume · required</p>
+                  <div className="flex gap-2 mb-4">
+                    {[
+                      ['upload', 'Upload file'],
+                      ['paste', 'Paste or edit text'],
+                    ].map(([id, label]) => (
+                      <button
+                        type="button"
+                        key={id}
+                        aria-pressed={id === entry}
+                        className="border border-white/15 rounded-xl px-3 py-2 text-sm aria-pressed:text-[#e1f534]"
+                        onClick={() => setEntry(id)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {entry === 'upload' ? (
+                    <label className="relative flex items-center justify-center gap-3 p-4 min-h-32 rounded-xl border border-dashed border-white/30 focus-within:border-[#e1f534]">
+                      <Upload size={18} /> Upload PDF, DOCX or TXT
+                      <input
+                        className="absolute inset-0 w-full opacity-0 cursor-pointer"
+                        type="file"
+                        accept=".pdf,.docx,.txt"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          e.target.value = '';
+                          if (file) analyse(file);
+                        }}
+                      />
+                    </label>
+                  ) : (
+                    <label className="block text-sm">
+                      Resume text · at least 80 characters
+                      <textarea
+                        className="qt-input mt-2"
+                        rows={6}
+                        placeholder="Paste your resume or check the text extracted from your file"
+                        value={text}
+                        onChange={(e) => setText(e.target.value)}
+                      />
+                    </label>
+                  )}
+                </div>
+                {entry === 'paste' && (
+                  <button
+                    className="qt-btn-primary w-full"
+                    disabled={text.trim().length < 80 || !role.trim()}
+                  >
+                    {busy ? 'Reading resume…' : 'Check ATS score'}
+                  </button>
+                )}
               </fieldset>
               {error && (
                 <p role="alert" className="text-rose-300">
@@ -330,7 +356,29 @@ export default function ResumePage({ section, onNavigate, report }) {
                       : 'Add your resume and target job to see a score and specific edits.'}
                   </p>
                   <p className="qt-body">
-                    60 points for structure and evidence · 40 for job keyword coverage
+                    See how the 100 points are allocated. A structure-only check covers the first
+                    60.
+                  </p>
+                  {[
+                    ['Contact and headings', 35],
+                    ['Action and measurable impact', 25],
+                    ['Job keyword coverage', 40],
+                  ].map(([label, weight]) => (
+                    <div key={label}>
+                      <div className="flex justify-between text-sm">
+                        <span>{label}</span>
+                        <b>{weight} pts</b>
+                      </div>
+                      <div className="mt-2 rounded-full bg-white/10 h-2">
+                        <div
+                          className="bg-[#cba6e8] rounded-full h-full"
+                          style={{ width: weight + '%' }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  <p className="qt-caption">
+                    Add job skills to compare your resume against specific terms.
                   </p>
                 </>
               ) : (

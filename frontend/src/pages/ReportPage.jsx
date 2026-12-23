@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Copy,
   Download,
-  Film,
   Printer,
   ShieldAlert,
   ShieldCheck,
@@ -166,15 +165,28 @@ export default function ReportPage({
             After an interview, review each answer, see what supported the score and choose the
             skills you want to practise next.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <button type="button" onClick={() => onPracticeAgain?.()} className="qt-btn-primary">
-              Start mock interview <ArrowRight size={16} aria-hidden="true" />
-            </button>
-            <button type="button" onClick={() => onOpenHistory?.()} className="qt-btn-secondary">
-              <Film size={16} aria-hidden="true" /> Open local recordings
-            </button>
-          </div>
-
+          <section className="grid gap-4 md:grid-cols-3 mt-7">
+            {[
+              [
+                'Answer quality',
+                'See which concepts you covered and compare your words with an answer outline.',
+              ],
+              ['Delivery', 'Review pacing, filler words and pauses when speech is available.'],
+              ['Roadmap', 'Turn missing concepts into a practice plan and track the next attempt.'],
+            ].map(([title, body], i) => (
+              <article className="qt-panel" key={title}>
+                <p className="eyebrow">0{i + 1}</p>
+                <h2 className="qt-h2">{title}</h2>
+                <p className="qt-body mt-3">{body}</p>
+              </article>
+            ))}
+          </section>
+          {!savedReports.length && (
+            <p className="qt-body mt-6">
+              Your first report will appear here after a session. Answer at least two different
+              questions to receive a score.
+            </p>
+          )}
           {savedReports.length > 0 && (
             <section className="mt-12">
               <h2 className="qt-h2 mb-4">Recent local reports</h2>
@@ -219,7 +231,7 @@ export default function ReportPage({
     ? activeReport.integrity_events
     : [];
   const integritySummary = activeReport.integrity_summary || {
-    status: integrityEvents.length > 0 ? 'Warnings Logged' : 'Clean Proctored Session',
+    status: integrityEvents.length > 0 ? 'Warnings Logged' : 'No events logged',
     total_violations: integrityEvents.length,
     f11_violations: 0,
     fullscreen_exits: 0,
@@ -282,14 +294,16 @@ export default function ReportPage({
       <article className="relative z-10 mx-auto max-w-6xl space-y-6">
         {/* Compact Animated Hero Band */}
         <header className="qt-panel p-5 sm:p-7">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="qt-chip">{activeReport.role || 'Mock Interview'}</span>
                 <span className="qt-caption">
                   {activeReport.difficulty || 'mid'} ·{' '}
                   {formatDuration(activeReport.total_duration_sec)} ·{' '}
-                  {activeReport.provider || 'offline_fallback'}
+                  {activeReport.demo_mode
+                    ? 'Local rubric'
+                    : activeReport.provider || 'Interview review'}
                 </span>
               </div>
               {activeReport.storage_warning && <p role="alert">{activeReport.storage_warning}</p>}
@@ -301,7 +315,7 @@ export default function ReportPage({
               </p>
             </div>
 
-            <div className="lg:shrink-0">
+            <div className="md:shrink-0">
               <ScoreRing
                 score={activeReport.overall_score}
                 size={126}
@@ -400,6 +414,30 @@ export default function ReportPage({
                 : ' AI feedback can be wrong. Verify important claims.'}
             </p>
           )}
+          {activeReport.monitoring && (
+            <details className="mt-4 rounded-xl border border-white/10 p-4">
+              <summary className="cursor-pointer">
+                Monitoring coverage · {integrityEvents.length}{' '}
+                {integrityEvents.length === 1 ? 'event' : 'events'}
+              </summary>
+              <div className="grid gap-3 sm:grid-cols-3 my-4">
+                {[
+                  ['Face checks', 'faceSamples'],
+                  ['Phone checks', 'phoneSamples'],
+                  ['Sound and mouth checks', 'audioVisualSamples'],
+                ].map(([name, key]) => (
+                  <div className="rounded-xl bg-white/5 p-4" key={key}>
+                    <p className="qt-caption">{name}</p>
+                    <b>{activeReport.monitoring[key] || 'No samples'}</b>
+                  </div>
+                ))}
+              </div>
+              <p className="qt-caption">
+                Counts show sampled frames. Gaps can occur when a device disconnects, a model cannot
+                load or a tab is hidden. Events have no score penalty.
+              </p>
+            </details>
+          )}
           {integrityEvents.length > 0 && (
             <ul className="mt-3 space-y-1 border-t border-[var(--border-subtle)] pt-2.5">
               {integrityEvents.map((ev, i) => (
@@ -443,6 +481,44 @@ export default function ReportPage({
           <Roadmap key={activeReport.session_id} report={activeReport} />
         </div>
         <div className={page === 'Overview' ? 'space-y-6' : 'hidden print:block'}>
+          {activeReport.scoring_method === 'content_v2' && (
+            <section className="qt-panel">
+              <p className="eyebrow">
+                {activeReport.demo_mode ? 'Local rubric' : 'Provider review'}
+              </p>
+              <h2 className="qt-h2">How the score adds up</h2>
+              <div className="grid sm:grid-cols-2 gap-5 mt-4">
+                {[
+                  ['technical_depth', 'Depth', 55],
+                  ['relevance', 'Relevance', 45],
+                ].map(([key, name, weight]) => {
+                  const score = dimensions[key]?.score;
+                  return (
+                    <div key={key}>
+                      <div className="flex justify-between">
+                        <b>
+                          {name} · {weight}%
+                        </b>
+                        <span>{score == null ? 'Insufficient answers' : score + '/100'}</span>
+                      </div>
+                      <div className="mt-2 bg-white/10 h-2 rounded-full">
+                        <div
+                          className="bg-[#64e0ba] h-full rounded-full"
+                          style={{ width: (score || 0) + '%' }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="qt-caption mt-4">
+                {activeReport.demo_mode
+                  ? 'Each main question counts equally. Follow-ups share its weight. '
+                  : ''}
+                Speech, camera and activity flags are separate from answer quality.
+              </p>
+            </section>
+          )}
           <section className="grid gap-4 md:grid-cols-2">
             {summaryCards(activeReport).map(([title, text]) => (
               <article key={title} className="qt-panel">
@@ -882,8 +958,9 @@ export default function ReportPage({
 }
 
 const eventAdvice = {
-  face_lost:
-    'No face was detected for over 2.5 seconds. Check lighting, obstructions and camera position.',
+  camera_disconnected: 'Check camera access and reconnect your device before the next session.',
+  mic_disconnected: 'Check microphone access and the transcript for missing words.',
+  face_lost: 'Check lighting, obstructions and camera position.',
   multiple_faces:
     'The camera model detected multiple faces in consecutive samples. Check for people or faces on screens behind you.',
   possible_phone:

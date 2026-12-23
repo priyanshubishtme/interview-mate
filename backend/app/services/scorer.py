@@ -140,6 +140,9 @@ def _keyword_matched(kw: str, ans_low: str, ans_stems: set[str]) -> bool:
         return all(t in ans_stems for t in tokens) and bool(tokens)
     if re.search(rf"(?<![a-z0-9]){re.escape(kw_low)}(?![a-z0-9])", ans_low):
         return True
+    # Avoid crediting Java for JavaScript or SQL for SQLite.
+    if kw_low in {"java", "sql", "c++", "c#", "go", "react"}:
+        return False
     kw_stem = _stem(kw_low)
     return kw_stem in ans_stems or any(
         s.startswith(kw_stem) and len(kw_stem) >= 4 for s in ans_stems
@@ -148,7 +151,7 @@ def _keyword_matched(kw: str, ans_low: str, ans_stems: set[str]) -> bool:
 
 def _derive_expected_keywords(turn: TurnRecord, req: FinishInterviewRequest) -> list[str]:
     if turn.expected_keywords:
-        return [k.lower().strip() for k in turn.expected_keywords if k.strip()][:8]
+        return list(dict.fromkeys(k.lower().strip() for k in turn.expected_keywords if k.strip()))[:8]
     # Synthesize from question category + question tokens + resume skills/project
     cat_defaults = {
         "intro": ["background", "experience", "built", "impact"],
@@ -199,6 +202,7 @@ def _evaluate_turn_strictly(turn: TurnRecord, req: FinishInterviewRequest) -> di
     )
     is_non_answer = (
         word_count < 4
+        or (bool(matched) and set(ans_words) <= set(" ".join(matched).split()))
         or clean_stripped in NON_ANSWER_PHRASES
         or (phrase_hit and word_count < 16 and len(matched) == 0)
         or (word_count >= 5 and unique_words / max(1, word_count) < 0.35)
@@ -573,8 +577,18 @@ def _fallback_text_scores(req: FinishInterviewRequest) -> tuple[DimensionScore, 
         return empty, empty_rel, [], "No answers were submitted during this session, so content accuracy scored 0/100."
 
     evals = [_evaluate_turn_strictly(t, req) for t in req.turns]
-    avg_depth = _clamp(sum(e["depth"] for e in evals) / len(evals))
-    avg_rel = _clamp(sum(e["relevance"] for e in evals) / len(evals))
+    # A probe should not give one planned question twice the influence.
+    groups = {}
+    for turn, result in zip(req.turns, evals):
+        groups.setdefault(turn.question_id or turn.turn_id, []).append(result)
+
+    def grouped_mean(field):
+        means = [sum(e[field] for e in group) / len(group) for group in groups.values()]
+        return _clamp(sum(means) / len(means))
+
+    question_count = f"{len(groups)} question" + ("" if len(groups) == 1 else "s")
+    avg_depth = grouped_mean("depth")
+    avg_rel = grouped_mean("relevance")
 
     total_expected = sum(len(e["expected"]) for e in evals)
     total_matched = sum(len(e["matched"]) for e in evals)
@@ -625,8 +639,8 @@ def _fallback_text_scores(req: FinishInterviewRequest) -> tuple[DimensionScore, 
             "correct_answers": correct_count,
             "off_topic_or_wrong": off_topic_count,
         },
-        formula_breakdown=[{"metric": "Mean of turn depth scores", "weight": "100%", "actual": f"{len(evals)} turns", "target": "100", "score": avg_depth}],
-        why_it_mattered="Zero-base scoring: points are EARNED solely by matching expected question keywords, explaining technical mechanisms, and citing concrete proof (no free baseline points!).",
+        formula_breakdown=[{"metric": "Mean depth by question", "weight": "100%", "actual": question_count, "target": "100", "score": avg_depth}],
+        why_it_mattered="Each question has equal weight. Follow-ups are averaged with their main answer. Depth uses concept coverage (46), reasoning markers (24), numbers and resume terms (20), and length (10). Low concept coverage caps the score.",
         evidence=tech_evidence[:3],
         one_fix=weak_turn[1]["fix"],
     )
@@ -642,18 +656,19 @@ def _fallback_text_scores(req: FinishInterviewRequest) -> tuple[DimensionScore, 
             "off_topic_count": off_topic_count,
             "concept_hit_pct": round((total_matched / max(1, total_expected)) * 100),
         },
-        formula_breakdown=[{"metric": "Mean of turn relevance scores", "weight": "100%", "actual": f"{len(evals)} turns", "target": "100", "score": avg_rel}],
-        why_it_mattered=f"Measures whether your spoken answers actually answered the exact question asked for {req.config.role}. Unanswered or off-topic turns earn 0–10/100.",
+        formula_breakdown=[{"metric": "Mean relevance by question", "weight": "100%", "actual": question_count, "target": "100", "score": avg_rel}],
+        why_it_mattered=f"Relevance estimates how closely you addressed the prompt for {req.config.role}. It uses concept coverage (58), role and resume terms (24), and answer detail (18).",
         evidence=[
-            f"{correct_count} of {len(req.turns)} answer(s) strongly matched expected concepts; {off_topic_count} were unanswered, wrong, or off-topic."
+            f"Strong coverage on {correct_count} of {len(req.turns)} responses. Low coverage or unanswered responses totalled {off_topic_count}."
         ],
         one_fix=weak_turn[1]["fix"],
     )
 
     summary = (
-        f"Strict rubric evaluated {len(req.turns)} turn(s) for {req.config.role} ({req.config.difficulty}): "
-        f"matched {total_matched}/{total_expected} expected concepts, with {correct_count} showing strong coverage and {off_topic_count} unanswered/off-topic. "
-        "These are concept estimates. Check factual claims independently."
+        f"Your answers covered {total_matched} of {total_expected} target terms across {question_count}. "
+        f"Strong coverage on {correct_count} of {len(evals)} responses. "
+        f"Start your review at {_fmt_time(weak_turn[0].started_at_sec)}. "
+        "This local estimate can miss synonyms and cannot verify factual accuracy."
     )
     return tech_dim, rel_dim, reviews, summary
 
@@ -665,12 +680,12 @@ def _valid_provider_report(data) -> bool:
         dim = data.get(name)
         if not isinstance(dim, dict) or not isinstance(dim.get("score"), (int, float)):
             return False
-        if not 0 <= dim["score"] <= 100 or not isinstance(dim.get("evidence", []), list):
+        if isinstance(dim["score"], bool) or dim.get("measured", True) is not True or not 0 <= dim["score"] <= 100 or not isinstance(dim.get("evidence", []), list):
             return False
     reviews = data.get("question_reviews")
     return isinstance(reviews, list) and all(
         isinstance(r, dict) and isinstance(r.get("score"), (int, float))
-        and 0 <= r["score"] <= 100
+        and not isinstance(r["score"], bool) and 0 <= r["score"] <= 100
         and all(isinstance(r.get(field, []), list) for field in ("tags", "matched_keywords", "missing_keywords"))
         for r in reviews
     )
@@ -825,7 +840,7 @@ async def build_report(req: FinishInterviewRequest) -> InterviewReport:
 
     if answered < 2:
         overall = None
-        summary = (f"Too few answers for an interview score. {answered} usable out of {len(req.turns)} turns. "
+        summary = (f"Too few answers for an interview score. Usable responses so far: {answered} of {len(req.turns)}. "
                    "Give at least two substantive answers. You can still review individual responses below.")
         for dim in dims.values():
             dim.score = None

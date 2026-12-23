@@ -90,11 +90,12 @@ try {
     Resume: ['', 'roadmap'],
     Tests: ['aptitude','dsa','coding','languages','mixed'],
     Setup: ['role', 'format', 'voice', 'resume'],
-    Questions: ['', 'companies', 'aptitude', 'aptitude-list', 'aptitude-cheat', 'trial', 'aptitude-test'],
+    Questions: ['', 'companies', 'companies-resources', 'companies-speaking', 'aptitude', 'aptitude-list', 'aptitude-cheat', 'trial', 'aptitude-test'],
     History: ['sessions', 'progress'],
     Research: [
       '',
       'api-keys',
+      'key-security',
       'data-flow',
       'mach-2013',
       'bandura-1977',
@@ -122,6 +123,9 @@ try {
         assert(!rendered.includes('self-rating'));
       }
       if (name === 'Questions' && !section) assert(rendered.includes('prep-grid'));
+      if (section === 'companies-resources') assert(rendered.includes('Sample papers'));
+      if (section === 'companies-speaking') assert(rendered.includes('Speaking guide'));
+      if (section === 'key-security') assert(rendered.includes('Key security'));
       if (section === 'trial') assert(rendered.includes('Merge booking windows'));
       if (section === 'aptitude-test') assert(rendered.includes('Build your timed test'));
       if (name==='Resume') assert(rendered.includes(section==='roadmap'?'Choose your topics':'ATS readiness estimate'));

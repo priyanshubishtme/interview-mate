@@ -63,7 +63,7 @@ export default function Navbar({
     <header className="pointer-events-none absolute left-0 right-0 top-4 z-50 flex justify-center px-3">
       <nav
         aria-label="Primary navigation"
-        className="pointer-events-auto flex w-full max-w-6xl justify-between items-center gap-1 rounded-2xl border border-white/10 bg-[#121117] shadow-lg px-4 py-2 text-[12px] text-white sm:gap-4"
+        className="pointer-events-auto flex w-full max-w-6xl justify-between items-center gap-1 rounded-2xl border border-white/10 bg-[#121117] shadow-lg px-3 py-2 text-[14px] text-white sm:gap-4"
       >
         {/* Logo + quick nav */}
         <button
@@ -80,16 +80,12 @@ export default function Navbar({
         </button>
 
         {/* Clean nav links: Showcase · Questions · Report · History · Research */}
-        <div className="hidden items-center gap-1 xl:flex">
+        <div className="hidden items-center gap-1 md:flex ml-auto">
           <span className="mr-2 h-3.5 w-px bg-white/15" />
           {[
             ['preview', 'How it works', () => document.getElementById('preview')?.scrollIntoView()],
             ['dashboard', 'Dashboard', () => onNavigate('dashboard')],
-            [
-              'profile',
-              currentAccount() ? 'Profile' : 'Sign in / Sign up',
-              () => onNavigate('profile'),
-            ],
+            ['profile', currentAccount() ? 'Profile' : 'Sign in', () => onNavigate('profile')],
           ].map(([key, label, fn]) => {
             const active = route === key;
             return (
@@ -115,7 +111,7 @@ export default function Navbar({
           onClick={() => setMenuOpen((v) => !v)}
           aria-expanded={menuOpen}
           aria-label="Navigation menu"
-          className="flex h-10 w-10 order-last items-center justify-center rounded-[6px] text-white/90 hover:bg-white/10 xl:hidden"
+          className="flex h-10 w-10 order-last items-center justify-center rounded-[6px] text-white/90 hover:bg-white/10 md:hidden"
         >
           {menuOpen ? <X size={15} /> : <LayoutGrid size={15} />}
         </button>
@@ -138,12 +134,12 @@ export default function Navbar({
       </nav>
 
       {menuOpen && (
-        <div className="glass-pill pointer-events-auto absolute right-3 top-16 max-h-[75dvh] overflow-y-auto flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] xl:hidden">
+        <div className="glass-pill pointer-events-auto absolute right-3 top-16 max-h-[75dvh] overflow-y-auto flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] md:hidden">
           {[
             ['landing', 'Home'],
             ['preview', 'How it works'],
             ['dashboard', 'Dashboard'],
-            ['profile', currentAccount() ? 'Profile' : 'Sign in / Sign up'],
+            ['profile', currentAccount() ? 'Profile' : 'Sign in'],
           ].map(([key, label]) => (
             <button
               key={key}

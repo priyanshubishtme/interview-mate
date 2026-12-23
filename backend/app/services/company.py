@@ -261,7 +261,128 @@ for _company, _questions in _EXTRA.items():
     BANKS[_company].extend(_questions)
 
 
-def tailor(items, config, resume):
+BANKS.update({
+    "Google": [
+        ("Given a sorted list of distinct integers, group consecutive runs into inclusive pairs. Example: [1,2,4] returns [[1,2],[4,4]].",
+         "Keep the run start. Emit a pair at each gap and flush the last run. Empty input gives no pairs.", ["gap", "start", "end", "linear"]),
+        ("Return the shortest prefix of a word that no other word in a list starts with, or null if none exists. Example: for dog in [dog,dot,cat], return dog.",
+         "Count prefix visits in a trie. Read until the first count of one. Test a word that is a prefix of another.", ["prefix", "count", "trie", "visit"]),
+        ("Return the number of distinct islands of land in a binary grid using edge adjacency. Example: [[1,0],[0,1]] returns 2.",
+         "Start a flood fill at each unseen land cell. Mark cells as visited and count starts. Diagonals stay separate.", ["queue", "visited", "neighbor", "grid"]),
+        ("Search suggestions lag only for popular prefixes. What would you measure first?",
+         "Break latency down by prefix and region. Check cache misses and fan-out before proposing a precomputed top list.", ["latency", "cache", "prefix", "region"]),
+        ("How would you estimate the storage needed for a week of map updates?",
+         "State the daily update count, average bytes and replication factor. Multiply by seven and allow for indexes.", ["bytes", "replication", "index", "estimate"]),
+        ("How would you verify a ranking change before expanding a rollout?",
+         "Define a success metric and a latency guardrail. Compare a small cohort with a control and set a rollback threshold.", ["control", "latency", "metric", "rollback"]),
+        ("Tell me about a time you abandoned an elegant design after seeing user feedback.",
+         "Explain the friction, the simpler approach you tried and how you validated it.", ["feedback", "user", "change", "test"]),
+        ("Describe a time you had to defend an estimate with incomplete data.",
+         "Name the unknown, explain your bounds and show how a measurement changed your recommendation.", ["estimate", "risk", "data", "result"]),
+    ],
+    "Atlassian": [
+        ("Given a map of issue IDs to prerequisite IDs, return whether all issues can be completed. All prerequisites are keys. Example: A needs B and B needs A returns false.",
+         "Track remaining dependency counts and process zero-count nodes. A short processed count implies a cycle.", ["cycle", "queue", "dependency", "count"]),
+        ("Given an ordered stream of issue IDs, keep only the last occurrence of each in chronological order. Example: [A,B,A,C] returns [B,A,C].",
+         "Scan backwards with a set and reverse the collected list. Check an empty stream.", ["reverse", "set", "order", "linear"]),
+        ("Given sorted edit times in minutes, split sessions at gaps greater than 5. Return the session count. Example: [1,6,12] returns 2.",
+         "Return zero for empty input. Count the first edit plus adjacent gaps over five. Test the boundary.", ["gap", "adjacent", "empty", "boundary"]),
+        ("How would you prevent two teammates from silently overwriting an issue description?",
+         "Submit the version with edits and reject stale writes. Offer a diff and retry after reconciliation.", ["version", "conflict", "retry", "merge"]),
+        ("A board with thousands of cards loads slowly. How would you isolate the bottleneck?",
+         "Time the query, network and render phases separately. Test pagination and virtual rendering with a large board.", ["render", "query", "network", "pagination"]),
+        ("How would you design notification delivery for a busy team across time zones?",
+         "Queue events per recipient, respect local quiet hours, batch low-priority messages and deduplicate retries.", ["queue", "batch", "time", "retry"]),
+        ("Tell me about a decision you documented for remote colleagues.",
+         "Identify the context they lacked. Compare alternatives, record the decision and describe the response.", ["context", "decision", "team", "feedback"]),
+        ("Describe a disagreement about what to include in a sprint.",
+         "Explain the goal, how you compared risks and what you agreed to postpone.", ["goal", "risk", "priority", "result"]),
+    ],
+    "Adobe": [
+        ("Run-length encode a string as pairs of character and count. Example: aabbba returns [[a,2],[b,3],[a,1]].",
+         "Track the current character and count. Flush on a change and after the final character. Handle empty input.", ["count", "character", "change", "linear"]),
+        ("Rotate a nonempty square pixel matrix clockwise by 90 degrees in place. Example: [[1,2],[3,4]] returns [[3,1],[4,2]].",
+         "Transpose across the diagonal, then reverse each row. Show the corner mapping and constant extra space.", ["transpose", "reverse", "row", "space"]),
+        ("Given a nonempty binary mask, return the smallest inclusive rectangle around all ones as top, left, bottom, right or null if empty of ones. Example: [[0,1],[1,0]] returns [0,0,1,1].",
+         "Scan each cell and update the four extrema for ones. Return null if no cell matched.", ["minimum", "maximum", "row", "column"]),
+        ("How would you implement undo and redo in a drawing tool with a memory budget?",
+         "Keep reversible commands and periodic snapshots. Invalidate redo after a new operation and cap the retained history.", ["command", "history", "snapshot", "memory"]),
+        ("Which tests would catch a font substitution bug in a document exporter?",
+         "Use fixtures for missing fonts, multiple scripts and line wrapping. Compare rendered pages and extracted text.", ["font", "test", "render", "text"]),
+        ("How would you keep a large preview responsive while a user drags a slider?",
+         "Render a smaller preview, cancel obsolete tasks and schedule full quality when the user releases the control.", ["preview", "cancel", "render", "quality"]),
+        ("Tell me about a time accessibility changed a design you shipped.",
+         "Describe a barrier, a keyboard or screen reader check and how you verified the change.", ["keyboard", "user", "test", "change"]),
+        ("Describe a trade-off you made between visual fidelity and speed.",
+         "Give the performance constraint, the visible cost and the benchmark that supported your choice.", ["speed", "quality", "benchmark", "result"]),
+    ],
+})
+
+
+# Each scenario pairs the spoken prompt with observable answer evidence.
+SCENARIOS = {
+    "hr": [
+        ("Which part of this role matches the work you want to do next?", "Connect a responsibility to a specific example and a learning goal.", "role example goal"),
+        ("How did you respond when feedback changed your priorities?", "Give the original priority, the feedback and one concrete change.", "feedback priority change"),
+        ("Tell me about a commitment you had to renegotiate.", "Explain the risk, who you told and the revised agreement.", "risk deadline team"),
+        ("When did you ask for help instead of continuing alone?", "Name the blocker, what you tried and what you learned.", "help tried learned"),
+        ("What would you aim to accomplish in your first month?", "Identify a user, an early task and a way to check progress.", "user task feedback"),
+        ("Which working habit are you actively improving?", "State a habit, a recent example and your measure of progress.", "example practice progress"),
+        ("Describe a time you gave someone difficult feedback.", "Describe the behavior, impact and next action you agreed on.", "feedback impact action"),
+    ],
+    "communication": [
+        ("A customer asks why a release is delayed. Give your actual reply.", "Acknowledge the delay, explain the impact and commit to the next update.", "delay impact update"),
+        ("Explain a cache to a colleague who has never written code.", "Give an analogy and show how an old copy can go stale.", "copy faster stale"),
+        ("Your manager asks you to make an app faster. What would you ask first?", "Identify a user journey, a baseline and an agreed target.", "user time target"),
+        ("Hand over an unresolved bug to the next shift in three sentences.", "Describe the failure, evidence gathered and next test.", "error logs test"),
+        ("A teammate interrupts your proposal with an objection. How do you respond?", "Restate the concern and propose an experiment both sides can accept.", "concern test agree"),
+        ("Explain a change in scope to a client without using technical terms.", "Name the goal, what will change and what decision you need.", "goal change decision"),
+        ("Give a short status update after a service recovers.", "Cover impact, current status and what you will monitor.", "impact restored monitor"),
+    ],
+    "SQL": [
+        ("Why might a LEFT JOIN drop customers after you add a filter?", "Explain how a WHERE condition rejects NULLs and move the filter into ON.", "where null join"),
+        ("How would you return the latest order per customer when timestamps tie?", "Partition by customer and order by timestamp then a unique ID. Filter row number one.", "partition order id"),
+        ("An aggregate doubles after a join. How would you debug it?", "Check the grain and count matches per key. Aggregate child rows before joining.", "count key aggregate"),
+    ],
+    "Python": [
+        ("Why can a Python function remember items from a previous call?", "Show a mutable default list and replace it with None and a fresh list.", "default list none"),
+        ("How would you process a log larger than memory in Python?", "Stream lines with a file iterator and aggregate incrementally.", "file iterator memory"),
+        ("When would you use a context manager around a file?", "Explain with, closing the file and behavior on exceptions.", "with close exception"),
+    ],
+    "JavaScript": [
+        ("Why can an older search response replace a newer result?", "Trace asynchronous requests and guard by request ID or abort stale requests.", "request abort response"),
+        ("What runs first after synchronous code, a resolved promise callback or a zero-delay timer?", "Explain the microtask queue and the next timer task.", "promise microtask timer"),
+        ("Why might editing a nested property change two copies of an object?", "Explain shared references after a shallow copy and copy the changed path.", "reference shallow copy"),
+    ],
+    "Testing": [
+        ("How would you test a discount that starts at exactly midnight?", "Control the clock and time zone and check values either side of the boundary.", "clock zone boundary"),
+        ("A test only fails in the full suite. How would you isolate it?", "Shuffle the order, narrow the failing pair and reset shared state.", "order state reset"),
+        ("Which checks belong in a checkout integration test?", "Use realistic data and verify order persistence on success and rollback on failure.", "order failure rollback"),
+    ],
+    "System design": [
+        ("A queue grows faster than workers drain it. What would you change?", "Compare arrival rate and throughput, identify bottlenecks and bound retries.", "rate queue retry"),
+        ("How would you keep inventory correct during a flash sale?", "Use conditional updates or reservations, expire holds and deduplicate retries.", "update reservation retry"),
+        ("How would you roll out a new schema without downtime?", "Expand first, backfill, switch reads and remove old fields after verification.", "backfill read rollback"),
+    ],
+}
+
+
+def tailor(items, config, resume, live=False, generated=False):
+    def place(index, row, label, category):
+        prompt, hint, terms = row
+        item = items[index]
+        item.text = prompt
+        item.source_evidence = label
+        item.category = category
+        item.expected_keywords = terms.split()
+        item.ideal_answer_hint = hint
+        item.max_followups = int(category == "technical")
+
+    def sequence(name):
+        pool = SCENARIOS[name]
+        offset = (int(live) + ["junior", "mid", "senior"].index(config.difficulty)) % len(pool)
+        return pool[offset:] + pool[:offset]
+
     # Preserve the opening and closing, even for short interviews.
     slots = list(range(1, len(items) - 1))
     jd = " ".join(config.job_description.split())
@@ -278,6 +399,19 @@ def tailor(items, config, resume):
         item.expected_keywords = ([skill] if skill else []) + ["built", "because", "result", "test"]
         item.ideal_answer_hint = "Connect one requirement to a real task. Describe your decision, why you made it and how you checked the result."
         item.source_evidence = "Job description and resume"
+    if config.skill and config.company and len(slots) == 1:
+        # Short interviews can have just one slot after the job-specific prompt.
+        # Preserve a company exercise and ask for the selected skill in its solution.
+        selected = items[slots[0]]
+    else:
+        selected = None
+    if config.skill and slots and not selected:
+        for row in sequence(config.skill)[:max(1, len(slots) // 3)]:
+            place(slots.pop(0), row, config.skill, "technical")
+    if config.focus in ("hr", "communication") and not selected:
+        for row in sequence(config.focus)[:max(1, len(slots) - int(bool(config.company)))]:
+            if slots:
+                place(slots.pop(0), row, config.focus, "behavioral")
     if config.company and slots:
         bank = BANKS[config.company]
         context = (jd + " " + resume.raw_text).lower()
@@ -287,6 +421,9 @@ def tailor(items, config, resume):
             return -10 * priority - sum(
             word in context for word in re.findall(r"sql|java|python|array|team|project|payment", row[0].lower()))
         ranked = sorted(bank, key=rank)
+        if live:
+            offset = min(max(1, len(slots)-1), len(ranked)//2)
+            ranked = ranked[offset:] + ranked[:offset]
         for pos, (question, hint, keywords) in zip(slots[-min(len(bank), max(1, len(slots)-1)):], ranked):
             item = items[pos]
             item.category = "behavioral" if question.startswith(("What would", "Tell me")) else "technical"
@@ -295,4 +432,23 @@ def tailor(items, config, resume):
             item.expected_keywords = keywords
             item.ideal_answer_hint = hint
             item.max_followups = 1
+    if selected:
+        selected.text += f" Include a {config.skill} example in your reasoning."
+        selected.expected_keywords = [config.skill.lower(), *selected.expected_keywords]
+        selected.ideal_answer_hint += f" Show how {config.skill} applies."
+    if live and not generated:
+        items[0].text = f"What made you apply for this {config.role} position, and which project shows your fit?"
+        items[0].expected_keywords = ["project", "built", "role", "because", *resume.skills[:2]]
+        items[0].ideal_answer_hint = "Connect a responsibility in the role to a project. Explain your contribution and the outcome."
+        items[-1].text = "Before we wrap up, what would you like to know about the team or its goals?"
+    for item in items:
+        if not config.followups:
+            item.max_followups = 0
+        if item.category == "technical" and not generated:
+            if config.difficulty == "senior" and item.order % 3 == 0:
+                item.text += " What failure mode would change your approach?"
+                item.ideal_answer_hint += " Name a realistic failure and a mitigation."
+            elif config.difficulty == "junior" and item.order % 3 == 0:
+                item.text += " Walk through one small example."
+                item.ideal_answer_hint += " Trace a small input or describe a specific case."
     return items

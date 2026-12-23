@@ -21,11 +21,13 @@ class ResumeProfile(BaseModel):
 
 class InterviewConfig(BaseModel):
     role: str
-    company: Literal["", "TCS", "Cognizant", "Infosys", "Accenture", "Amazon", "Microsoft"] = ""
+    company: Literal["", "TCS", "Cognizant", "Infosys", "Accenture", "Amazon", "Microsoft", "Google", "Atlassian", "Adobe"] = ""
     job_description: str = ""
     length_minutes: Literal[5, 10, 20, 30, 40] = 10
     difficulty: Literal["junior", "mid", "senior"] = "mid"
-    focus: Literal["balanced", "project_deep_dive", "technical", "behavioral"] = "balanced"
+    focus: Literal["balanced", "project_deep_dive", "technical", "behavioral", "hr", "communication"] = "balanced"
+    skill: Literal["", "SQL", "JavaScript", "Python", "System design", "Testing"] = ""
+    followups: bool = True
     persona: Literal["female", "male"] = "female"
     voice: str = "en-US-AriaNeural"
     resume_only: bool = True

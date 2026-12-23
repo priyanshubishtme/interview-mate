@@ -530,7 +530,7 @@ formulas.push(
   ['Progressions', 'Term n = a + (n−1)d for constant differences or a × rⁿ⁻¹ for constant ratios.'],
   [
     'Geometry',
-    'Rectangle area = length × width. Perimeter = 2(length + width). Circle area = πr².',
+    'Given perimeter P and length L, width = P/2 − L. Check that the width is positive before computing area. Circle area = πr².',
   ],
   ['Volume', 'Box volume = length × width × height. 1 litre = 1,000 cubic centimetres.'],
   [
@@ -602,16 +602,19 @@ formulas.push(
     'Compound interest',
     'Annual balance = principal × (1 + annual rate) raised to the number of years.',
   ],
-  ['Probability', 'For equally likely outcomes, probability = favorable outcomes / all outcomes.'],
+  [
+    'Equally likely outcomes',
+    'For equally likely outcomes, probability = favorable outcomes / all outcomes.',
+  ],
   ['Permutations', 'Ordered arrangements of r distinct items from n: n! / (n − r)!.'],
   ['Combinations', 'Unordered selections of r distinct items from n: n! / (r! × (n − r)!).'],
-  ['Sets', 'For two sets, |A ∪ B| = |A| + |B| − |A ∩ B|.'],
+  ['Inclusion and exclusion', 'For two sets, |A ∪ B| = |A| + |B| − |A ∩ B|.'],
   [
-    'Remainders',
+    'Modular arithmetic',
     'Reduce intermediate sums and products modulo the divisor. Check repeating cycles for powers.',
   ],
   ['Mixtures', 'Track the amount of each ingredient before and after a change.'],
-  ['Relative speed', 'For opposite directions add speeds. For the same direction subtract speeds.'],
+  ['Closing speed', 'For opposite directions add speeds. For the same direction subtract speeds.'],
   [
     'Average speed',
     'Divide total distance by total time. Do not average speeds unless the time intervals are equal.',
@@ -621,22 +624,85 @@ formulas.push(
     'Passing a point uses train length. Passing a platform uses train length plus platform length.',
   ],
   [
-    'Boats',
+    'Upstream and downstream',
     'Downstream speed = still-water speed + current. Upstream speed = still-water speed − current.',
   ],
   [
     'Clocks',
     'The minute hand moves 6 degrees per minute and the hour hand moves 0.5 degrees per minute.',
   ],
-  ['Geometry', 'Rectangle area = length × width. Perimeter = 2 × (length + width).'],
+  ['Rectangle dimensions', 'Rectangle area = length × width. Perimeter = 2 × (length + width).'],
   ['Number systems', 'For positive integers a and b, gcd(a,b) × lcm(a,b) = a × b.'],
   [
-    'Ranking',
-    'Total people = position from front + position from back − 1 when there are no ties.',
+    'Positions in a line',
+    'If you are 4th from the front and 7th from the back, the line has 4 + 7 − 1 = 10 people.',
   ],
   ['Conditional logic', 'If A implies B, not B implies not A. B alone does not establish A.'],
   [
     'Debugging',
     'Reproduce the failure, isolate the smallest failing input, fix the cause and add a regression test.',
+  ],
+);
+
+formulas.push(
+  [
+    'Weighted scores',
+    'Multiply each score by its weight, then divide the sum by total weight. A 60 worth 25% and an 80 worth 75% give 75.',
+  ],
+  [
+    'Replacement mixtures',
+    'After replacing a fraction f with water n times, the original solute remaining is initial amount × (1 − f)ⁿ. Mix before each removal.',
+  ],
+  [
+    'Pipes and leaks',
+    'A pipe fills in 4 hours and a leak empties in 12. Net rate is 1/4 − 1/12 = 1/6 tank per hour.',
+  ],
+  [
+    'Calendar shifts',
+    '365 days move the weekday forward by one. A period containing 366 days moves it by two.',
+  ],
+  [
+    'Displacement example',
+    'Track east and north as positive coordinates. After 3 km east and 4 km south the displacement is 5 km southeast, while the distance walked is 7 km.',
+  ],
+  [
+    'Divisibility by 11',
+    'For 3 or 9, test the sum of digits. For 11, check whether the alternating digit sum is a multiple of 11.',
+  ],
+  [
+    'Sequences',
+    'For an arithmetic pattern, term n = first + (n − 1) × difference. For a geometric pattern, term n = first × ratioⁿ⁻¹.',
+  ],
+  [
+    'Percentage points',
+    'Check units and the denominator. A rise from 20% to 25% is 5 percentage points and a 25% relative increase.',
+  ],
+  [
+    'Subject and verb',
+    'Ignore intervening phrases when deciding number. In “The list of issues is long”, the subject is list.',
+  ],
+  [
+    'Syllogisms',
+    'If all A are B and some B are C, A and C may be disjoint. Draw two different valid diagrams before concluding.',
+  ],
+  [
+    'Binary trees',
+    'A binary tree with h levels has at most 2ʰ − 1 nodes. A chain has one node per level.',
+  ],
+  [
+    'Sliding windows',
+    'Maintain the current sum by adding the incoming element and subtracting the outgoing one. For fixed width this takes linear time.',
+  ],
+  [
+    'Staircase recurrence',
+    'Write the state, transition and base case before coding. For one- or two-step stairs, ways(n) = ways(n−1) + ways(n−2), starting with 1 and 1.',
+  ],
+  [
+    'Graph traversal',
+    'Use BFS for fewest edges in an unweighted graph. Mark nodes when enqueued. A visited set prevents cycles.',
+  ],
+  [
+    'Database indexes',
+    'For an index on (team, date), check whether the query constrains team before assuming a fast date lookup. Inspect the query plan.',
   ],
 );

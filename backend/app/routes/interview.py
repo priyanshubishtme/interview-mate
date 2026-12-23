@@ -69,7 +69,7 @@ async def start_interview(req: StartInterviewRequest) -> StartInterviewResponse:
                 notice=None,
             )
 
-    questions, opening, provider, demo_mode, notice = await create_question_plan(req.config, req.resume)
+    questions, opening, provider, demo_mode, notice = await create_question_plan(req.config, req.resume, live=True)
     return StartInterviewResponse(
         session_id=session_id,
         provider=provider,

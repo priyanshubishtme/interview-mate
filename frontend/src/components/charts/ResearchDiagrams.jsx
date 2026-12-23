@@ -9,11 +9,9 @@ export default function ResearchFigure({ articleId }) {
     <figure className="rounded-[18px] border border-white/10 bg-[#0d0c13] p-5 sm:p-6">
       <div className="mb-3 flex items-center justify-between gap-2">
         <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#CBA6E8]">
-          Conceptual Figure
+          Practice sequence
         </span>
-        <span className="text-[11px] text-[#9A97A6]">
-          Practice illustration · no study data plotted
-        </span>
+        <span className="text-[11px] text-[#9A97A6]">Illustration only</span>
       </div>
 
       {articleId === 'mach-2013' && (
@@ -98,7 +96,7 @@ export default function ResearchFigure({ articleId }) {
       )}
 
       {articleId === 'roediger-2006' && (
-        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="flow-steps">
           {[
             'Study one example',
             'Close your notes',
@@ -164,7 +162,7 @@ export default function ResearchFigure({ articleId }) {
       )}
 
       {articleId === 'mccarthy-2004' && (
-        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="flow-steps">
           {[
             'Notice a pause',
             'Replay the prompt',

@@ -28,8 +28,8 @@ function blank() {
   };
 }
 const tabs = [
-  ['builder', 'Assessments', ClipboardList],
   ['library', 'Question library', Library],
+  ['builder', 'Assessments', ClipboardList],
   ['candidates', 'Candidates', Users],
 ];
 export default function AssessmentsPage({ section, onPage }) {
@@ -44,7 +44,7 @@ export default function AssessmentsPage({ section, onPage }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [share, setShare] = useState(null);
-  const tab = section?.startsWith('candidate-') ? 'candidates' : section || 'builder';
+  const tab = section?.startsWith('candidate-') ? 'candidates' : section || 'library';
   const paperId = take ? section.slice(5) : null;
   const reviewing = !take && tab === 'candidates';
   useEffect(() => {
@@ -417,7 +417,8 @@ function LibraryPage({ items, selected, toggle, back }) {
   const [preview, setPreview] = useState(null);
   const [limit, setLimit] = useState(12);
   const [sort, setSort] = useState('default');
-  const rows = items
+  const [day] = useState(() => Math.floor(Date.now() / 86400000));
+  const matches = items
     .filter(
       (q) =>
         Object.entries(filters).every(([field, value]) => !value || q[field] === value) &&
@@ -435,6 +436,9 @@ function LibraryPage({ items, selected, toggle, back }) {
             ? a.minutes - b.minutes
             : 0,
     );
+  // Step by one to cycle through every start position, even for short filtered lists.
+  const offset = matches.length ? day % matches.length : 0;
+  const rows = sort === 'daily' ? matches.slice(offset).concat(matches.slice(0, offset)) : matches;
   function selection(q) {
     const picked = selected.includes(q.id);
     return (
@@ -453,9 +457,10 @@ function LibraryPage({ items, selected, toggle, back }) {
     <>
       <header className="flex flex-wrap justify-between gap-4 items-center">
         <div>
+          <p className="eyebrow">Assessments</p>
           <h1 className="qt-display">Question library</h1>
           <p className="qt-body mt-1">
-            {rows.length} matches · {items.length} questions
+            {rows.length} {rows.length === 1 ? 'match' : 'matches'} · {items.length} questions
           </p>
         </div>
         <button className="qt-btn-primary" onClick={back}>
@@ -488,7 +493,9 @@ function LibraryPage({ items, selected, toggle, back }) {
             >
               <option value="">{label}</option>
               {[...new Set(items.map((q) => q[key]).filter(Boolean))].sort().map((v) => (
-                <option key={v}>{v}</option>
+                <option value={v} key={v}>
+                  {v} ({items.filter((q) => q[key] === v).length})
+                </option>
               ))}
             </select>
           ),
@@ -503,6 +510,7 @@ function LibraryPage({ items, selected, toggle, back }) {
           onChange={(e) => setSort(e.target.value)}
         >
           <option value="default">Recommended order</option>
+          <option value="daily">Daily rotation</option>
           <option value="title">Title A–Z</option>
           <option value="skill">Skill A–Z</option>
           <option value="time">Shortest first</option>
@@ -546,6 +554,7 @@ function LibraryPage({ items, selected, toggle, back }) {
       {preview && (
         <Modal label="Question preview" onClose={() => setPreview(null)}>
           <div className="space-y-4">
+            <h2 className="eyebrow pr-10">Question preview</h2>
             <Problem item={preview} />
             {preview.quiz && (
               <ol>
@@ -580,7 +589,12 @@ function Candidates({ data, refresh, open }) {
   return (
     <>
       <header className="flex justify-between items-center">
-        <h1 className="qt-display">Candidates</h1>
+        <div>
+          <h1 className="qt-display">Candidates</h1>
+          <p className="qt-body mt-2">
+            Review attempts from assessment links you shared in this workspace.
+          </p>
+        </div>
         <button className="qt-btn-secondary" onClick={refresh}>
           Refresh
         </button>

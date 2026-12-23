@@ -12,6 +12,34 @@ import React, { useState } from 'react';
 import { getBanks } from '../lib/api';
 const links = [
   [
+    'Google · Technical internship interview guide',
+    'https://services.google.com/fh/files/misc/preparing_for_google_technical_internship_interviews.pdf',
+  ],
+  [
+    'Atlassian · Engineering interview guide',
+    'https://www.atlassian.com/company/careers/resources/interviewing/engineering',
+  ],
+  [
+    'Adobe · Preparing your resume and interview',
+    'https://www.adobe.com/acrobat/resources/resume-preparation-research.html',
+  ],
+  [
+    'Accenture · Skills interview',
+    'https://www.accenture.com/ae-en/blogs/blogs-careers/getting-ready-for-the-skills-interview',
+  ],
+  [
+    'Accenture · Behavioral interview',
+    'https://www.accenture.com/bg-en/blogs/blogs-careers/how-to-prepare-for-a-behavioral-interview',
+  ],
+  [
+    'Infosys · 2025 sample questions',
+    'https://www.infosys.com/careers/hackwithinfy/2025/sample-questions_hwi.pdf',
+  ],
+  [
+    'TCS iON · Cognitive assessment and sample test',
+    'https://www.tcsion.com/hub/national-qualifier-test/cognitive-ability/',
+  ],
+  [
     'Infosys · 2024 sample problems',
     'https://www.infosys.com/careers/hackwithinfy/2024/images/sample-questions_hwi.pdf',
   ],
@@ -72,6 +100,12 @@ const links = [
   ],
 ];
 const plans = {
+  Google:
+    'Walk through an example before optimizing. Show the invariant that makes your algorithm correct.',
+  Adobe:
+    'Use an editing workflow to explain a data structure, then describe how you would test the output.',
+  Atlassian:
+    'Clarify the collaboration problem. Discuss consistency, offline edits and how a teammate would recover from a conflict.',
   TCS: 'Warm up with numerical, verbal and reasoning drills. Then explain one SQL query and your project contribution aloud.',
   Cognizant:
     'Trace an array problem, explain a join with and without matching rows, then rehearse a teamwork example.',
@@ -96,7 +130,8 @@ export default function Guide({ section, onPage }) {
       : section === 'companies-speaking'
         ? 'Speaking guide'
         : 'Questions';
-  const setMode = (name) =>
+  const setMode = (name) => {
+    if (name === 'PDF library') setQuery('');
     onPage(
       name === 'PDF library'
         ? 'companies-resources'
@@ -104,6 +139,7 @@ export default function Guide({ section, onPage }) {
           ? 'companies-speaking'
           : 'companies',
     );
+  };
   const [banks, setBanks] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -145,22 +181,49 @@ export default function Guide({ section, onPage }) {
 
   return (
     <section className="qt-panel space-y-4 p-3 sm:p-6" aria-label="Company preparation">
-      <div className="flex flex-wrap justify-between gap-2 text-xs sm:text-base sm:justify-start sm:gap-5 border-b border-white/10 pb-2">
-        {['Questions', 'PDF library', 'Speaking guide'].map((name) => (
-          <button
-            key={name}
-            aria-pressed={mode === name}
-            className="py-2 text-white/60 aria-pressed:text-[#e1f534]"
-            onClick={() => setMode(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
+      {mode !== 'Questions' && (
+        <button className="text-sm text-[#cba6e8]" onClick={() => setMode('Questions')}>
+          ← Company questions
+        </button>
+      )}
       {mode === 'Speaking guide' && (
         <>
           {' '}
-          <div className="grid gap-5 md:grid-cols-3">
+          <section className="speech-example">
+            <p className="eyebrow">One-minute rehearsal</p>
+            <h2 className="qt-h2">Tell me about a problem you solved.</h2>
+            <p className="qt-body">
+              Read this example aloud. Pause between the three parts, then try it with your own
+              facts.
+            </p>
+            {[
+              [
+                '0–10s',
+                'Lead with the problem',
+                'Customers were seeing duplicate bookings when a slow connection caused a retry. I owned the booking endpoint.',
+              ],
+              [
+                '10–45s',
+                'Show the decision',
+                'I traced two requests with the same details. Disabling the button would miss retries from other clients, so I gave each booking a unique request ID and stored it with the result.',
+              ],
+              [
+                '45–60s',
+                'Give evidence',
+                'I sent two requests at once in a test. Both returned the same booking, and the database contained one row.',
+              ],
+            ].map(([time, title, line]) => (
+              <div key={time}>
+                <span>{time}</span>
+                <div>
+                  <b>{title}</b>
+                  <p>“{line}”</p>
+                </div>
+              </div>
+            ))}
+          </section>
+          <h2 className="qt-h2">Speaking drills</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
             {[
               [
                 '01 · Explain a decision',
@@ -255,28 +318,6 @@ export default function Guide({ section, onPage }) {
                 <option key={t}>{t}</option>
               ))}
             </select>
-            {visibleBanks.length > 0 && (
-              <button
-                className="text-sm text-[#e1f534] py-3"
-                onClick={() =>
-                  downloadWorkbook(
-                    onlyPicked
-                      ? 'Selected questions'
-                      : (company || 'Companies') + ' - ' + (topic || 'All topics'),
-                    visibleBanks.flatMap(([c, items]) =>
-                      items.map(([q, a]) => [c + ' | ' + topicOf(q) + ' | ' + q, a]),
-                    ),
-                  )
-                }
-              >
-                Save PDF
-              </button>
-            )}
-            {visibleBanks.length > 0 && (
-              <button type="button" className="text-sm text-[#e1f534] py-3" onClick={exportBank}>
-                JSON
-              </button>
-            )}
           </div>
           <div className="flex gap-4 items-center flex-wrap">
             <button
@@ -287,7 +328,12 @@ export default function Guide({ section, onPage }) {
             >
               {onlyPicked ? 'Return to bank' : 'Show selected (' + picked.length + ')'}
             </button>
-            <span className="qt-caption">Save PDF exports the questions currently shown.</span>
+            <button className="qt-btn-secondary" onClick={() => setMode('PDF library')}>
+              PDF library
+            </button>
+            <button className="qt-btn-secondary" onClick={() => setMode('Speaking guide')}>
+              Speaking guide
+            </button>
           </div>
           <input
             type="search"
@@ -335,7 +381,7 @@ export default function Guide({ section, onPage }) {
                   {items.map(([question, hint, keywords], index) => (
                     <li
                       key={`${name}-${question}`}
-                      className="rounded-lg border border-white/10 bg-black/25 p-4"
+                      className="rounded-2xl border border-white/10 bg-black/25 p-4 sm:p-6"
                     >
                       <div className="flex items-start gap-3">
                         <span className="shrink-0 font-mono text-sm text-[#e1f534]">
@@ -356,8 +402,11 @@ export default function Guide({ section, onPage }) {
                             />{' '}
                             Select · {topicOf(question)}
                           </label>
-                          <p className="font-medium text-white">{question}</p>
-                          <p className="qt-body">Answer outline: {hint}</p>
+                          <h3 className="font-semibold text-lg leading-snug">{question}</h3>
+                          <div className="answer-outline">
+                            <b>Answer outline</b>
+                            <p>{hint}</p>
+                          </div>
                           {keywords?.length > 0 && (
                             <p className="qt-caption">Consider: {keywords.join(' · ')}</p>
                           )}
@@ -369,32 +418,69 @@ export default function Guide({ section, onPage }) {
               </section>
             ))}
           </div>
+          <div className="flex gap-5 items-center flex-wrap border-t border-white/10 pt-3">
+            <span className="qt-caption">Export visible questions</span>{' '}
+            {visibleBanks.length > 0 && (
+              <button
+                className="text-sm text-[#e1f534] py-3"
+                onClick={() =>
+                  downloadWorkbook(
+                    onlyPicked
+                      ? 'Selected questions'
+                      : (company || 'Companies') + ' - ' + (topic || 'All topics'),
+                    visibleBanks.flatMap(([c, items]) =>
+                      items.map(([q, a]) => [c + ' | ' + topicOf(q) + ' | ' + q, a]),
+                    ),
+                  )
+                }
+              >
+                Save PDF
+              </button>
+            )}
+            {visibleBanks.length > 0 && (
+              <button type="button" className="text-sm text-[#e1f534] py-3" onClick={exportBank}>
+                JSON
+              </button>
+            )}
+          </div>{' '}
         </div>
       )}
       {mode === 'PDF library' && (
         <div>
           <h3 className="qt-h2">Company resources</h3>
           <p className="qt-body mt-3">
-            Explore official sample questions and preparation resources.
+            Open original papers and guides on the publisher’s site. Search by company or topic.
           </p>
-          <div className="grid sm:grid-cols-2 gap-3 my-4">
-            <a
-              className="qt-panel p-4 hover:border-[#cba6e8]"
-              href="https://www.infosys.com/careers/hackwithinfy/2026/sample-questions_hwi.pdf"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Infosys HackWithInfy · sample questions PDF ↗
-            </a>
-            <a
-              className="qt-panel p-4 hover:border-[#cba6e8]"
-              href="https://www.tcsion.com/hub/national-qualifier-test/cognitive-ability/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              TCS iON · cognitive assessment and sample test ↗
-            </a>
-          </div>
+          <input
+            type="search"
+            aria-label="Find resources"
+            className="qt-input mt-4"
+            placeholder="Search sample papers and guides"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {!links.some(([name]) => name.toLowerCase().includes(query.toLowerCase().trim())) && (
+            <p className="mt-3">No matching resources.</p>
+          )}
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {links
+              .filter(([name]) => name.toLowerCase().includes(query.toLowerCase().trim()))
+              .map(([name, url]) => (
+                <li key={url}>
+                  <a
+                    className="block rounded-xl border border-white/10 bg-black/20 p-4 text-sm hover:border-[#cba6e8]"
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <span className="block text-[#cba6e8] text-xs mb-2">
+                      {url.endsWith('.pdf') ? 'PDF' : new URL(url).hostname}
+                    </span>
+                    {name} ↗
+                  </a>
+                </li>
+              ))}
+          </ul>{' '}
           <h4 className="font-semibold mt-6">Rehearse Lift workbooks</h4>
           <p className="qt-caption my-3">
             Choose a topic to preview the complete set or download a PDF with a separate answer key.
@@ -442,25 +528,6 @@ export default function Guide({ section, onPage }) {
               </div>
             </section>
           ))}
-          <h3 className="qt-h2 my-5">External sample papers</h3>
-          <h3 className="qt-h2">Sample papers and reference guides</h3>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {links.map(([name, url]) => (
-              <li key={url}>
-                <a
-                  className="block rounded-xl border border-white/10 bg-black/20 p-4 text-sm hover:border-[#cba6e8]"
-                  href={url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <span className="block text-[#cba6e8] text-xs mb-2">
-                    {url.endsWith('.pdf') ? 'PDF' : new URL(url).hostname}
-                  </span>
-                  {name} ↗
-                </a>
-              </li>
-            ))}
-          </ul>
         </div>
       )}
     </section>

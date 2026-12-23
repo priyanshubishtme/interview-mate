@@ -7,8 +7,8 @@ const ParticleBust = React.lazy(() => import('../components/ParticleBust'));
 
 export default function LandingPage({ section, onNavigate, onStatusChange }) {
   useEffect(() => {
-    if (section === 'showcase')
-      document.getElementById('showcase')?.scrollIntoView({ block: 'start' });
+    if (['preview', 'faq', 'showcase'].includes(section))
+      document.getElementById(section)?.scrollIntoView({ block: 'start' });
   }, [section]);
   const trackRef = useRef(null);
   const scrollStateRef = useRef({ zoomProgress: 0, shiftX: 0, dissolve: 0, reform: 0 });
@@ -152,52 +152,17 @@ export default function LandingPage({ section, onNavigate, onStatusChange }) {
       </section>
       <Walkthrough persona={persona} />
       <section id="showcase" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-14">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-3xl tracking-tight">Choose a practice session</h2>
-        </div>
-        <div className="grid gap-3 md:grid-cols-2">
-          {[
-            [
-              'Company questions',
-              '100 prompts with answer outlines and sample papers.',
-              'companies',
-            ],
-            [
-              'Code Trial',
-              'Build a timed assessment, share its link and review candidates.',
-              'assessments',
-            ],
-            [
-              'Aptitude practice',
-              '160 questions across aptitude, DSA and language fundamentals.',
-              'aptitude',
-            ],
-            ['Resume & ATS', 'Check your job match and build a practice roadmap.', 'ats'],
-            ['Timed tests', 'Start a private coding, aptitude or mixed test.', 'tests'],
-            [
-              'Resume rehearsal',
-              'Build an editable question sheet for your target role.',
-              'resume',
-            ],
-          ].map(([title, desc, id]) => (
-            <button
-              key={id}
-              className="qt-panel group p-6 text-left hover:border-[#cba6e8]"
-              onClick={() =>
-                id === 'ats'
-                  ? onNavigate('resume')
-                  : id === 'tests'
-                    ? onNavigate('tests')
-                    : id === 'assessments'
-                      ? onNavigate('assessments')
-                      : onNavigate('questions', id)
-              }
-            >
-              <ArrowUpRight className="float-right text-[#cba6e8]" size={18} />
-              <h3 className="text-lg">{title}</h3>
-              <p className="qt-body mt-2">{desc}</p>
-            </button>
-          ))}
+        <div className="workspace-heading">
+          <div>
+            <p className="eyebrow">Your workspace</p>
+            <h2 className="text-3xl tracking-tight">Plan your next practice session</h2>
+            <p className="qt-body mt-2">
+              Prepare a question sheet, take a timed test or review your last recording.
+            </p>
+          </div>
+          <button className="qt-btn-primary" onClick={() => onNavigate('dashboard')}>
+            Open dashboard <ArrowUpRight size={17} />
+          </button>
         </div>
       </section>
       <PrivacyAndFaqSection />
@@ -233,7 +198,7 @@ function PrivacyAndFaqSection() {
   const [openFaq, setOpenFaq] = useState(-1);
 
   return (
-    <section className="border-t border-white/10 bg-[#07060b] px-6 py-16 text-white">
+    <section id="faq" className="border-t border-white/10 bg-[#07060b] px-6 py-16 text-white">
       <div className="mx-auto max-w-6xl space-y-14">
         {/* Interactive Frequently Asked Questions (Smooth Grid Accordion CSS + Exact Alignment) */}
         <div className="grid items-start gap-10 lg:grid-cols-12">
@@ -440,11 +405,10 @@ function SiteFooter({ onNavigate }) {
       ],
     ],
     [
-      'Review',
+      'Tour',
       [
-        ['Latest report', 'report'],
-        ['Recordings', 'history'],
-        ['Progress', 'history', 'progress'],
+        ['How it works', 'landing', 'preview'],
+        ['Common questions', 'landing', 'faq'],
       ],
     ],
     [
@@ -476,7 +440,11 @@ function SiteFooter({ onNavigate }) {
               <button
                 key={title}
                 className="py-2 text-left text-sm text-white/70 hover:text-[#e1f534]"
-                onClick={() => onNavigate(route, page)}
+                onClick={() =>
+                  route === 'landing'
+                    ? document.getElementById(page)?.scrollIntoView({ behavior: 'smooth' })
+                    : onNavigate(route, page)
+                }
               >
                 {title}
               </button>

@@ -282,10 +282,12 @@ def _clean_kw(items: list[str], limit: int = 8) -> list[str]:
     return out
 
 
-def _fallback_questions(config: InterviewConfig, resume: ResumeProfile) -> tuple[list[QuestionPlanItem], str]:
+def _fallback_questions(config: InterviewConfig, resume: ResumeProfile, live: bool = False) -> tuple[list[QuestionPlanItem], str]:
     target = QUESTION_COUNT_BY_LENGTH.get(config.length_minutes, 6)
     bank_key = _detect_role_bank(config.role)
     role_tech = ROLE_TECH_BANKS.get(bank_key, ROLE_TECH_BANKS["fullstack"])
+    if live:
+        role_tech = role_tech[1:] + role_tech[:1]
     role_words = [
         w
         for w in re.findall(r"[a-zA-Z0-9\+\.#]{3,}", config.role.lower())
@@ -369,9 +371,12 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile) -> tuple
             _clean_kw([s0, s1, "test", "logging", "modular", "validation", "error", "types"]),
             f"Cover modular separation, automated tests, structured error logging, and strict input validation across {s0} and {s1}.",
         ))
-    tech_pool.extend(role_tech)
+    if live and tech_pool:
+        tech_pool = role_tech[:1] + tech_pool + role_tech[1:]
+    else:
+        tech_pool.extend(role_tech)
 
-    # Adjust mix strictly by `config.focus`!
+    behavioral_pool = BEHAVIORAL_BANK[1:] + BEHAVIORAL_BANK[:1] if live else BEHAVIORAL_BANK
     closing_item = (
         "We're almost out of time — what questions do you have for me about the role, team, or how success is measured here?",
         "Closing: candidate questions",
@@ -418,7 +423,7 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile) -> tuple
         append_q("resume_project", qt, 1)
     for qt in tech_pool[:n_tech]:
         append_q("technical", qt, 1)
-    for qt in BEHAVIORAL_BANK[:n_beh]:
+    for qt in behavioral_pool[:n_beh]:
         append_q("behavioral", qt, 0)
 
     # Top up if pool had fewer items than target - 1
@@ -428,7 +433,7 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile) -> tuple
         extra_idx += 1
     beh_idx = n_beh
     while len(items) < target - 1 and beh_idx < len(BEHAVIORAL_BANK):
-        append_q("behavioral", BEHAVIORAL_BANK[beh_idx], 0)
+        append_q("behavioral", behavioral_pool[beh_idx], 0)
         beh_idx += 1
 
     # Additional role-neutral scenarios keep longer sessions varied without inventing resume facts.
@@ -448,6 +453,11 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile) -> tuple
     ]
     for qt in additional:
         append_q("behavioral", qt, 0)
+
+    # Sparse resumes still need a complete plan.
+    for question in ROLE_TECH_BANKS["fullstack"]:
+        if not any(item.text == question[0] for item in items):
+            append_q("technical", question, 1)
 
     # Final closing question
     idx = len(items) + 1
@@ -469,6 +479,7 @@ def _fallback_questions(config: InterviewConfig, resume: ResumeProfile) -> tuple
 async def create_question_plan(
     config: InterviewConfig,
     resume: ResumeProfile,
+    live: bool = False,
 ) -> tuple[list[QuestionPlanItem], str, str, bool, str | None]:
     target = QUESTION_COUNT_BY_LENGTH.get(config.length_minutes, 6)
     mem = config.coaching_memory or {}
@@ -491,7 +502,8 @@ async def create_question_plan(
     user_prompt = (
         f"Target Role: {config.role}\n"
         f"Difficulty: {config.difficulty}\n"
-        f"Interview Focus: {config.focus}\n"
+        f"Session: {'live interview with applied scenarios' if live else 'study sheet with core questions'}\n"
+        f"Interview Focus: {config.focus}. Skill: {config.skill or 'general'}\n"
         f"Resume-Only Grounding Required: {config.resume_only}\n"
         f"Target Length: {config.length_minutes} minutes (generate EXACTLY {target} questions)\n"
         f"Job Description: {config.job_description[:3000] or 'Not provided'}\n"
@@ -528,10 +540,10 @@ async def create_question_plan(
                 )
             )
         opening = str(parsed.get("opening_message", f"Welcome! Let's begin your {config.role} mock interview.")).strip()
-        if len(questions) == target:
-            return tailor(questions, config, resume), opening, provider, False, None
+        if len({q.text.lower() for q in questions}) == target and questions[0].category == "intro" and questions[-1].category == "closing":
+            return tailor(questions, config, resume, live, generated=True), opening, provider, False, None
 
-    fallback, bank_key = _fallback_questions(config, resume)
+    fallback, bank_key = _fallback_questions(config, resume, live)
     mem = config.coaching_memory or {}
     name = str(mem.get("display_name") or "").strip()
     weak = [str(k) for k in (mem.get("weak_keywords") or [])[:2]]
@@ -542,4 +554,4 @@ async def create_question_plan(
     else:
         opening = f"Hi, glad you could join your {config.role} interview."
     notice = error or f"Using role-specific ({bank_key}) offline question plan because no live LLM responded."
-    return tailor(fallback, config, resume), opening, "offline_fallback", True, notice
+    return tailor(fallback, config, resume, live), opening, "offline_fallback", True, notice

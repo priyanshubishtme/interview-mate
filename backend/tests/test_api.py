@@ -237,10 +237,46 @@ class InterviewMateApiTests(unittest.TestCase):
                 "question_text":"Explain your query", "expected_keywords":["sql", "join"],
                 "answer_text":"I used a SQL left join because customers without any orders must be included."})
 
+    def test_planning_modes_and_followup_preference(self):
+        from app.models import InterviewConfig, ResumeProfile
+        from app.services.company import tailor
+        from app.services.question_gen import _fallback_questions
+        for minutes, count in [(5, 4), (10, 6), (20, 9), (30, 12), (40, 15)]:
+            for focus in ("balanced", "hr", "communication", "technical", "behavioral", "project_deep_dive"):
+                config = {"role": "Developer", "resume_only": False, "length_minutes": minutes,
+                          "focus": focus, "skill": "Python", "followups": False}
+                settings = InterviewConfig(**config)
+                resume = ResumeProfile()
+                plans = []
+                for live in (False, True):
+                    items, _ = _fallback_questions(settings, resume)
+                    plans.append([q.model_dump() for q in tailor(items, settings, resume, live)])
+                self.assertNotEqual(plans[0][1]["text"], plans[1][1]["text"])
+                for plan in plans:
+                    self.assertEqual(len(set(q["text"] for q in plan)), count)
+                    self.assertTrue(all(q["max_followups"] == 0 for q in plan))
+                    self.assertEqual(plan[1]["source_evidence"], "Python")
+                    if focus in ("hr", "communication"):
+                        self.assertIn(focus, [q["source_evidence"] for q in plan])
+
+    def test_keyword_lists_and_language_boundaries(self):
+        from app.services.scorer import _keyword_matched
+        self.assertFalse(_keyword_matched("java", "javascript", {"javascript"}))
+        config = {"role": "Engineer"}
+        turns = [{"turn_id": str(i), "question_id": str(i), "question_text": "Explain a join",
+                  "expected_keywords": ["sql", "join", "left", "null", "SQL"],
+                  "answer_text": "sql join left null"} for i in range(2)]
+        response = self.client.post("/api/interview/finish",
+            json={"session_id": "s", "config": config, "resume": {}, "turns": turns},
+            headers={"X-Practice-Mode": "bank"}).json()
+        self.assertIsNone(response["overall_score"])
+        self.assertEqual(len(response["question_reviews"][0]["expected_keywords"]), 4)
+
     def test_company_workbooks(self):
         banks = self.client.get("/api/interview/banks").json()
         questions = [q for rows in banks.values() for q, _, _ in rows]
-        self.assertEqual(len(set(questions)), 100)
+        self.assertGreaterEqual(len(questions), 124)
+        self.assertEqual(len(set(questions)), len(questions))
         for rows in banks.values():
             self.assertGreaterEqual(sum("Example:" in q for q, _, _ in rows), 3)
             self.assertTrue(all(q and a and keywords for q,a,keywords in rows))

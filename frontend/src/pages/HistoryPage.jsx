@@ -263,7 +263,8 @@ export default function HistoryPage({ section, onPage, onOpenReport, onStartNew,
           <div>
             <h1 className="qt-display">Interview history</h1>
             <p className="qt-body mt-2">
-              Sessions stay in this browser. The latest three recordings are available for replay.
+              Review saved answers and replay recordings, including sessions ended early with End
+              &amp; save.
             </p>{' '}
           </div>
 
@@ -318,9 +319,8 @@ export default function HistoryPage({ section, onPage, onOpenReport, onStartNew,
               <div>
                 <h2 className="qt-h2">Your local storage</h2>
                 <p className="qt-body mt-2">
-                  Your reports and transcripts stay in this browser. Up to three recent recordings
-                  are kept for replay. Clearing browser site data removes them, so download any
-                  recording you want to keep.
+                  This browser keeps your reports, transcripts and up to three recent videos.
+                  Download videos before clearing site data.
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -335,9 +335,24 @@ export default function HistoryPage({ section, onPage, onOpenReport, onStartNew,
                   </div>
                 ))}
               </div>
+              <div className="flex gap-2" aria-label={videoCount + ' of 3 recording slots used'}>
+                {[0, 1, 2].map((i) => (
+                  <span
+                    key={i}
+                    className={
+                      'h-1.5 flex-1 rounded-full ' +
+                      (i < videoCount ? 'bg-[#64e0ba]' : 'bg-white/10')
+                    }
+                  />
+                ))}
+              </div>
               <p className="qt-caption">
-                Estimated space available · {quotaFreeLabel}. Progress includes up to 30 recent
-                sessions in this profile.
+                {videoCount} of 3 recording slots used. The oldest video is removed when a fourth is
+                saved.
+              </p>
+              <p className="qt-caption">
+                Estimated browser space remaining · {quotaFreeLabel}. Progress uses up to 30 recent
+                sessions.
               </p>
             </section>
 
@@ -350,7 +365,7 @@ export default function HistoryPage({ section, onPage, onOpenReport, onStartNew,
                       className="text-[var(--data-secondary)]"
                       aria-hidden="true"
                     />
-                    Interview Progress (Start → Now)
+                    Score over time
                   </h2>
                   {progress.first && (
                     <p className="qt-caption tabular-nums">
@@ -482,7 +497,7 @@ export default function HistoryPage({ section, onPage, onOpenReport, onStartNew,
                   placeholder="Role, company or transcript"
                 />
                 <p role="status" className="qt-caption">
-                  {results.length} matches
+                  {results.length} {results.length === 1 ? 'match' : 'matches'}
                 </p>
                 {results.map((s) => {
                   const active = selected?.session_id === s.session_id;
