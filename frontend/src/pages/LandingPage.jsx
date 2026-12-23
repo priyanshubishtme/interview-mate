@@ -172,9 +172,11 @@ export default function LandingPage({ section, onNavigate, onStatusChange }) {
             ],
             [
               'Aptitude practice',
-              '120 questions across aptitude, DSA and language fundamentals.',
+              '160 questions across aptitude, DSA and language fundamentals.',
               'aptitude',
             ],
+            ['Resume & ATS', 'Check your job match and build a practice roadmap.', 'ats'],
+            ['Timed tests', 'Start a private coding, aptitude or mixed test.', 'tests'],
             [
               'Resume rehearsal',
               'Build an editable question sheet for your target role.',
@@ -185,7 +187,13 @@ export default function LandingPage({ section, onNavigate, onStatusChange }) {
               key={id}
               className="qt-panel group p-6 text-left hover:border-[#cba6e8]"
               onClick={() =>
-                id === 'assessments' ? onNavigate('assessments') : onNavigate('questions', id)
+                id === 'ats'
+                  ? onNavigate('resume')
+                  : id === 'tests'
+                    ? onNavigate('tests')
+                    : id === 'assessments'
+                      ? onNavigate('assessments')
+                      : onNavigate('questions', id)
               }
             >
               <ArrowUpRight className="float-right text-[#cba6e8]" size={18} />
@@ -431,6 +439,9 @@ function SiteFooter({ onNavigate }) {
       'Practice',
       [
         ['Mock interview', 'setup'],
+        ['Resume & ATS', 'resume'],
+        ['Roadmap', 'resume', 'roadmap'],
+        ['Timed tests', 'tests'],
         ['Resume & job', 'questions'],
         ['Companies', 'questions', 'companies'],
         ['Aptitude', 'questions', 'aptitude'],

@@ -626,4 +626,141 @@ export const practiceChallenges = [
       ['Mixed', [[null, '0', false, null], 0], [0, '0', false, 0]],
     ],
   }),
+
+  challenge({
+    id: 'range-block',
+    title: 'Find the duplicate range',
+    skill: 'Binary search',
+    difficulty: 'Medium',
+    minutes: 20,
+    signature: 'findRange(values, target)',
+    summary: 'Locate a contiguous block of equal readings in a sorted log.',
+    task: 'Return the first and last zero-based positions of target in nondecreasing values. Return [-1,-1] when absent. Use O(log n) time.',
+    limits: '0 to 100,000 integers in the range -1 million to 1 million, including the target.',
+    hints: [
+      'Search separately for the two boundaries.',
+      'Find the first value greater than the target to locate the exclusive end.',
+    ],
+    body: `function bound(strict){
+ let l=0,r=values.length;
+ while(l<r){const m=Math.floor((l+r)/2);if(values[m]<target||(strict&&values[m]===target))l=m+1;else r=m;}
+ return l;
+ }
+ const first=bound(false);
+ return values[first]===target?[first,bound(true)-1]:[-1,-1];`,
+    cases: [
+      ['Block', [[1, 2, 2, 4], 2], [1, 2]],
+      ['Missing', [[1, 4], 2], [-1, -1]],
+      ['Empty', [[], 9], [-1, -1]],
+      ['Entire log', [[4, 4, 4], 4], [0, 2]],
+      ['Below zero', [[-4, -2, 0], -4], [0, 0]],
+      ['End', [[2, 3], 3], [1, 1]],
+    ],
+  }),
+  challenge({
+    id: 'distinct-k',
+    title: 'Distinct visitors per window',
+    skill: 'Sliding window',
+    difficulty: 'Medium',
+    minutes: 25,
+    signature: 'visitors(ids, k)',
+    summary: 'Track how many different visitors appear in each consecutive group of k page views.',
+    task: 'Return the count for each full window in order. If k exceeds the number of views return []. Aim for O(n) time.',
+    limits: '0 to 100,000 integer IDs. 1 ≤ k ≤ 100,000.',
+    hints: [
+      'Track frequencies in a map.',
+      'Remove a key when its last instance leaves the window.',
+    ],
+    body: `const counts=new Map(),result=[];
+ ids.forEach((v,i)=>{
+ counts.set(v,(counts.get(v)||0)+1);
+ if(i>=k){const old=ids[i-k],n=counts.get(old)-1;if(n)counts.set(old,n);else counts.delete(old);}
+ if(i>=k-1)result.push(counts.size);
+ });
+ return result;`,
+    cases: [
+      ['Overlaps', [[1, 1, 2, 3, 2], 3], [2, 3, 2]],
+      ['Single view', [[8, 8], 1], [1, 1]],
+      ['Empty', [[], 3], []],
+      ['Identical', [[0, 0, 0], 2], [1, 1]],
+      ['Long window', [[7], 2], []],
+      ['Distinct', [[8, 2, 9, 7], 4], [4]],
+    ],
+  }),
+  challenge({
+    id: 'skip-adjacent',
+    title: 'Non-adjacent shifts',
+    skill: 'Dynamic programming',
+    difficulty: 'Medium',
+    minutes: 25,
+    signature: 'bestPay(pay)',
+    summary: 'Choose shifts to maximize total pay without taking two consecutive shifts.',
+    task: 'Return the highest possible sum from non-adjacent entries. You may skip every shift.',
+    limits: '0 to 100,000 nonnegative integers no larger than 10,000.',
+    hints: [
+      'Compare skipping the current shift with taking it.',
+      'Only the previous two best totals are needed.',
+    ],
+    body: `let prev=0,best=0;
+ for(const v of pay)[prev,best]=[best,Math.max(best,prev+v)];
+ return best;`,
+    cases: [
+      ['Alternating', [[2, 7, 9, 3, 1]], 12],
+      ['Middle', [[2, 10, 3]], 10],
+      ['None', [[]], 0],
+      ['Solo', [[5]], 5],
+      ['Mixed', [[9, 1, 1, 9]], 18],
+      ['Zeros', [[0, 0]], 0],
+    ],
+  }),
+  challenge({
+    id: 'schedule-check',
+    title: 'Check two work queues',
+    skill: 'Two pointers',
+    difficulty: 'Easy',
+    minutes: 15,
+    signature: 'commonJobs(a, b)',
+    summary: 'Two sorted queues may contain duplicate job IDs.',
+    task: 'Return all common IDs in ascending order. For each ID keep as many copies as appear in both queues, using the smaller frequency. Use O(a.length + b.length) time.',
+    limits: 'Each queue contains 0 to 100,000 nondecreasing integer IDs.',
+    hints: [
+      'Compare only the two current entries.',
+      'Advance both positions on equality and otherwise advance the smaller ID.',
+    ],
+    body: `let i=0,j=0;const out=[];
+ while(i<a.length&&j<b.length){
+ if(a[i]===b[j]){out.push(a[i++]);j++;}
+ else if(a[i]<b[j])i++;else j++;
+ }
+ return out;`,
+    cases: [
+      [
+        'Repeated',
+        [
+          [1, 2, 2, 4],
+          [2, 2, 2, 3],
+        ],
+        [2, 2],
+      ],
+      ['Disjoint', [[1], [2]], []],
+      ['Empty', [[], [5]], []],
+      [
+        'All',
+        [
+          [1, 4],
+          [1, 4],
+        ],
+        [1, 4],
+      ],
+      ['One match', [[3, 3], [3]], [3]],
+      [
+        'Signed',
+        [
+          [-5, 0, 4],
+          [-5, 2, 4],
+        ],
+        [-5, 4],
+      ],
+    ],
+  }),
 ];

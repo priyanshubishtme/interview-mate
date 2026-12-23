@@ -189,7 +189,7 @@ export function Breakdown({ report, items }) {
   );
 }
 
-export default function AssessmentRoom({ paper, items }) {
+export default function AssessmentRoom({ paper, items, onNew }) {
   const key = accountKey('assessment-attempt-' + paper.id);
   const [attempt, setAttempt] = useState(() => readSaved(key));
   const live = useRef(attempt);
@@ -239,15 +239,17 @@ export default function AssessmentRoom({ paper, items }) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const identity = {
-      name: form.get('name').trim(),
-      email: form.get('email').trim(),
+      name: paper.local ? 'You' : form.get('name').trim(),
+      email: paper.local ? '' : form.get('email').trim(),
       ticket: attempt?.ticket || crypto.randomUUID(),
     };
     update({ ticket: identity.ticket });
     setBusy('Starting…');
     setError('');
     try {
-      const { remaining } = await request('/' + paper.id + '/start', identity);
+      const { remaining } = paper.local
+        ? { remaining: paper.minutes * 60 }
+        : await request('/' + paper.id + '/start', identity);
       const started = Date.now();
       update({
         ...identity,
@@ -287,11 +289,13 @@ export default function AssessmentRoom({ paper, items }) {
           snapshots: state.snapshots?.[question] || [],
         });
       }
-      const report = await request('/' + paper.id + '/submit', {
-        ticket: state.ticket,
-        events: state.events,
-        results,
-      });
+      const report = paper.local
+        ? { events: state.events, results }
+        : await request('/' + paper.id + '/submit', {
+            ticket: state.ticket,
+            events: state.events,
+            results,
+          });
       update({ report });
       window.scrollTo(0, 0);
     } catch (err) {
@@ -337,6 +341,11 @@ export default function AssessmentRoom({ paper, items }) {
           <p className="text-[#64e0ba]">Submitted · {paper.name}</p>
           <h1 className="qt-display">{score(attempt.report)}</h1>
         </header>
+        {paper.local && (
+          <button className="qt-btn-secondary" onClick={onNew}>
+            Choose another test
+          </button>
+        )}
         <Breakdown report={attempt.report} items={items} />
         <button
           className="qt-btn-secondary"
@@ -367,39 +376,66 @@ export default function AssessmentRoom({ paper, items }) {
             One timer covers the entire assessment. You can revisit questions. Reloading resumes
             your draft and the timer keeps running.
           </p>
-          <p className="qt-body">
-            The creator receives your name, email, answers, scores and timeline on this server. The
-            timeline includes tab changes, paste events, the last four code runs per question,
-            assistant messages and optional camera flags. Video stays on your device.
-          </p>
+          {paper.local ? (
+            <p className="qt-body">
+              This test stays in this browser. Camera checks are optional. The timeline records tab
+              changes, pasted code and camera flags without saving video.
+            </p>
+          ) : (
+            <p className="qt-body">
+              The creator receives your name, email, answers, scores and timeline on this server.
+              The timeline includes tab changes, paste events, the last four code runs per question,
+              assistant messages and optional camera flags. Video stays on your device.
+            </p>
+          )}
         </section>
         <form className="qt-panel p-6 space-y-4" onSubmit={begin}>
-          <h2 className="qt-h2">Candidate details</h2>
-          <label className="block">
-            Your name
-            <input
-              required
-              name="name"
-              pattern=".*\S.*"
-              maxLength="100"
-              className="qt-input mt-2"
-            />
-          </label>
-          <label className="block">
-            Email
-            <input required type="email" name="email" maxLength="200" className="qt-input mt-2" />
-          </label>
-          <label className="flex gap-3 items-center">
-            <input type="checkbox" required />I agree to share my work and activity with the
-            creator.
-          </label>
+          {paper.local ? (
+            <>
+              <h2 className="qt-h2">Ready to start?</h2>
+              <p>
+                Finish within {paper.minutes} min. Keep this tab open for automatic submission. If
+                you close it, reopen this test to finish.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="qt-h2">Candidate details</h2>
+              <label className="block">
+                Your name
+                <input
+                  required
+                  name="name"
+                  pattern=".*\S.*"
+                  maxLength="100"
+                  className="qt-input mt-2"
+                />
+              </label>
+              <label className="block">
+                Email
+                <input
+                  required
+                  type="email"
+                  name="email"
+                  maxLength="200"
+                  className="qt-input mt-2"
+                />
+              </label>
+              <label className="flex gap-3 items-center">
+                <input type="checkbox" required />I agree to share my work and activity with the
+                creator.
+              </label>
+            </>
+          )}
           {error && <p role="alert">{error}</p>}
           <button className="qt-btn-primary w-full" disabled={!!busy}>
-            {busy || 'Start assessment'}
+            {busy || (paper.local ? 'Start test' : 'Start assessment')}
           </button>
         </form>
       </div>
     );
+  const marked = attempt.marked || [];
+  const answered = paper.questions.filter((q) => attempt.answers[q]?.trim()).length;
   const chat = attempt.events.filter((e) => e.question === item.id && e.kind === 'Assistant');
   function select(i) {
     change({ index: i }, 'Navigation', 'Opened Q' + (i + 1));
@@ -449,7 +485,13 @@ export default function AssessmentRoom({ paper, items }) {
             {paper.questions.length}
           </p>
         </div>
-        <strong className="inline-flex items-center gap-2 text-[#e1f534] font-mono">
+        <strong
+          aria-label="Time remaining"
+          className={
+            'inline-flex items-center gap-2 font-mono ' +
+            (remaining <= 60 ? 'text-rose-300' : 'text-[#e1f534]')
+          }
+        >
           <Clock size={17} />
           {elapsed(remaining)}
         </strong>
@@ -457,8 +499,13 @@ export default function AssessmentRoom({ paper, items }) {
           disabled={!!busy}
           className="qt-btn-primary"
           onClick={() => {
-            const blank = paper.questions.filter((q) => !attempt.answers[q]?.trim()).length;
-            if (!blank || confirm(`You have ${blank} unanswered. Submit the whole assessment now?`))
+            const blank = paper.questions.length - answered;
+            if (
+              (!blank && !marked.length) ||
+              confirm(
+                `You have ${blank} unanswered and ${marked.length} flagged. Submit the whole assessment now?`,
+              )
+            )
               finish();
           }}
         >
@@ -466,6 +513,34 @@ export default function AssessmentRoom({ paper, items }) {
         </button>
       </header>
       {error && <p role="alert">{error}</p>}
+      <div className="space-y-3">
+        <div className="h-1 bg-white/10">
+          <div
+            className="bg-[#64e0ba] h-full transition-[width]"
+            style={{ width: (100 * answered) / paper.questions.length + '%' }}
+          />
+        </div>
+        <div className="flex items-center gap-3 flex-wrap text-sm">
+          <span>
+            {answered} / {paper.questions.length} answered
+          </span>
+          <span className="text-[#cba6e8]">{marked.length} flagged</span>
+          <button
+            className="ml-auto rounded-lg px-3 py-2 bg-white/10 aria-pressed:text-[#cba6e8]"
+            aria-pressed={marked.includes(item.id)}
+            disabled={!remaining || !!busy}
+            onClick={() =>
+              change({
+                marked: marked.includes(item.id)
+                  ? marked.filter((id) => id !== item.id)
+                  : [...marked, item.id],
+              })
+            }
+          >
+            {marked.includes(item.id) ? 'Unflag question' : 'Flag for review'}
+          </button>
+        </div>
+      </div>
       <div className="flex flex-wrap gap-3 items-center justify-between">
         <nav aria-label="Questions" className="flex gap-2 flex-wrap">
           {paper.questions.map((id, i) => (
@@ -478,6 +553,7 @@ export default function AssessmentRoom({ paper, items }) {
             >
               {i + 1}
               {attempt.answers[id]?.trim() ? ' ✓' : ''}
+              {marked.includes(id) ? ' ⚑' : ''}
             </button>
           ))}
         </nav>
@@ -538,6 +614,15 @@ export default function AssessmentRoom({ paper, items }) {
           {item.quiz ? (
             <>
               <h2 className="qt-h2">Select one answer</h2>
+              {answer && (
+                <button
+                  className="qt-caption underline"
+                  disabled={!!busy || !remaining}
+                  onClick={() => edit('')}
+                >
+                  Clear choice
+                </button>
+              )}
               {item.quiz[2].map((c, i) => (
                 <button
                   key={c}

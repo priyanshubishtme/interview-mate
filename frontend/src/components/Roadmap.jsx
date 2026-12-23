@@ -1,7 +1,8 @@
+import { checkResume } from '../lib/resumeCheck';
 import React, { useState } from 'react';
 import { accountKey } from '../lib/account';
 
-export function summarizeResume(resume, config, turns) {
+export function summarizeResume(resume, config, turns, extra) {
   const answers = turns
     .map((t) => t.answer_text)
     .join(' ')
@@ -17,6 +18,7 @@ export function summarizeResume(resume, config, turns) {
   return {
     skills,
     projects: (resume?.projects || []).map((p) => p.name),
+    ats: checkResume(resume?.raw_text, job, extra),
     required: skills.filter((s) => mentions(job, s)),
     covered: skills.filter((s) => mentions(answers, s)),
     hasJob: !!job.trim(),
@@ -96,6 +98,22 @@ export default function Roadmap({ report }) {
       </section>
       <section className="qt-panel p-6 space-y-4">
         <h2 className="qt-h2">Resume evidence</h2>
+        {profile?.ats && (
+          <div className="space-y-2">
+            <b>
+              {profile.ats.score === null
+                ? 'Resume structure · ' + profile.ats.total + '/60'
+                : 'ATS estimate · ' + profile.ats.score + '/100'}
+            </b>
+            <p className="qt-body">
+              Resume structure and evidence carry 60 points. Recognized job description terms carry
+              40 when available.
+            </p>
+            {profile.ats.missing.length > 0 && (
+              <p>Missing from resume · {profile.ats.missing.join(', ')}</p>
+            )}
+          </div>
+        )}
         {profile?.skills.length ? (
           <>
             <p>Skills named in your answers · {profile.covered.join(', ') || 'None detected'}</p>

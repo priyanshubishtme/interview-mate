@@ -3,6 +3,8 @@ import Account from './components/Account';
 import { currentAccount } from './lib/account';
 import React, { useState } from 'react';
 import Navbar from './components/Navbar';
+const ResumePage = React.lazy(() => import('./pages/ResumePage'));
+const TestsPage = React.lazy(() => import('./pages/TestsPage'));
 const AssessmentsPage = React.lazy(() => import('./pages/AssessmentsPage'));
 const LandingPage = React.lazy(() => import('./pages/LandingPage'));
 const SetupPage = React.lazy(() => import('./pages/SetupPage'));
@@ -21,7 +23,17 @@ function getInitialRoute() {
   const view = new URLSearchParams(window.location.search).get('view');
   if (view === 'profile' && !currentAccount()) return 'landing';
   if (
-    ['assessments', 'questions', 'research', 'history', 'report', 'setup', 'profile'].includes(view)
+    [
+      'resume',
+      'tests',
+      'assessments',
+      'questions',
+      'research',
+      'history',
+      'report',
+      'setup',
+      'profile',
+    ].includes(view)
   )
     return view;
   return 'landing';
@@ -123,7 +135,9 @@ function Studio({ signedIn, onAccountChange }) {
     }
   };
 
-  const assessmentTest = route === 'assessments' && section?.startsWith('take-');
+  const assessmentTest =
+    (route === 'tests' && section === 'room') ||
+    (route === 'assessments' && section?.startsWith('take-'));
   return (
     <div className="min-h-screen bg-black text-white">
       {login && (
@@ -155,6 +169,8 @@ function Studio({ signedIn, onAccountChange }) {
               <>
                 <div className="hidden lg:flex gap-1">
                   {[
+                    ['resume', 'Resume & ATS'],
+                    ['tests', 'Tests'],
                     ['questions', 'Practice'],
                     ['assessments', 'Assessments'],
                     ['report', 'Report'],
@@ -178,6 +194,8 @@ function Studio({ signedIn, onAccountChange }) {
                   onChange={(e) => navigate(e.target.value)}
                 >
                   {Object.entries({
+                    resume: 'Resume & ATS',
+                    tests: 'Tests',
                     questions: 'Practice',
                     assessments: 'Assessments',
                     report: 'Report',
@@ -208,8 +226,16 @@ function Studio({ signedIn, onAccountChange }) {
           </nav>
         </header>
       )}
+      {route === 'resume' && (
+        <ResumePage section={section} report={activeReport} onNavigate={navigate} />
+      )}
+      {route === 'tests' && <TestsPage key={section} section={section} onNavigate={navigate} />}
       {route === 'assessments' && (
-        <AssessmentsPage section={section} onPage={(page) => navigate('assessments', page)} />
+        <AssessmentsPage
+          onTests={() => navigate('tests')}
+          section={section}
+          onPage={(page) => navigate('assessments', page)}
+        />
       )}
       {route === 'landing' && (
         <Navbar route={route} onNavigate={navigate} status={status} interviewMeta={null} />
@@ -269,6 +295,7 @@ function Studio({ signedIn, onAccountChange }) {
 
       {route === 'report' && (
         <ReportPage
+          onPlan={() => navigate('resume', 'roadmap')}
           section={section}
           onPage={(name) => navigate('report', name)}
           activeReport={activeReport}
@@ -318,6 +345,7 @@ function Studio({ signedIn, onAccountChange }) {
 
       {route === 'questions' && (
         <QuestionsPage
+          onNavigate={navigate}
           section={section}
           onPage={(name) => navigate('questions', name)}
           onAssessments={() => navigate('assessments')}

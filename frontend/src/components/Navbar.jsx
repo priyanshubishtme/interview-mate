@@ -80,10 +80,11 @@ export default function Navbar({
         </button>
 
         {/* Clean nav links: Showcase · Questions · Report · History · Research */}
-        <div className="hidden items-center gap-1 lg:flex">
+        <div className="hidden items-center gap-1 xl:flex">
           <span className="mr-2 h-3.5 w-px bg-white/15" />
           {[
-            ['preview', 'How it works', () => document.getElementById('preview')?.scrollIntoView()],
+            ['resume', 'Resume & ATS', () => onNavigate('resume')],
+            ['tests', 'Tests', () => onNavigate('tests')],
             ['assessments', 'Assessments', () => onNavigate('assessments')],
             ['questions', 'Question prep', () => onNavigate('questions')],
             ['report', 'Report', () => onNavigate('report')],
@@ -116,7 +117,7 @@ export default function Navbar({
           onClick={() => setMenuOpen((v) => !v)}
           aria-expanded={menuOpen}
           aria-label="Navigation menu"
-          className="flex h-10 w-10 order-last items-center justify-center rounded-[6px] text-white/90 hover:bg-white/10 lg:hidden"
+          className="flex h-10 w-10 order-last items-center justify-center rounded-[6px] text-white/90 hover:bg-white/10 xl:hidden"
         >
           {menuOpen ? <X size={15} /> : <LayoutGrid size={15} />}
         </button>
@@ -139,10 +140,12 @@ export default function Navbar({
       </nav>
 
       {menuOpen && (
-        <div className="glass-pill pointer-events-auto absolute right-3 top-16 max-h-[75dvh] overflow-y-auto flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] lg:hidden">
+        <div className="glass-pill pointer-events-auto absolute right-3 top-16 max-h-[75dvh] overflow-y-auto flex w-56 flex-col gap-1 rounded-[12px] p-2 text-[13px] xl:hidden">
           {[
             ['landing', 'Home'],
             ['preview', 'How it works'],
+            ['resume', 'Resume & ATS'],
+            ['tests', 'Tests'],
             ['questions', 'Question Prep Sheet'],
             ['assessments', 'Assessments'],
             ['report', 'Report'],

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { loadVisionModels } from '../lib/vision';
+import { loadVisionModels, loadPhoneDetector, createPhoneMonitor } from '../lib/vision';
 
 export default function TrialCamera({ onFlag }) {
   const video = useRef(null);
   const [enabled, setEnabled] = useState(false);
+  const [phone, setPhone] = useState('');
   const [status, setStatus] = useState('');
   const flag = useRef(onFlag);
   useEffect(() => {
@@ -12,12 +13,18 @@ export default function TrialCamera({ onFlag }) {
   useEffect(() => {
     if (!enabled) return;
     let stopped = false,
+      detector,
       stream,
       timer;
     function stop() {
       stopped = true;
       clearInterval(timer);
-      stream?.getTracks().forEach((track) => track.stop());
+      detector?.close();
+      detector = null;
+      stream?.getTracks().forEach((track) => {
+        track.onended = null;
+        track.stop();
+      });
     }
     async function monitor() {
       try {
@@ -26,9 +33,30 @@ export default function TrialCamera({ onFlag }) {
           stop();
           return;
         }
+        stream.getVideoTracks()[0].onended = () => {
+          if (stopped) return;
+          setStatus('Camera disconnected');
+          setEnabled(false);
+          flag.current('Camera disconnected');
+        };
         video.current.srcObject = stream;
         await video.current.play();
-        const { faceLandmarker } = await loadVisionModels();
+        if (stopped) return;
+        const checkPhone = createPhoneMonitor();
+        setPhone('Loading phone checks…');
+        loadPhoneDetector()
+          .then((model) => {
+            if (stopped) {
+              model.close();
+              return;
+            }
+            detector = model;
+            setPhone('Phone checks on');
+          })
+          .catch(() => {
+            if (!stopped) setPhone('Phone checks unavailable');
+          });
+        const { faceLandmarker } = await loadVisionModels(true);
         if (stopped) return;
         if (!faceLandmarker) throw new Error();
         let last = '',
@@ -37,13 +65,26 @@ export default function TrialCamera({ onFlag }) {
         timer = setInterval(() => {
           if (document.hidden || !video.current || video.current.readyState < 2) {
             last = '';
+            checkPhone([]);
             return;
           }
           try {
             const now = performance.now();
+            if (detector) {
+              try {
+                if (checkPhone(detector.detectForVideo(video.current, now).detections)) {
+                  setPhone('Possible phone flagged');
+                  flag.current('Possible phone visible');
+                }
+              } catch {
+                detector.close();
+                detector = null;
+                setPhone('Phone checks unavailable');
+              }
+            }
             const count = faceLandmarker.detectForVideo(video.current, now).faceLandmarks.length;
             const reason =
-              count === 1 ? '' : count === 0 ? 'Face outside view' : 'Multiple faces visible';
+              count === 1 ? '' : count === 0 ? 'No face detected' : 'Multiple faces visible';
             setStatus(reason || 'One face visible');
             if (last !== reason) {
               last = reason;
@@ -76,6 +117,7 @@ export default function TrialCamera({ onFlag }) {
       <button
         className="qt-btn-secondary"
         onClick={() => {
+          setPhone('');
           setStatus(enabled ? '' : 'Starting…');
           setEnabled(!enabled);
         }}
@@ -83,7 +125,10 @@ export default function TrialCamera({ onFlag }) {
         {enabled ? 'Stop camera' : 'Enable camera checks'}
       </button>
       <video className={enabled ? 'w-24 rounded-lg' : 'hidden'} muted playsInline ref={video} />
-      <span>{status || 'Optional · Face counts stay local. No video is saved.'}</span>
+      <span role="status">
+        {status || 'Optional · Face and phone checks run on this device. No video is saved.'}
+        {enabled && phone ? ' · ' + phone : ''}
+      </span>
     </aside>
   );
 }

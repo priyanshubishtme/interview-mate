@@ -17,16 +17,31 @@ Use the [Tech Interview Handbook on GitHub](https://github.com/yangshun/tech-int
 
 ## More practice
 
-Use [TCS iON Cognitive](https://www.tcsion.com/hub/national-qualifier-test/cognitive-ability/) and [IndiaBIX percentages](https://www.indiabix.com/aptitude/percentage/017001) alongside the 80 general aptitude exercises. Check units before attempting speed calculations. For logical reasoning, try to disprove each conclusion with a counterexample.
+Use [TCS iON Cognitive](https://www.tcsion.com/hub/national-qualifier-test/cognitive-ability/) and [IndiaBIX percentages](https://www.indiabix.com/aptitude/percentage/017001) alongside the 104 general aptitude exercises. Check units before attempting speed calculations. For logical reasoning, try to disprove each conclusion with a counterexample.
 
 Read the [Infosys sample problems](https://www.infosys.com/careers/hackwithinfy/2026/sample-questions_hwi.pdf), [Accenture skills tips](https://www.accenture.com/sa-en/blogs/blogs-careers/getting-ready-for-the-skills-interview), [Amazon software topics](https://www.amazon.jobs/content/en-gb/how-we-hire/interview-prep/software-development-topics) and [Microsoft technical interview guidance](https://careers.microsoft.com/v2/global/en/hiring-tips/technical-interviewing). Practice exercises are original and do not guarantee any particular employer question.
 
 ## Practice workbooks
 
-Open Companies and choose a company and topic. Use Select and Show selected for a custom PDF. The bank includes 100 original prompts across six companies. The aptitude section has 120 multiple-choice questions with explanations. Choose General aptitude (80), DSA (20) or Language fundamentals (20). Select a subject and topic before starting a timed test to practise that subset. Practice, Question list and Cheat sheet have distinct URLs. Download a topic or the complete question set. The cheat sheet uses the browser print dialog.
+Open Companies and choose a company and topic. Use Select and Show selected for a custom PDF. The bank includes 100 original prompts across six companies. The aptitude section has 160 multiple-choice questions with explanations. Choose General aptitude (104), DSA (28) or Language fundamentals (28). Select a subject and topic before starting a timed test to practise that subset. Practice, Question list and Cheat sheet have distinct URLs. Download a topic or the complete question set. The cheat sheet uses the browser print dialog.
 
 ## Coding and language practice
 
-Code Trial has 18 JavaScript challenges. Use the skill and difficulty filters to choose a problem. Run examples while you work and submit to see all six test results. The practice PDF includes the filtered statements, examples and hints. Recent attempts retain the last eight submissions in this browser for each test type.
+Code Trial has 22 JavaScript challenges. Use the skill and difficulty filters to choose a problem. Run examples while you work and submit to see all six test results. The practice PDF includes the filtered statements, examples and hints. Recent attempts retain the last eight submissions in this browser for each test type.
 
 For a short session, solve the binary search questions in Aptitude → DSA, then try First available slot in Code Trial. Explain why an exact match moves the upper bound left. For language revision, choose JavaScript, Python, Java, C++ or SQL under Language fundamentals. Predict each result before checking the explanation.
+
+
+## Resume & ATS and your roadmap
+
+Open **Resume & ATS** to upload a PDF, DOCX or TXT file or paste at least 80 characters. Add a job description and any extra comma-separated keywords. Your configured API extracts the text. The browser calculates the estimate and keeps the setup draft locally. Remove resume clears the current draft resume. Earlier reports are separate.
+
+The checklist gives 10 points each for an email, skills heading, projects or experience heading and action verbs, 5 for education or training and 15 for measurable scale or results. When job keywords are available, it adds up to 40 points for the proportion matched, rounded to the nearest whole point. A missing keyword means the text check found no match. The estimate cannot predict employer decisions or assess the original layout.
+
+**Choose roadmap** lets you select topics, launch practice and mark sessions complete. The report roadmap also shows weak and strong topics from that interview.
+
+## Timed sessions
+
+**Tests** keeps your latest private set in this browser. Choose a subject, topic, count and duration. The mixed round combines a coding challenge with three kinds of multiple-choice questions. You can enable guided hints. The timer continues during navigation and reloads. At zero the room submits automatically, or on reopening if you closed it. Sign back into the same local profile after a reload to find its saved work. Shared assessments use the API instead.
+
+Optional camera monitoring checks face count and possible phones locally after downloading models. A lost stream is reported separately. No camera video is saved in a test. Flags do not reduce the score. The live interview has its own countdown and recording controls. At expiry it finalizes the current answer when available and requests the report.

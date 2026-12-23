@@ -12,7 +12,7 @@ const FACE_MODEL_URL =
 const POSE_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
-export async function loadVisionModels() {
+export async function loadVisionModels(faceOnly = false) {
   const vision = await import('@mediapipe/tasks-vision');
   const { FilesetResolver, FaceLandmarker, PoseLandmarker } = vision;
 
@@ -20,23 +20,24 @@ export async function loadVisionModels() {
     faceLandmarkerPromise = (async () => {
       const fileset = await FilesetResolver.forVisionTasks(WASM_URL);
       return FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: 'GPU' },
+        baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: faceOnly ? 'CPU' : 'GPU' },
         runningMode: 'VIDEO',
         numFaces: 2,
         outputFaceBlendshapes: false,
         outputFacialTransformationMatrixes: false,
-      }).catch(() =>
-        FaceLandmarker.createFromOptions(fileset, {
+      }).catch((error) => {
+        if (faceOnly) throw error;
+        return FaceLandmarker.createFromOptions(fileset, {
           baseOptions: { modelAssetPath: FACE_MODEL_URL, delegate: 'CPU' },
           runningMode: 'VIDEO',
           numFaces: 2,
           outputFaceBlendshapes: false,
-        }),
-      );
+        });
+      });
     })();
   }
 
-  if (!poseLandmarkerPromise) {
+  if (!faceOnly && !poseLandmarkerPromise) {
     poseLandmarkerPromise = (async () => {
       const fileset = await FilesetResolver.forVisionTasks(WASM_URL);
       return PoseLandmarker.createFromOptions(fileset, {
@@ -53,7 +54,13 @@ export async function loadVisionModels() {
     })();
   }
 
-  const [face, pose] = await Promise.allSettled([faceLandmarkerPromise, poseLandmarkerPromise]);
+  const currentFace = faceLandmarkerPromise;
+  const currentPose = faceOnly ? null : poseLandmarkerPromise;
+  const [face, pose] = await Promise.allSettled([currentFace, currentPose]);
+  if (face.status === 'rejected' && currentFace === faceLandmarkerPromise)
+    faceLandmarkerPromise = null;
+  if (pose.status === 'rejected' && currentPose === poseLandmarkerPromise)
+    poseLandmarkerPromise = null;
   return {
     faceLandmarker: face.status === 'fulfilled' ? face.value : null,
     poseLandmarker: pose.status === 'fulfilled' ? pose.value : null,

@@ -63,7 +63,7 @@ export default function Aptitude({ section, onPage }) {
       <div className="flex flex-wrap justify-between gap-2">
         <h2 className="qt-h2 hidden sm:block">Aptitude practice</h2>
         <button className="qt-btn-primary" onClick={() => onPage('aptitude-test')}>
-          Timed test →
+          Quick quiz · up to 10 →
         </button>
         <span className="self-center text-xs sm:text-base text-[#cba6e8]">
           {correct} correct · {count} of {drills.length} attempted

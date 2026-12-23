@@ -62,6 +62,21 @@ for (const problem of PROBLEMS) {
 console.log(PROBLEMS.length, 'coding challenges checked against solutions and starter code');
 let n = 0;
 try {
+  const {checkResume}=await import('../src/lib/resumeCheck.js');
+  const resume = ['Casey Example', 'test@example.org','Skills: JavaScript, NodeJS, C++','Experience','Built a dashboard for 400 users.', 'Education'].join('\n');
+  assert.equal(checkResume('Too short', 'Node.js'),null);
+  assert.equal(checkResume(resume).score,null);
+  const estimate=checkResume(resume,'Java and Node.js with C++','GraphQL, graphql');
+  assert.deepEqual(estimate.matched,['C++','Node.js']);
+  assert.deepEqual(estimate.missing,['Java','GraphQL']);
+  assert.equal(estimate.score,80);
+  assert.equal(checkResume(resume,'Node.js').score,100);
+  const {catalog}=await server.ssrLoadModule('/src/lib/assessments.js');
+  const questions=catalog({});
+  assert.equal(questions['quiz:80'].type,'DSA');
+  assert.equal(questions['quiz:100'].type,'Language fundamentals');
+  assert.equal(Object.keys(questions).length,182);
+  assert.equal(PROBLEMS.every(p=>p.tests.length===6),true);
   const { summarizeResume } = await server.ssrLoadModule('/src/components/Roadmap.jsx');
   const evidence = summarizeResume(
     { skills: ['SQL', 'C++', 'Java', 'Node.js'] },
@@ -72,6 +87,8 @@ try {
   assert.deepEqual(evidence.required, ['Node.js']);
   for (const [name, sections] of Object.entries({
     Landing: [''],
+    Resume: ['', 'roadmap'],
+    Tests: ['aptitude','dsa','coding','languages','mixed'],
     Setup: ['role', 'format', 'voice', 'resume'],
     Questions: ['', 'companies', 'aptitude', 'aptitude-list', 'aptitude-cheat', 'trial', 'aptitude-test'],
     History: ['sessions', 'progress'],
@@ -107,7 +124,9 @@ try {
       if (name === 'Questions' && !section) assert(rendered.includes('prep-grid'));
       if (section === 'trial') assert(rendered.includes('Merge booking windows'));
       if (section === 'aptitude-test') assert(rendered.includes('Build your timed test'));
-      if (section === 'roadmap') assert(rendered.includes('Your practice roadmap'));
+      if (name==='Resume') assert(rendered.includes(section==='roadmap'?'Choose your topics':'ATS readiness estimate'));
+      if (name==='Tests') assert(rendered.includes('Prepare test'));
+      if (name==='Report' && section === 'roadmap') assert(rendered.includes('Your practice roadmap'));
       if (section === 'aptitude-list') assert(rendered.includes('60. Grammar'));
       if (section === 'aptitude-cheat') assert(rendered.includes('Alligation'));
       if (section === 'data-flow') assert(rendered.includes('Architecture by data type'));

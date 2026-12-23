@@ -1,5 +1,6 @@
 import { quantitative, dsa, languages } from './extraDrills.js';
 
+import { aptitudeSet, dsaSet, languageSet } from './testBank.js';
 const general = [
   [
     'Percentages',
@@ -446,11 +447,12 @@ const general = [
 ];
 
 export const drillGroups = {
-  'General aptitude': general,
-  DSA: dsa,
-  'Language fundamentals': languages,
+  'General aptitude': [...general, ...aptitudeSet],
+  DSA: [...dsa, ...dsaSet],
+  'Language fundamentals': [...languages, ...languageSet],
 };
-export const drills = Object.values(drillGroups).flat();
+// Saved tests use numeric indices. Preserve the original bank order when adding topics.
+export const drills = [...general, ...dsa, ...languages, ...aptitudeSet, ...dsaSet, ...languageSet];
 export const formulas = [
   [
     'Percent change',

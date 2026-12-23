@@ -29,8 +29,9 @@ export function loadReports() {
 export function saveSetupDraft(draft) {
   try {
     localStorage.setItem(accountKey(SETUP_KEY), JSON.stringify(draft));
+    return true;
   } catch {
-    // ignore quota errors
+    return false;
   }
 }
 

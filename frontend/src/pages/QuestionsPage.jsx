@@ -100,6 +100,7 @@ export default function QuestionsPage({
   onPage,
   onStartMock,
   onStatusChange,
+  onNavigate,
   onAssessments,
 }) {
   const tab = section?.startsWith('trial')
@@ -174,6 +175,41 @@ export default function QuestionsPage({
     onStatusChange?.('ready');
   }, [onStatusChange]);
 
+  async function openResumeCheck() {
+    const content = pasteText.trim();
+    if (content && content.length < 80) {
+      setError('Add at least 80 characters of resume text before checking your score.');
+      return;
+    }
+    setBusy(true);
+    setBusyStage('Reading resume…');
+    try {
+      const parsed =
+        content && content !== resume.raw_text
+          ? await parseResumeText(content)
+          : content
+            ? resume
+            : undefined;
+      if (!mounted.current) return;
+      const config = {
+        ...draft.current?.config,
+        role,
+        job_description: jobDescription,
+        company,
+        difficulty,
+        focus,
+        voice,
+        length_minutes: lengthMinutes,
+      };
+      if (!saveSetupDraft({ ...draft.current, config, resume: parsed }))
+        throw Error('Could not save your resume. Check browser storage.');
+      onNavigate('resume');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const runGenerate = async (profileOverride = null) => {
     const targetResume = profileOverride || resume;
     if (!targetResume || targetResume.char_count < 80) {
@@ -200,7 +236,7 @@ export default function QuestionsPage({
       };
       const res = await apiPreviewQuestions(config, targetResume);
       if (!mounted.current) return;
-      saveSetupDraft({ config, resume: targetResume });
+      saveSetupDraft({ config, resume: targetResume, atsTerms: draft.current?.atsTerms });
       if (!res.questions?.length)
         throw new Error('No questions were returned. Try generating again.');
       setQuestions(res.questions);
@@ -407,6 +443,19 @@ export default function QuestionsPage({
             </button>
           )}
         </nav>
+        {tab === 'Resume & job' && (
+          <button className="qt-btn-secondary mb-4" disabled={busy} onClick={openResumeCheck}>
+            Resume &amp; ATS →
+          </button>
+        )}
+        {['trial', 'aptitude'].includes(section) && (
+          <button
+            className="qt-btn-primary mb-4 mr-3"
+            onClick={() => onNavigate('tests', section === 'trial' ? 'coding' : 'aptitude')}
+          >
+            Take a timed test →
+          </button>
+        )}
         {['trial', 'aptitude', 'aptitude-test', 'companies'].includes(section) && (
           <button className="qt-btn-secondary mb-4" onClick={onAssessments}>
             Build a multi-question assessment →

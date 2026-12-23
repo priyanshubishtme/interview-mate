@@ -132,6 +132,9 @@ export default function InterviewRoomPage({
   const [history, setHistory] = useState([]);
   historyRef.current = history;
   const [elapsedSec, setElapsedSec] = useState(0);
+  const timeLimit = (setupData?.config?.length_minutes || 10) * 60;
+  const timeLeft = Math.max(0, Math.ceil(timeLimit - elapsedSec));
+  const expiredRef = useRef(false);
   const [noFaceWarning, setNoFaceWarning] = useState(false);
   noFaceWarningRef.current = noFaceWarning;
   const [faceLiveOk, setFaceLiveOk] = useState(false);
@@ -208,10 +211,10 @@ export default function InterviewRoomPage({
     if (onMetaChange) {
       onMetaChange({
         questionLabel: `Q${Math.min(qIndex + 1, totalQ)}/${totalQ}`,
-        elapsedLabel: fmtTimer(elapsedSec),
+        elapsedLabel: fmtTimer(timeLeft),
       });
     }
-  }, [qIndex, totalQ, elapsedSec, onMetaChange]);
+  }, [qIndex, totalQ, timeLeft, onMetaChange]);
 
   const stopListening = useCallback(() => {
     if (recognitionRef.current) {
@@ -244,7 +247,7 @@ export default function InterviewRoomPage({
   // === Strict Proctoring & F11 Exit / Lockdown Monitor ===
   useEffect(() => {
     const tickId = setInterval(() => {
-      if (!proctorLockedRef.current && !finishingRef.current) {
+      if (!finishingRef.current) {
         setElapsedSec((Date.now() - startClockRef.current) / 1000);
       }
     }, 1000);
@@ -1196,6 +1199,7 @@ export default function InterviewRoomPage({
           setupRef.current.resume,
           setupRef.current.config,
           turnsToScore,
+          setupRef.current.atsTerms,
         );
         saveReport(report);
         clearPrewarm();
@@ -1312,6 +1316,10 @@ export default function InterviewRoomPage({
             : null,
       });
     }
+    if (!answerText && expiredRef.current) {
+      await handleFinishSession(historyRef.current);
+      return;
+    }
     if (!answerText && sttBlocked && recorder) {
       startListening();
       setSttNotice('No transcript received. Try again or type your answer.');
@@ -1349,6 +1357,10 @@ export default function InterviewRoomPage({
     setInterimText('');
     setFallbackTypedText('');
 
+    if (expiredRef.current || Date.now() - startClockRef.current >= timeLimit * 1000) {
+      await handleFinishSession(nextHistory);
+      return;
+    }
     let decision;
     try {
       decision = await submitTurn({
@@ -1368,7 +1380,11 @@ export default function InterviewRoomPage({
         ? { action: 'next_question', question_index: qIndex + 1, spoken_text: next.text }
         : { action: 'finish' };
     }
-    if (!finishingRef.current) await advance(decision, nextHistory);
+    if (!finishingRef.current) {
+      if (expiredRef.current || Date.now() - startClockRef.current >= timeLimit * 1000)
+        await handleFinishSession(nextHistory);
+      else await advance(decision, nextHistory);
+    }
   };
   async function advance(decision, nextHistory) {
     if (decision.action === 'finish') {
@@ -1409,6 +1425,16 @@ export default function InterviewRoomPage({
   const liveSpoken = `${finalAnswer} ${interimText}`.trim();
   liveSpokenRef.current = liveSpoken;
   handleSubmitAnswerRef.current = handleSubmitAnswer;
+  useEffect(() => {
+    if (!session || timeLeft > 0 || expiredRef.current || finishingRef.current || phase === 'error')
+      return;
+    expiredRef.current = true;
+    setConfirmExit(false);
+    if (phaseRef.current === 'listening' && !proctorLockedRef.current)
+      handleSubmitAnswerRef.current();
+    else if (phaseRef.current !== 'thinking') handleFinishSession(historyRef.current);
+    // An answer already in transit finishes through handleSubmitAnswer.
+  }, [session, timeLeft, phase, handleFinishSession]);
 
   useEffect(() => {
     if (phase !== 'thinking') return undefined;
@@ -1497,7 +1523,12 @@ export default function InterviewRoomPage({
             </span>
           </span>
           <span className="h-3.5 w-px bg-white/15" />
-          <span className="tabular-nums text-[#A8A4B3]">{fmtTimer(elapsedSec)}</span>
+          <span
+            title="Time remaining"
+            className={'tabular-nums ' + (timeLeft <= 60 ? 'text-rose-300' : 'text-[#A8A4B3]')}
+          >
+            {fmtTimer(timeLeft)} left
+          </span>
         </div>
 
         <div className="inline-flex items-center gap-2 rounded-[10px] border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] sm:text-[11px]">

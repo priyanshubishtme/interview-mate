@@ -1,3 +1,4 @@
+import { checkResume } from '../lib/resumeCheck';
 import Modal from '../components/Modal';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -136,6 +137,9 @@ export default function SetupPage({
   const [previewingVoice, setPreviewingVoice] = useState(false);
 
   const hasValidResume = resume.char_count >= 80;
+  const atsScore = hasValidResume
+    ? checkResume(resume.raw_text, jobDescription, saved.current?.atsTerms)?.score
+    : null;
   const canStartCheck = Boolean(role.trim()) && (!resumeOnly || hasValidResume);
   const memoryPayload = getCoachingMemoryPayload();
   const weakMemTags = getTopWeakKeywords(loadProfile(), 4);
@@ -159,7 +163,7 @@ export default function SetupPage({
   }, [onStatusChange]);
 
   useEffect(() => {
-    saveSetupDraft({ config: currentConfig, resume });
+    saveSetupDraft({ config: currentConfig, resume, atsTerms: saved.current?.atsTerms });
   }, [
     role,
     company,
@@ -249,6 +253,7 @@ export default function SetupPage({
     onComplete({
       config: currentConfig,
       resume,
+      atsTerms: saved.current?.atsTerms,
       recognitionLanguage,
       approvedQuestions: null,
     });
@@ -789,6 +794,15 @@ export default function SetupPage({
                   )}
                 </div>
 
+                <button
+                  className="qt-btn-secondary w-full"
+                  disabled={parsing}
+                  onClick={() => onNavigate('resume')}
+                >
+                  Resume &amp; ATS{' '}
+                  {hasValidResume && (atsScore == null ? '· Add job keywords' : atsScore + '/100')}{' '}
+                  →
+                </button>
                 {resume.warning && (
                   <div className="rounded-[10px] border border-amber-400/35 bg-amber-950/30 p-3 text-[0.85rem] text-amber-200">
                     {resume.warning}
@@ -926,7 +940,10 @@ export default function SetupPage({
               Choose recording on the next screen. Your browser keeps up to three videos. Voice and
               transcription services may process text or audio online.
             </li>
-            <li>Press Finish answer when ready. Feedback appears after the call.</li>
+            <li>
+              Your {lengthMinutes}-minute timer keeps running during pauses. At zero the call ends
+              and submits your current answer. Feedback follows the call.
+            </li>
           </ul>
           <button className="qt-btn-primary w-full" onClick={acceptRules}>
             Check camera and mic

@@ -60,6 +60,7 @@ import Roadmap from '../components/Roadmap';
 export default function ReportPage({
   section,
   onPage,
+  onPlan,
   activeReport,
   justFinished = false,
   savedWithVideo = false,
@@ -437,6 +438,9 @@ export default function ReportPage({
           ))}
         </nav>
         <div className={page === 'Roadmap' ? '' : 'hidden print:block'}>
+          <button className="qt-btn-primary mb-4 print:hidden" onClick={onPlan}>
+            Choose practice topics →
+          </button>
           <Roadmap key={activeReport.session_id} report={activeReport} />
         </div>
         <div className={page === 'Overview' ? 'space-y-6' : 'hidden print:block'}>
