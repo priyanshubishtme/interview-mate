@@ -1,4 +1,6 @@
-export const drills = [
+import { quantitative, dsa, languages } from './extraDrills.js';
+
+const general = [
   [
     'Percentages',
     'A price rises by 20% and then falls by 20%. Starting at ₹500, what is the final price?',
@@ -440,7 +442,15 @@ export const drills = [
     3,
     'The plural subject “files” takes “were”.',
   ],
+  ...quantitative,
 ];
+
+export const drillGroups = {
+  'General aptitude': general,
+  DSA: dsa,
+  'Language fundamentals': languages,
+};
+export const drills = Object.values(drillGroups).flat();
 export const formulas = [
   [
     'Percent change',
@@ -536,5 +546,45 @@ formulas.push(
   [
     'Conditional reasoning',
     'If A implies B, absence of B rules out A. Observing B alone does not prove A.',
+  ],
+  [
+    'Binary search',
+    'With a half-open range [low, high), move low to mid + 1 for values below the target. Otherwise move high to mid to find the first match.',
+  ],
+  [
+    'Stacks and queues',
+    'Stacks remove the latest item. Queues remove the earliest. For a circular buffer of capacity n, advance an index with (index + 1) % n.',
+  ],
+  [
+    'Trees and graphs',
+    'An undirected tree with n nodes has n - 1 edges. Use breadth-first search for shortest paths in unweighted graphs.',
+  ],
+  [
+    'Dynamic programming',
+    'Define a state, write its base case, then express it using smaller states. For one- or two-step climbs, ways(n) = ways(n - 1) + ways(n - 2).',
+  ],
+  [
+    'Prefix sums',
+    'Store P[0] = 0 and P[i + 1] = P[i] + values[i]. The sum from l to r inclusive equals P[r + 1] - P[l].',
+  ],
+  [
+    'JavaScript',
+    'Use ?? for a default that preserves zero and false. Array.map transforms each entry. Array.filter retains entries that satisfy a predicate.',
+  ],
+  [
+    'Python',
+    'Slices exclude the stop index. Floor division rounds down even for negative results. Empty braces create a dictionary.',
+  ],
+  [
+    'Java',
+    'Compare string contents with equals. Integer division truncates toward zero. Overridden instance methods dispatch on the runtime type.',
+  ],
+  [
+    'C++',
+    'Use a const reference to read an existing value without copying it. A unique_ptr expresses exclusive ownership.',
+  ],
+  [
+    'SQL',
+    'COUNT(*) counts rows and COUNT(column) counts non-null values. WHERE filters rows before grouping and HAVING filters groups.',
   ],
 );

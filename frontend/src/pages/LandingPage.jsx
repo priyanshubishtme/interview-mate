@@ -160,8 +160,12 @@ export default function LandingPage({ section, onNavigate, onStatusChange }) {
               '100 prompts with answer outlines and sample papers.',
               'companies',
             ],
-            ['Code Trial', 'Solve a timed JavaScript challenge and run the test cases.', 'trial'],
-            ['Aptitude practice', '60 drills, a formula sheet and worked answers.', 'aptitude'],
+            ['Code Trial', '18 timed JavaScript challenges with hints and test cases.', 'trial'],
+            [
+              'Aptitude practice',
+              '120 questions across aptitude, DSA and language fundamentals.',
+              'aptitude',
+            ],
             [
               'Resume rehearsal',
               'Build an editable question sheet for your target role.',

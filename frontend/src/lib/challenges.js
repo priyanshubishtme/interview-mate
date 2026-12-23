@@ -1,4 +1,5 @@
 // Adapted from priyanshubishtme/x at 08204f0 (Code Trial).
+import { practiceChallenges } from './practiceChallenges.js';
 export const PROBLEMS = [
   {
     id: 'merge-windows',
@@ -290,4 +291,5 @@ function topWords(text, k) {
       'Sorting all distinct words is O(u log u). A heap of size k gets you O(u log k) if the interviewer asks.',
     ],
   },
+  ...practiceChallenges,
 ];

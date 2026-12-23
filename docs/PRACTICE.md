@@ -17,10 +17,16 @@ Use the [Tech Interview Handbook on GitHub](https://github.com/yangshun/tech-int
 
 ## More practice
 
-Use [TCS iON Cognitive](https://www.tcsion.com/hub/national-qualifier-test/cognitive-ability/) and [IndiaBIX percentages](https://www.indiabix.com/aptitude/percentage/017001) alongside the 60 interactive aptitude exercises. Check units before attempting speed calculations. For logical reasoning, try to disprove each conclusion with a counterexample.
+Use [TCS iON Cognitive](https://www.tcsion.com/hub/national-qualifier-test/cognitive-ability/) and [IndiaBIX percentages](https://www.indiabix.com/aptitude/percentage/017001) alongside the 80 general aptitude exercises. Check units before attempting speed calculations. For logical reasoning, try to disprove each conclusion with a counterexample.
 
 Read the [Infosys sample problems](https://www.infosys.com/careers/hackwithinfy/2026/sample-questions_hwi.pdf), [Accenture skills tips](https://www.accenture.com/sa-en/blogs/blogs-careers/getting-ready-for-the-skills-interview), [Amazon software topics](https://www.amazon.jobs/content/en-gb/how-we-hire/interview-prep/software-development-topics) and [Microsoft technical interview guidance](https://careers.microsoft.com/v2/global/en/hiring-tips/technical-interviewing). Practice exercises are original and do not guarantee any particular employer question.
 
 ## Practice workbooks
 
-Open Companies and choose a company and topic. Use Select and Show selected for a custom PDF. The bank includes 100 original prompts across six companies. The aptitude section has 60 multiple-choice questions with worked solutions. Practice, Question list and Cheat sheet have distinct URLs. Download a topic or the complete question set. The cheat sheet uses the browser print dialog.
+Open Companies and choose a company and topic. Use Select and Show selected for a custom PDF. The bank includes 100 original prompts across six companies. The aptitude section has 120 multiple-choice questions with explanations. Choose General aptitude (80), DSA (20) or Language fundamentals (20). Select a subject and topic before starting a timed test to practise that subset. Practice, Question list and Cheat sheet have distinct URLs. Download a topic or the complete question set. The cheat sheet uses the browser print dialog.
+
+## Coding and language practice
+
+Code Trial has 18 JavaScript challenges. Use the skill and difficulty filters to choose a problem. Run examples while you work and submit to see all six test results. The practice PDF includes the filtered statements, examples and hints. Recent attempts retain the last eight submissions in this browser for each test type.
+
+For a short session, solve the binary search questions in Aptitude → DSA, then try First available slot in Code Trial. Explain why an exact match moves the upper bound left. For language revision, choose JavaScript, Python, Java, C++ or SQL under Language fundamentals. Predict each result before checking the explanation.

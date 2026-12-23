@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Clock, Play, CheckCircle, Code2 } from 'lucide-react';
+import { Clock, Play, CheckCircle } from 'lucide-react';
 import TrialCamera from './TrialCamera';
 import { accountKey } from '../lib/account';
-import { drills } from '../lib/aptitude';
+import ChallengeLibrary from './ChallengeLibrary';
+import { drills, drillGroups } from '../lib/aptitude';
 import { PROBLEMS } from '../lib/challenges';
 import { runChallenge } from '../lib/runChallenge';
 
@@ -21,7 +22,7 @@ function write(key, data) {
     return false;
   }
 }
-const topics = [...new Set(drills.map((d) => d[0]))].sort();
+
 function sample(ids) {
   const pool = [...ids],
     picked = [];
@@ -30,12 +31,21 @@ function sample(ids) {
   return picked;
 }
 
-export default function Trial({ section, onPage, aptitude = false }) {
+export default function Trial({
+  section,
+  onPage,
+  aptitude = false,
+  initialGroup = '',
+  initialTopic = '',
+}) {
   const root = aptitude ? 'aptitude-test' : 'trial';
   const key = accountKey('rehearse-' + root + '-v1');
   const [draft, setDraft] = useState(() => read(key));
   const [history, setHistory] = useState(() => read(key + '-history') || []);
-  const [filter, setFilter] = useState([]);
+  const [filter, setFilter] = useState(initialTopic ? [initialTopic] : []);
+  const [group, setGroup] = useState(initialGroup);
+  const bank = drillGroups[group] || drills;
+  const topics = [...new Set(bank.map((d) => d[0]))].sort();
   const [output, setOutput] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -44,9 +54,9 @@ export default function Trial({ section, onPage, aptitude = false }) {
   const problem = PROBLEMS.find((p) => p.id === draft?.id);
   const seconds = Math.max(0, Math.ceil(((draft?.deadline || 0) - now) / 1000));
   const lock = useRef(false);
-  const eligible = drills.flatMap(([topic], i) =>
-    !filter.length || filter.includes(topic) ? [i] : [],
-  );
+  const eligible = bank
+    .filter((d) => !filter.length || filter.includes(d[0]))
+    .map((d) => drills.indexOf(d));
   function save(next) {
     setDraft(next);
     if (!write(key, next))
@@ -58,6 +68,7 @@ export default function Trial({ section, onPage, aptitude = false }) {
     const started = Date.now();
     const next = {
       id: p?.id,
+      group,
       started,
       deadline: started + minutes * 60000,
       code: p?.starter,
@@ -104,7 +115,7 @@ export default function Trial({ section, onPage, aptitude = false }) {
       ...draft,
       finished: true,
       result,
-      title: problem?.title || 'Aptitude',
+      title: problem?.title || draft.group || 'Aptitude',
       date: new Date().toLocaleString(),
       duration: Math.round((Math.min(Date.now(), draft.deadline) - draft.started) / 1000),
     };
@@ -183,7 +194,7 @@ export default function Trial({ section, onPage, aptitude = false }) {
                   : 'Correct the error and submit again.'}
           </p>
           <button className="qt-btn-primary" onClick={() => onPage(root)}>
-            Back to challenges
+            {aptitude ? 'Back to timed tests' : 'Back to challenges'}
           </button>
         </div>
         {review.events?.length > 0 && (
@@ -235,43 +246,46 @@ export default function Trial({ section, onPage, aptitude = false }) {
               Choose topics or leave all included. One minute per question. Review answers after
               submission.
             </p>
-            <div className="flex flex-wrap gap-2">
-              {topics.map((t) => (
-                <button
-                  key={t}
-                  aria-pressed={filter.includes(t)}
-                  className={filter.includes(t) ? 'qt-btn-primary' : 'qt-btn-secondary'}
-                  onClick={() =>
-                    setFilter(filter.includes(t) ? filter.filter((v) => v !== t) : [...filter, t])
-                  }
-                >
-                  {t}
-                </button>
+            <select
+              className="qt-input"
+              aria-label="Test subject"
+              value={group}
+              onChange={(e) => {
+                setGroup(e.target.value);
+                setFilter([]);
+              }}
+            >
+              <option value="">Mixed test · All subjects</option>
+              {Object.keys(drillGroups).map((name) => (
+                <option key={name}>{name}</option>
               ))}
-            </div>
+            </select>
+            <details open={!!group}>
+              <summary className="cursor-pointer mb-4 text-[#cba6e8]">
+                Choose specific topics · {filter.length || 'All'}
+              </summary>
+              <div className="flex flex-wrap gap-2">
+                {topics.map((t) => (
+                  <button
+                    key={t}
+                    aria-pressed={filter.includes(t)}
+                    className={filter.includes(t) ? 'qt-btn-primary' : 'qt-btn-secondary'}
+                    onClick={() =>
+                      setFilter(filter.includes(t) ? filter.filter((v) => v !== t) : [...filter, t])
+                    }
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </details>
             <button className="qt-btn-primary" onClick={() => start()}>
-              Start · {Math.min(10, eligible.length)} questions
+              Start · {Math.min(10, eligible.length)}{' '}
+              {eligible.length === 1 ? 'question' : 'questions'}
             </button>
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-3">
-            {PROBLEMS.map((p) => (
-              <article key={p.id} className="qt-panel p-6 flex flex-col gap-4">
-                <Code2 color="#64e0ba" />
-                <p className="text-[#cba6e8]">
-                  {p.difficulty} · {p.minutes} min
-                </p>
-                <h2 className="qt-h2">{p.title}</h2>
-                <p>{p.summary}</p>
-                <p className="qt-body">
-                  {p.skill} · {p.tests.length} tests
-                </p>
-                <button className="qt-btn-primary mt-auto" onClick={() => start(p)}>
-                  Start JavaScript trial →
-                </button>
-              </article>
-            ))}
-          </div>
+          <ChallengeLibrary start={start} history={history} />
         )}
         <p className="qt-body">
           The timer continues after leaving. Switching tabs is recorded locally and has no score
@@ -338,7 +352,11 @@ export default function Trial({ section, onPage, aptitude = false }) {
             {drill[2].map((choice, i) => (
               <button
                 key={choice}
-                className={draft.answers[id] === i ? 'qt-btn-primary' : 'qt-btn-secondary'}
+                aria-pressed={draft.answers[id] === i}
+                className={
+                  '!whitespace-normal !h-auto !min-h-12 !break-words ' +
+                  (draft.answers[id] === i ? 'qt-btn-primary' : 'qt-btn-secondary')
+                }
                 onClick={() => save({ ...draft, answers: { ...draft.answers, [id]: i } })}
               >
                 {'ABCD'[i]}. {choice}

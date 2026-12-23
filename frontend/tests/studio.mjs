@@ -46,14 +46,20 @@ const report = {
 };
 const { PROBLEMS } = await import('../src/lib/challenges.js');
 const { WORKER_SOURCE } = await import('../src/lib/trialWorker.js');
+assert.equal(new Set(PROBLEMS.map(problem => problem.id)).size, PROBLEMS.length);
 for (const problem of PROBLEMS) {
-  const worker = { postMessage: ({ results }) => {
-    assert.equal(results.length, problem.tests.length);
-    assert(results.every(test => test.pass), problem.title);
-  }};
+  assert(problem.tests.some(test => test.hidden));
+  assert(problem.tests.some(test => !test.hidden));
+  let results;
+  const worker = { postMessage: response => { results = response.results; } };
   new Function('self', WORKER_SOURCE)(worker);
   worker.onmessage({ data: { ...problem, code: problem.solution } });
+  assert.equal(results.length, problem.tests.length);
+  assert(results.every(test => test.pass), problem.title);
+  worker.onmessage({ data: { ...problem, code: problem.starter } });
+  assert(results.some(test => !test.pass), problem.title + ' accepts an incomplete solution');
 }
+console.log(PROBLEMS.length, 'coding challenges checked against solutions and starter code');
 let n = 0;
 try {
   const { summarizeResume } = await server.ssrLoadModule('/src/components/Roadmap.jsx');
