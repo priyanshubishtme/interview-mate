@@ -56,6 +56,7 @@ function formatSignalsCompact(signals) {
     .join(' · ');
 }
 
+import Roadmap from '../components/Roadmap';
 export default function ReportPage({
   section,
   onPage,
@@ -69,8 +70,9 @@ export default function ReportPage({
   onStatusChange,
 }) {
   const page =
-    ['Overview', 'Answers', 'Scoring', 'Delivery'].find((item) => item.toLowerCase() === section) ||
-    'Overview';
+    ['Overview', 'Answers', 'Scoring', 'Delivery', 'Roadmap'].find(
+      (item) => item.toLowerCase() === section,
+    ) || 'Overview';
   const setPage = (name) => onPage(name.toLowerCase());
   const [showMethod, setShowMethod] = useState(false);
   const [qaFilter, setQaFilter] = useState('all'); // 'all' | 'needs_work' | 'strong'
@@ -420,10 +422,10 @@ export default function ReportPage({
         </header>
 
         <nav
-          className="grid grid-cols-2 sm:grid-cols-4 gap-2 print:hidden"
+          className="grid grid-cols-2 sm:grid-cols-5 gap-2 print:hidden"
           aria-label="Report sections"
         >
-          {['Overview', 'Answers', 'Scoring', 'Delivery'].map((name) => (
+          {['Overview', 'Answers', 'Scoring', 'Delivery', 'Roadmap'].map((name) => (
             <button
               key={name}
               aria-pressed={page === name}
@@ -434,6 +436,9 @@ export default function ReportPage({
             </button>
           ))}
         </nav>
+        <div className={page === 'Roadmap' ? '' : 'hidden print:block'}>
+          <Roadmap key={activeReport.session_id} report={activeReport} />
+        </div>
         <div className={page === 'Overview' ? 'space-y-6' : 'hidden print:block'}>
           <section className="grid gap-4 md:grid-cols-2">
             {summaryCards(activeReport).map(([title, text]) => (

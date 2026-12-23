@@ -11,6 +11,7 @@ Rehearse Lift helps you practise a job interview aloud with a pixel interviewer.
 | Resume and job | Upload a PDF or DOCX, paste text or try the sample. Add the job description and generate an editable question sheet. |
 | Company interviews | Select from 100 original practice prompts across TCS, Cognizant, Infosys, Accenture, Amazon and Microsoft. Filter by company and topic, review answer outlines and export selected questions. |
 | Aptitude | Solve 60 multiple-choice questions, check worked answers and use the topic cheat sheet. Practice, Question list and Cheat sheet each have their own URL. |
+| Timed assessments | Select aptitude topics or open Code Trial for three JavaScript challenges. Resume a draft, run examples and review your submitted answers and test results. Optional camera checks and tab visibility events appear separately from the score. |
 | Live interview | Choose the role, level, duration, interviewer and voice. Check devices, answer aloud or type, and work through follow-ups. Answer feedback appears after the session. |
 | Report and history | Read answer-specific feedback, export a report, replay recent recordings and compare attempts. Speech measurements and timestamped proctor events appear separately from the content score. |
 | Research and settings | Read the rationale behind the rubric, inspect data flow and manage optional provider keys. |
@@ -78,5 +79,7 @@ The frontend command runs lint, formatting checks, the aptitude and studio tests
 - [Design system](docs/DESIGN_SYSTEM.md)
 
 ## Credits
+
+The coding challenges and browser test runner are adapted from [Code Trial](https://github.com/priyanshubishtme/x/tree/08204f064d38cd1bca99477dbc8b2617e4569dd5).
 
 Created by **Priyanshu Bisht**. [GitHub profile](https://github.com/priyanshubishtme)

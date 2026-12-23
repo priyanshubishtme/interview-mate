@@ -44,12 +44,30 @@ const report = {
   dimensions: { relevance: { score: 75, measured: true } },
   integrity_events: [{ type: 'possible_phone', time_sec: 15, detail: 'Possible phone' }],
 };
+const { PROBLEMS } = await import('../src/lib/challenges.js');
+const { WORKER_SOURCE } = await import('../src/lib/trialWorker.js');
+for (const problem of PROBLEMS) {
+  const worker = { postMessage: ({ results }) => {
+    assert.equal(results.length, problem.tests.length);
+    assert(results.every(test => test.pass), problem.title);
+  }};
+  new Function('self', WORKER_SOURCE)(worker);
+  worker.onmessage({ data: { ...problem, code: problem.solution } });
+}
 let n = 0;
 try {
+  const { summarizeResume } = await server.ssrLoadModule('/src/components/Roadmap.jsx');
+  const evidence = summarizeResume(
+    { skills: ['SQL', 'C++', 'Java', 'Node.js'] },
+    { job_description: 'Build services with Node.js.' },
+    [{ answer_text: 'I used JavaScript, C++ and SQL.' }],
+  );
+  assert.deepEqual(evidence.covered, ['SQL', 'C++']);
+  assert.deepEqual(evidence.required, ['Node.js']);
   for (const [name, sections] of Object.entries({
     Landing: [''],
     Setup: ['role', 'format', 'voice', 'resume'],
-    Questions: ['', 'companies', 'aptitude', 'aptitude-list', 'aptitude-cheat'],
+    Questions: ['', 'companies', 'aptitude', 'aptitude-list', 'aptitude-cheat', 'trial', 'aptitude-test'],
     History: ['sessions', 'progress'],
     Research: [
       '',
@@ -62,7 +80,7 @@ try {
       'ericsson-1993',
       'zero-base-engine',
     ],
-    Report: ['overview', 'answers', 'scoring', 'delivery'],
+    Report: ['overview', 'answers', 'scoring', 'delivery', 'roadmap'],
   }))
     for (const section of sections) {
       const { default: C } = await server.ssrLoadModule('/src/pages/' + name + 'Page.jsx');
@@ -81,6 +99,9 @@ try {
         assert(!rendered.includes('self-rating'));
       }
       if (name === 'Questions' && !section) assert(rendered.includes('prep-grid'));
+      if (section === 'trial') assert(rendered.includes('Merge booking windows'));
+      if (section === 'aptitude-test') assert(rendered.includes('Build your timed test'));
+      if (section === 'roadmap') assert(rendered.includes('Your practice roadmap'));
       if (section === 'aptitude-list') assert(rendered.includes('60. Grammar'));
       if (section === 'aptitude-cheat') assert(rendered.includes('Alligation'));
       if (section === 'data-flow') assert(rendered.includes('Architecture by data type'));

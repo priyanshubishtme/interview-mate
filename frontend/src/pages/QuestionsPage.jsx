@@ -1,6 +1,7 @@
 import { accountKey } from '../lib/account';
 import { printSheet } from '../lib/printSheet';
 import Guide from '../components/Guide';
+import Trial from '../components/Trial';
 import Aptitude from '../components/Aptitude';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -95,8 +96,9 @@ function readSheet() {
   return null;
 }
 export default function QuestionsPage({ section, onPage, onStartMock, onStatusChange }) {
-  const tab =
-    section === 'companies'
+  const tab = section?.startsWith('trial')
+    ? 'Code Trial'
+    : section === 'companies'
       ? 'Companies'
       : section?.startsWith('aptitude')
         ? 'Aptitude'
@@ -368,7 +370,7 @@ export default function QuestionsPage({ section, onPage, onStartMock, onStatusCh
           aria-label="Practice type"
           className="flex flex-wrap gap-1 mb-5 rounded-xl bg-white/5 p-1 w-fit"
         >
-          {['Resume & job', 'Companies', 'Aptitude'].map((name) => (
+          {['Resume & job', 'Companies', 'Aptitude', 'Code Trial'].map((name) => (
             <button
               key={name}
               disabled={busy}
@@ -376,7 +378,13 @@ export default function QuestionsPage({ section, onPage, onStartMock, onStatusCh
               className="rounded-lg px-2 py-3 text-xs sm:px-4 sm:text-sm aria-pressed:bg-[#e1f534] aria-pressed:text-black"
               onClick={() => {
                 speaker.current?.stop();
-                onPage(name === 'Resume & job' ? 'resume' : name.toLowerCase());
+                onPage(
+                  name === 'Code Trial'
+                    ? 'trial'
+                    : name === 'Resume & job'
+                      ? 'resume'
+                      : name.toLowerCase(),
+                );
               }}
             >
               {name}
@@ -393,6 +401,7 @@ export default function QuestionsPage({ section, onPage, onStartMock, onStatusCh
             </button>
           )}
         </nav>
+        {tab === 'Code Trial' && <Trial key={section} section={section} onPage={onPage} />}
         <div hidden={tab !== 'Companies'}>{tab === 'Companies' && <Guide />}</div>
         <div hidden={tab !== 'Aptitude'}>
           <Aptitude section={section} onPage={onPage} />

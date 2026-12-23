@@ -153,13 +153,14 @@ export default function LandingPage({ section, onNavigate, onStatusChange }) {
       <Walkthrough persona={persona} />
       <section id="showcase" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-14">
         <h2 className="mb-6 text-3xl tracking-tight">Choose a practice session</h2>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2">
           {[
             [
               'Company questions',
               '100 prompts with answer outlines and sample papers.',
               'companies',
             ],
+            ['Code Trial', 'Solve a timed JavaScript challenge and run the test cases.', 'trial'],
             ['Aptitude practice', '60 drills, a formula sheet and worked answers.', 'aptitude'],
             [
               'Resume rehearsal',
@@ -418,6 +419,7 @@ function SiteFooter({ onNavigate }) {
         ['Resume & job', 'questions'],
         ['Companies', 'questions', 'companies'],
         ['Aptitude', 'questions', 'aptitude'],
+        ['Code Trial', 'questions', 'trial'],
       ],
     ],
     [

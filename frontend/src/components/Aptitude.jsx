@@ -1,3 +1,4 @@
+import Trial from './Trial';
 import { downloadWorkbook } from '../lib/workbook';
 import { printSheet } from '../lib/printSheet';
 import React, { useState } from 'react';
@@ -38,10 +39,15 @@ export default function Aptitude({ section, onPage }) {
   const count = Object.keys(answers).length;
   const correct = drills.filter((d, i) => answers[i] === d[3]).length;
   const missed = drills.flatMap((d, i) => (answers[i] != null && answers[i] !== d[3] ? [i] : []));
+  if (section?.startsWith('aptitude-test'))
+    return <Trial key={section} section={section} onPage={onPage} aptitude />;
   return (
     <section className="qt-panel p-6 space-y-5">
       <div className="flex flex-wrap justify-between gap-2">
         <h2 className="qt-h2">Aptitude practice</h2>
+        <button className="qt-btn-primary" onClick={() => onPage('aptitude-test')}>
+          Timed test →
+        </button>
         <span className="text-[#cba6e8]">
           {correct} correct · {count} of {drills.length} attempted
         </span>

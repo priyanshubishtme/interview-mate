@@ -27,6 +27,7 @@ import {
 import { createSpeechTurnTracker, isTrailingIncomplete } from '../lib/audioMetrics';
 import { clearPrewarm, getPrewarmPromise } from '../lib/prewarmer';
 import { createSpeaker, isSpeechRecognitionSupported, prefetchTTS } from '../lib/speech';
+import { summarizeResume } from '../components/Roadmap';
 import { saveReport } from '../lib/storage';
 import { formatBytes, saveSessionRecord } from '../lib/vault';
 import {
@@ -1191,6 +1192,11 @@ export default function InterviewRoomPage({
           integrity_events: integrityEventsRef.current,
         });
         setAnalysisStage('Saving your report in this browser…');
+        report.resume_analysis = summarizeResume(
+          setupRef.current.resume,
+          setupRef.current.config,
+          turnsToScore,
+        );
         saveReport(report);
         clearPrewarm();
         try {
